@@ -1,7 +1,7 @@
 // 想改遊戲，先看這個檔案：版本、人物圖、鏡頭、手感、怪物都在這裡
 // 改完存檔，重新整理就看得到；進度存檔不會因為改數值而壞掉
 
-export const VERSION = '2026-12-30 d'; // 顯示在開始畫面，用來確認手機上是不是最新版
+export const VERSION = '2026-12-30 e'; // 顯示在開始畫面，用來確認手機上是不是最新版
 
 /* ========== 主角的圖：三層紙娃娃，換圖時改成 public/sprites/ 裡的新檔名 ========== */
 export const HERO = { name: '見習劍士', layers: { body: 'hero_body', head: 'hero_head', weapon: 'hero_sword' } };
@@ -22,7 +22,12 @@ export const PACE = {
 /* ========== 測試面板的模擬走法：kmh = 時速，cadence = 每分鐘幾步 ========== */
 export const SIM = [{ name: '慢走', kmh: 3.2, cadence: 90 }, { name: '快走', kmh: 5.4, cadence: 120 }, { name: '跑步', kmh: 9, cadence: 160 }, { name: '坐車', kmh: 40, cadence: 0 }];
 
-/* ========== 定點：node = map-data.js 裡的地點，event 可填 boss（王）、dungeon（副本）、treasure（特殊事件） ========== */
+/* ========== GPS：reach = 離定點幾公尺算抵達，again = 同一個定點隔幾秒才能再觸發，mapSize = 一次載入多寬的地圖（公尺） ========== */
+export const GPS = { reach: 25, again: 600, mapSize: 440 };
+// 示範地圖：公開地標，讓你不開定位也能試真實地圖
+export const DEMO = { name: '台北市區', lat: 25.0408, lon: 121.5215 };
+
+/* ========== 虛構街區的定點（真實地圖的定點由 osm.js 從附近的公園、車站、廟、超商自動挑）：node = map-data.js 裡的地點，event 可填 boss（王）、dungeon（副本）、treasure（特殊事件） ========== */
 export const PLACES = [
   { node: 'park', name: '公園', label: '王出現', where: '中央大道往西', event: 'boss' },
   { node: 'station', name: '車站', label: '副本', where: '鐘樓街往北再往東', event: 'dungeon', count: 10, atOnce: 4 },

@@ -39,6 +39,8 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #test button{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:5px;background:linear-gradient(#fff,#d3dff5);color:var(--ink);font:700 14px/1 inherit;font-family:inherit;white-space:nowrap}#test .row button:last-child{background:linear-gradient(#ffe9a6,#f5bd4b);border-color:#a8741b;color:#4a2c05}
 #test button[aria-pressed=true]{background:linear-gradient(#ffe9a6,#f5bd4b);border-color:#a8741b;color:#4a2c05}#test .wide{flex-wrap:wrap}#test .wide div{flex:1 0 100%}#test .row.wide button{flex:1;padding:0 4px;min-width:0}#test .row.wide button:last-child{background:linear-gradient(#fff,#d3dff5);border-color:var(--line);color:var(--ink)}
 .row{display:flex;gap:6px;align-items:center;padding:7px 10px 7px 12px;border-top:1px solid #c5d0e8}.row div{flex:1;min-width:0}.row b{display:block;font-size:15px}.row small{font-size:12px;color:#46557e}
+#credit{position:fixed;left:calc(6px + env(safe-area-inset-left));bottom:calc(3px + env(safe-area-inset-bottom));font-size:11px;line-height:1.3;color:#1d2a4d;background:#f4f7fdd0;padding:1px 6px;border-radius:3px;z-index:4}#credit a{color:inherit}
+#test .row.maps button:last-child{background:linear-gradient(#fff,#d3dff5);border-color:var(--line);color:var(--ink)}#test .row.maps button[aria-pressed=true]{background:linear-gradient(#ffe9a6,#f5bd4b);border-color:#a8741b;color:#4a2c05}
 #start .tip{font-size:13px;color:#46557e}
 #start #ver{margin:-8px 18px 12px;font-size:13px;color:#46557e}
 #combo{position:fixed;left:calc(16px + env(safe-area-inset-left));top:calc(188px + env(safe-area-inset-top));opacity:0;transition:opacity .2s;pointer-events:none;color:#fff;font-weight:900;font-size:16px;text-shadow:1px 1px 0 #1d2a4d,-1px 1px 0 #1d2a4d,1px -1px 0 #1d2a4d,-1px -1px 0 #1d2a4d}
@@ -47,7 +49,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #stick{position:fixed;left:calc(80px + env(safe-area-inset-left));top:calc(100% - 104px - env(safe-area-inset-bottom));width:108px;height:108px;margin:-54px 0 0 -54px;border-radius:50%;border:2px solid #ffffffb0;background:#1d2a4d40;pointer-events:none;opacity:.6}
 #stick.on{opacity:1}
 #nub{position:absolute;inset:29px;border-radius:50%;background:linear-gradient(#fff,#c2d2f0);border:1px solid var(--line)}
-#pad{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));width:196px;height:180px;pointer-events:none}
+#pad{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));width:196px;height:180px;pointer-events:none}
 #pad button{position:absolute;pointer-events:auto;border-radius:9px;border:2px solid #fff;outline:1px solid var(--line);padding:0;color:#fff;box-shadow:0 3px 0 1px #1d2a4d55;overflow:hidden;touch-action:none;display:grid;place-items:center}
 #pad button.dn{transform:translateY(3px);box-shadow:none}
 #pad canvas{width:75%;aspect-ratio:1;image-rendering:pixelated;pointer-events:none}
@@ -72,7 +74,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 .keys::after{content:"左邊拖曳走路，右邊滑動轉鏡頭"}
 @media (hover:hover) and (pointer:fine){.keys::after{content:"WASD 走路，J 攻擊，K 旋風斬，L 衝刺斬，I 大招，Q／E 或拖曳滑鼠轉鏡頭"}}
 @media (max-height:480px){#btns{flex-direction:row;width:auto;top:calc(10px + env(safe-area-inset-top));right:calc(132px + env(safe-area-inset-right))}#btns button{width:52px}#toast{top:26%}#start{padding-bottom:14px}#stick{top:calc(100% - 84px - env(safe-area-inset-bottom))}}
-body.wait :is(#info,#steps,#mapw,#btns,#pad,#stick){visibility:hidden}
+body.wait :is(#credit,#info,#steps,#mapw,#btns,#pad,#stick){visibility:hidden}
 </style>
 </head>
 <body class="wait">
@@ -80,7 +82,7 @@ body.wait :is(#info,#steps,#mapw,#btns,#pad,#stick){visibility:hidden}
 <div id="cam"></div><div id="zone"></div><div id="stick"><div id="nub"></div></div>
 <div class="win" id="info"><div class="tt"><span id="who">見習劍士</span><span id="lv">Lv 1</span></div><div class="b"><b>HP</b><div class="bar" id="hp"><i></i><span></span></div><b>SP</b><div class="bar" id="sp"><i></i><span></span></div><b>EXP</b><div class="bar" id="xp"><i></i><span></span></div></div></div>
 <div class="win" id="mapw"><div class="tt"><span id="where">南門廣場</span></div><canvas id="map" width="110" height="110"></canvas></div>
-<div id="btns"><button id="auto" aria-pressed="false">自動</button><button id="snd" aria-pressed="true">音效</button><button id="north" aria-label="鏡頭轉回正面">回正</button><button id="walk" aria-pressed="false">計步</button><button id="testb" aria-pressed="false">測試</button></div>
+<div id="btns"><button id="auto" aria-pressed="false">自動</button><button id="snd" aria-pressed="true">音效</button><button id="north" aria-label="鏡頭轉回正面">回正</button><button id="walk" aria-pressed="false">走路</button><button id="testb" aria-pressed="false">測試</button></div>
 <div class="win" id="steps" hidden><b>走路</b><span id="stepn">0</span> 步<i id="simt"></i><small id="next"></small><small id="goal"></small></div>
 <div id="combo"><span>0</span>連擊</div><div id="toast" role="status"></div>
 <div id="pad">
@@ -89,9 +91,10 @@ body.wait :is(#info,#steps,#mapw,#btns,#pad,#stick){visibility:hidden}
 <button id="dash" aria-label="衝刺斬"><canvas width="16" height="16"></canvas><div class="cd"><span></span></div></button>
 <button id="atk" aria-label="攻擊"><canvas width="16" height="16"></canvas></button>
 </div>
+<div id="credit" hidden><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> 資料來自 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
 <div class="win" id="test" hidden><div class="tt"><span>測試</span><button id="testx">關閉</button></div><div id="testrows"></div></div>
 <div id="dead">倒下了，馬上復活…</div>
-<button id="start"><div class="win"><div class="tt"><span>戰鬥雛型</span><span>2.5D 版</span></div><h1>行走 RPG</h1><p>拿著手機在現實中走路，怪物才會出現。</p><p class="tip">開始後按「計步」。不出門測試就按「測試」。</p><p class="keys"></p><div id="go"><i></i><span>載入中…</span></div><p id="ver"></p></div></button>
+<button id="start"><div class="win"><div class="tt"><span>戰鬥雛型</span><span>2.5D 版</span></div><h1>行走 RPG</h1><p>拿著手機在現實中走路，怪物才會出現。</p><p class="tip">開始後按「走路」。不出門測試就按「測試」。</p><p class="keys"></p><div id="go"><i></i><span>載入中…</span></div><p id="ver"></p></div></button>
 <script>
 // 技能圖示：16x16 點陣圖
 (() => { const P = { W: '#fff', S: '#cfe0f7', B: '#6f8fc9', Y: '#ffd24a', K: '#241a2c', O: '#ff9a3c' }, I = {

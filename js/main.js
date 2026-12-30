@@ -5,11 +5,12 @@ import { buildTown, GATE_Z } from './town.js';
 import { Particles, Planes, Spikes, GLOW, STAR, SMOKE, STREAK, BURST, CHIP, RING, SLASH, CIRCLE, WARN, CRACK, SWIRL } from './fx.js';
 import { Numbers, input, initInput } from './hud.js';
 import { sfx, initAudio, setSound, suspend } from './audio.js';
-import { VERSION, HERO, VIEW, TUNE, KINDS, PACE } from './config.js';
+import { VERSION, HERO, VIEW, TUNE, KINDS, PACE, GPS, DEMO } from './config.js';
 import { load, save } from './save.js';
 import { initSteps } from './steps.js';
 import { initPlaces } from './places.js';
-import { Pace } from './walk.js';
+import { Pace, Gps, HAS_GPS } from './walk.js';
+import { fetchMap } from './osm.js';
 import { buildStreet } from './street.js';
 import { MAP } from './map-data.js';
 
@@ -79,17 +80,37 @@ function dust(x, z, n, s, r0 = .3) { for (let i = 0; i < n; i++) { const a = R(0
 // 走越快越密集；坐車時就算有晃動也不生怪
 let bank = 0, sim = null, simStep = 0, walk = null; const pace = new Pace(), alive = () => enemies.filter(e => e.st !== 'dead').length;
 function walked(n, meters = n * PACE.stride(pace.state(time).cadence)) {
-  if (!running) return; pace.add(n, meters, time); const s = pace.state(time); places.moved(meters, s.mode); if (s.mode === 'car' || !s.level) { bank = 0; return; }
+  if (!running) return; pace.add(n, meters, time); const s = pace.state(time); if (!live()) places.moved(meters, s.mode); if (s.mode === 'car' || !s.level) { bank = 0; return; }
   if (world !== street) return; bank += n / s.level.perEnemy; while (bank >= 1) { if (alive() >= TUNE.maxEnemies) { bank = .9; break; } bank--; spawnEnemy(); }
 }
-function setSim(s) { sim = s; simStep = 0; if (s) { walk.stop(); walk.auto(true); $('steps').hidden = false; toast('模擬' + s.name); } $('simt').textContent = s ? '（模擬）' : ''; }
+function setSim(s) { sim = s; pace.reset(); simStep = 0; if (s) { walk.stop(); walk.auto(true); $('steps').hidden = false; toast('模擬' + s.name); } $('simt').textContent = s ? '（模擬）' : ''; }
 function simulate(dt) { if (!sim) return; simStep += sim.cadence / 60 * dt; const n = Math.floor(simStep); simStep -= n; walked(n, sim.kmh / 3.6 * dt); }
 function paceHud() {
-  const s = pace.state(time), busy = world !== street; txt($('next'), busy ? '' : s.mode === 'car' ? '坐車中，不出怪' : s.mode === 'still' ? '沒有在走，不出怪' : `${s.level.name} ${s.kmh.toFixed(1)} 公里/時，再 ${Math.max(1, Math.ceil((1 - bank) * s.level.perEnemy))} 步出怪`); places.label(s.mode);
+  const s = pace.state(time), busy = world !== street; txt($('next'), busy ? '' : s.mode === 'car' ? '坐車中，不出怪' : s.mode === 'still' ? '沒有在走，不出怪' : `${s.level.name} ${s.kmh.toFixed(1)} 公里/時，再 ${Math.max(1, Math.ceil((1 - bank) * s.level.perEnemy))} 步出怪`); if (!busy) { if (live()) places.near(s.mode); else places.label(s.mode); }
 }
 // 切換地圖：平常在街道，打王和副本時進到草原
 function enterWorld(w, x, z) { for (const e of enemies) endWarn(e); enemies.length = 0; ghosts.length = 0; world.root.visible = false; world = w; w.root.visible = true; w.enter(); renderer.shadowMap.needsUpdate = true; P.pos.set(x, 0, z); P.y = 0; if (P.st !== 'dead') { endSpin(); setSt('move'); } P.follow = false; look.x = x; look.z = z; if (!CALM && running) $('white').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }); }
 const goHome = () => enterWorld(street, street.nav.pos.x, street.nav.pos.z);
+
+/* ---------- 真實地圖和 GPS ---------- */
+let loading = false, retryT = 0; const live = () => !!(gps.id !== null && !sim && world === street && street.proj && street.nav.target);
+function swapStreet(map) { const old = street, inTown = world === town; street = buildStreet(scene, map, town, renderer); places.use(street.places); $('credit').hidden = !map.real; if (inTown) street.root.visible = false; else goHome(); old.dispose(); }
+async function loadMap(lat, lon) { // 抓地圖、蓋街道；失敗就留在原本的地圖
+  if (loading) return false; loading = true; toast('載入地圖中…'); try { const m = await fetchMap(lat, lon, GPS.mapSize); await new Promise(r => setTimeout(r, 60)); if (quest || homeT > 0) return false; swapStreet(m); return true; } catch (e) { console.warn(e); toast(/沒有可以走/.test(e.message) ? e.message : '地圖載入失敗，請檢查網路'); retryT = time + 15; return false; } finally { loading = false; }
+}
+async function onFix(f) {
+  if (sim) return; pace.setGps(f.kmh, time); const go = () => { const [x, z] = street.toLocal(f.lat, f.lon); street.nav.follow(x, z); };
+  const far = !street.proj || (([x, z]) => Math.max(Math.abs(x), Math.abs(z)))(street.proj.to(f.lat, f.lon)) > street.half - 110;
+  if (far && !loading && !quest && homeT <= 0 && time > retryT && (!street.proj || pace.state(time).mode !== 'car')) { if (await loadMap(f.lat, f.lon) && !sim) { go(); goHome(); toast(street.nav.road); } return; }
+  if (street.proj && !(far && pace.state(time).mode === 'car')) go();
+  if (!walk.counting() && f.kmh > 1.5 && f.kmh < 15 && f.dt > 0) { const m = f.kmh / 3.6 * f.dt; walked(m / .7); } // 沒有動作感應時，用移動距離換算步數
+}
+const gps = new Gps(onFix, e => { if (e.code === 1) { gps.stop(); toast('沒有定位權限，先用步數計算'); } else if (time > retryT) { retryT = time + 15; toast('GPS 訊號弱，請到空曠處'); } });
+const MAPS = [
+  { id: 'map0', name: '虛構街區', on: () => !street.proj, go: () => { if (quest || homeT > 0) return toast('先打完現在這一場'); walk.stop(); swapStreet(MAP); } },
+  { id: 'map1', name: DEMO.name, on: () => !!street.proj && street.demo, go: async () => { if (quest || homeT > 0) return toast('先打完現在這一場'); if (self.claude) return toast('真實地圖要在網站版才能用'); walk.stop(); if (await loadMap(DEMO.lat, DEMO.lon)) { street.demo = true; toast(DEMO.name); } } },
+  { id: 'map2', name: '我的位置', on: () => !!street.proj && !street.demo, go: () => { if (quest || homeT > 0) return toast('先打完現在這一場'); if (!HAS_GPS) return toast('定位要在網站版才能用'); walk.stop(); toast('正在找你的位置…'); navigator.geolocation.getCurrentPosition(p => loadMap(p.coords.latitude, p.coords.longitude), e => toast(e.code === 1 ? '沒有定位權限' : '找不到你的位置'), { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }); } },
+];
 /* ---------- 走到定點 → 王、副本、特殊事件 ---------- */
 let quest = null, places = null, homeT = 0;
 function arrive(p) {
@@ -239,18 +260,18 @@ function frame(t) {
 
 /* ---------- 開始 ---------- */
 async function boot() {
-  resize(); initInput(); const barI = $('go').firstElementChild, label = $('go').lastElementChild; await loadSprites(k => barI.style.transform = `scaleX(${k * .8})`); await new Promise(r => setTimeout(r, 20)); town = buildTown(scene); street = buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street;
+  resize(); initInput(); const barI = $('go').firstElementChild, label = $('go').lastElementChild; await loadSprites(k => barI.style.transform = `scaleX(${k * .8})`); await new Promise(r => setTimeout(r, 20)); town = buildTown(scene); street = buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter();
   const bc = document.createElement('canvas'); bc.width = bc.height = 24; const bg = bc.getContext('2d'); for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { const q = Math.hypot(x - 11.5, y - 11.5) / 12; if (q < 1) { bg.fillStyle = q < .72 ? '#140e2873' : '#140e2840'; bg.fillRect(x, y, 1, 1); } } const bt = new THREE.CanvasTexture(bc); bt.magFilter = THREE.NearestFilter;
   blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false }), 40); blobs.frustumCulled = false; blobs.renderOrder = 1; scene.add(blobs);
   fx = { p: new Particles(scene), pl: new Planes(scene, 34), sp: new Spikes(scene) }; doll = new PaperDoll(scene, HERO.layers); batches = Object.fromEntries(KINDS.map(k => [k.img, new SpriteBatch(scene, k.img, 24, 2)]));
   P = { pos: new THREE.Vector3(street.nav.pos.x, 0, street.nav.pos.z), autoV: 1, follow: false, vel: new THREE.Vector3(), yaw: .45, y: 0, lv: 1, exp: 0, atk: 1, hp: TUNE.hp, maxHp: TUNE.hp, sp: 40, st: 'move', t: 0, step: 0, chain: 0, inv: 0, flash: 0, cd: { spin: 0, dash: 0 }, hits: new Set(), dust: 0, walk: 0, anim: 'idle', f: 0, lx: 0, lz: 0 };
   const old = load(); if (old.lv > 1 || old.exp > 0) { P.lv = clamp(old.lv | 0, 1, 99); P.exp = clamp(+old.exp || 0, 0, need(P.lv) - 1); P.atk = Math.pow(1.07, P.lv - 1); P.maxHp = P.hp = TUNE.hp + 50 * (P.lv - 1); }
-  $('ver').textContent = '版本 ' + VERSION; $('who').textContent = HERO.name; walk = initSteps(toast, input, n => walked(n), () => setSim(null)); places = initPlaces({ toast, nav: street.nav, busy: () => !!quest || homeT > 0, onArrive: arrive, isWalking: () => walk.isOn() || !!sim, setSim, getSim: () => sim, onJump: goHome }); look.set(P.pos.x, 1, P.pos.z); zoom = zoomT = .8;
+  $('ver').textContent = '版本 ' + VERSION; $('who').textContent = HERO.name; walk = initSteps(toast, input, n => walked(n), () => { setSim(null); gps.start(); }, () => { gps.stop(); pace.reset(); }, HAS_GPS); places = initPlaces({ toast, getNav: () => street.nav, maps: MAPS, busy: () => !!quest || homeT > 0, onArrive: arrive, isWalking: () => walk.isOn() || !!sim, setSim, getSim: () => sim, onJump: goHome }); look.set(P.pos.x, 1, P.pos.z); zoom = zoomT = .8;
   // 先畫一次所有特效並產生陰影，避免第一次放招時卡頓；陰影是固定的，之後不再重算
   const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } }); step(.016); for (const o of hid) o.visible = false; renderer.shadowMap.needsUpdate = true; renderer.shadowMap.autoUpdate = false; label.textContent = '點一下開始'; barI.style.transform = 'scaleX(1)';
   const go = () => { if (running) return; initAudio(); running = true; zoomT = 1; document.body.classList.remove('wait'); $('start').style.opacity = 0; $('start').style.pointerEvents = 'none'; setTimeout(() => $('start').remove(), 450); }; $('start').addEventListener('click', go);
   $('auto').addEventListener('click', () => { input.auto = !input.auto; $('auto').setAttribute('aria-pressed', input.auto); }); let snd = true; $('snd').addEventListener('click', () => { snd = !snd; setSound(snd); $('snd').setAttribute('aria-pressed', snd); }); $('north').addEventListener('click', () => { camT = Math.round(camYaw / 6.2832) * 6.2832; input.zoom = 1; });
   document.addEventListener('visibilitychange', () => suspend(document.hidden)); addEventListener('pointerdown', () => running && initAudio());
-  self.game = { step, walked, setSim, pace, street, where: () => world === street ? 'street' : 'town', quest: () => quest, spawnEnemy, P, enemies, input, TUNE, renderer, world, go, turn: a => { camT = camYaw = a; }, info: () => ({ fps: Math.round(fps), quality, kills, combo, st: P.st, hp: P.hp, lv: P.lv, x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), n: enemies.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, town: world.tris, pace: pace.state(time).mode }) }; requestAnimationFrame(frame);
+  self.game = { step, walked, setSim, pace, gps, loadMap, get street() { return street; }, where: () => world === street ? 'street' : 'town', quest: () => quest, spawnEnemy, P, enemies, input, TUNE, renderer, world, go, turn: a => { camT = camYaw = a; }, info: () => ({ fps: Math.round(fps), quality, kills, combo, st: P.st, hp: P.hp, lv: P.lv, x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), n: enemies.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, town: world.tris, pace: pace.state(time).mode }) }; requestAnimationFrame(frame);
 }
 boot().catch(e => { console.error(e); $('go').lastElementChild.textContent = '載入失敗：' + e.message; });

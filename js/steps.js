@@ -17,27 +17,28 @@ export class StepCounter {
   }
 }
 
-export function initSteps(toast, input, onStep, onStart) {
+export function initSteps(toast, input, onStep, onStart, onStop, hasGps) {
   const $ = id => document.getElementById(id), btn = $('walk'), box = $('steps'), out = $('stepn');
   let on = false, heard = false, total = Math.max(0, load().steps | 0), counter, lock = null, perm = null, granted = !self.claude;
   const show = () => { out.textContent = total; };
   const awake = async () => { try { lock = await navigator.wakeLock.request('screen'); } catch { lock = null; } };
   const onMotion = e => { const a = e.accelerationIncludingGravity; if (!a || a.x === null) return; heard = true; const n = counter.push(a.x, a.y, a.z, performance.now()); if (n) { total += n; show(); save({ steps: total }); onStep(n); } };
   const auto = v => { input.auto = v; $('auto').setAttribute('aria-pressed', v); }; // 走路時手很難操作，先交給自動戰鬥
-  const stop = () => { on = false; removeEventListener('devicemotion', onMotion); lock?.release?.().catch(() => { }); lock = null; btn.setAttribute('aria-pressed', false); };
+  const stop = () => { if (on) onStop(); on = heard = false; removeEventListener('devicemotion', onMotion); lock?.release?.().catch(() => { }); lock = null; btn.setAttribute('aria-pressed', false); };
   // 先取得頁面的動作感應權限物件，按下按鈕時才不會耽誤 iPhone 的詢問
   if (self.claude?.use) self.claude.use('permissions').then(async p => { perm = p; try { granted = await p?.state?.('motion') === 'granted'; } catch { } }).catch(() => { });
   btn.addEventListener('click', async () => {
-    if (on) return stop();
+    if (on) return stop(); let motion = false, why = '';
     try {
       if (!granted && perm) { await perm.request(['motion']); granted = await perm.state('motion') === 'granted'; }
       if (typeof DeviceMotionEvent === 'undefined') throw 0;
-      if (DeviceMotionEvent.requestPermission && await DeviceMotionEvent.requestPermission() !== 'granted') return toast('沒有取得動作感應權限');
-    } catch { return toast(granted ? '請再按一次計步' : '這裡不能計步，可以按測試來模擬'); }
-    onStart(); counter = new StepCounter(); on = true; heard = false; box.hidden = false; show(); btn.setAttribute('aria-pressed', true); addEventListener('devicemotion', onMotion); awake(); auto(true); toast('開始走路吧！');
-    setTimeout(() => { if (on && !heard) { stop(); toast('沒有動作感應，可以按測試來模擬'); } }, 1500);
+      if (DeviceMotionEvent.requestPermission && await DeviceMotionEvent.requestPermission() !== 'granted') why = '沒有取得動作感應權限'; else motion = true;
+    } catch { why = granted && !hasGps ? '請再按一次走路' : '這裡不能計步，可以按測試來模擬'; }
+    if (!motion && !hasGps) return toast(why);
+    onStart(); counter = new StepCounter(); on = true; heard = false; box.hidden = false; show(); btn.setAttribute('aria-pressed', true); if (motion) addEventListener('devicemotion', onMotion); awake(); auto(true); toast(hasGps ? '正在找你的位置…' : '開始走路吧！');
+    setTimeout(() => { if (on && !heard && !hasGps) { stop(); toast('沒有動作感應，可以按測試來模擬'); } }, 1500);
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on) awake(); });
   if (total) { box.hidden = false; show(); }
-  return { stop, auto, isOn: () => on };
+  return { stop, auto, isOn: () => on, counting: () => heard };
 }
