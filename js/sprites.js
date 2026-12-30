@@ -4,9 +4,9 @@ import DATA from './sprite-data.js';
 
 export const NAMES = Object.keys(DATA);
 export const atlas = {};
-export async function loadSprites(onProgress) {
+export async function loadSprites(names, onProgress) { // 只載入用得到的圖；載過的不會再載
   let n = 0;
-  await Promise.all(NAMES.map(async k => { const im = new Image(); im.src = `./sprites/${k}.png`; await im.decode(); const t = new THREE.Texture(im); t.flipY = false; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; atlas[k] = { ...DATA[k], tex: t, im }; onProgress?.(++n / NAMES.length); }));
+  await Promise.all(names.map(async k => { if (atlas[k]) { onProgress?.(++n / names.length); return; } const im = new Image(); im.src = `./sprites/${k}.png`; await im.decode(); const t = new THREE.Texture(im); t.flipY = false; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; atlas[k] = { ...DATA[k], tex: t, im }; onProgress?.(++n / names.length); }));
 }
 // 8 方向：0 = 面向鏡頭
 export const dirOf = (yaw, camYaw) => ((Math.round((yaw - camYaw) / (Math.PI / 4)) % 8) + 8) % 8;
@@ -43,6 +43,7 @@ export class SpriteBatch {
     const f = this.a.frames[id]; if (!f || !f[2] || this.n >= this.max) return; const i = this.n++;
     this.P.setXYZW(i, x, y, z, o.s ?? 1); this.R.setXYZW(i, f[0], f[1], f[2], f[3]); this.O.setXYZW(i, f[4] + (o.dx || 0), f[5] + (o.dy || 0), o.bias || 0, o.sq || 0); this.F.setXYZW(i, o.flash || 0, o.alpha ?? 1, o.tk || 0, 0); const t = o.tint; if (t) this.T.setXYZ(i, t[0], t[1], t[2]);
   }
+  dispose() { this.mesh.removeFromParent(); this.g.dispose(); this.mesh.material.dispose(); }
   end() { this.g.instanceCount = this.n; for (const a of [this.P, this.R, this.O, this.F, this.T]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; } }
 }
 
@@ -55,5 +56,6 @@ export class PaperDoll {
     if (anim === 'dead') this.h.put(id, x, y, z, { ...o, bias: b + .02 }); else { const q = this.b.a.head[id]; if (q) this.h.put(`${anim === 'hurt' ? 'hurt' : 'idle'}/${d}/0`, x, y, z, { ...o, dx: q[0], dy: q[1], bias: b + .02 }); }
     this.w.put(id, x, y, z, { ...o, bias: b + .04 });
   }
+  dispose() { this.b.dispose(); this.h.dispose(); this.w.dispose(); }
   end() { this.b.end(); this.h.end(); this.w.end(); }
 }

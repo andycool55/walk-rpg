@@ -1,4 +1,4 @@
-# 技術說明（對應版本 2026-12-30 e）
+# 技術說明（對應版本 2026-12-31 a）
 
 純網頁遊戲：Three.js 0.188.0＋ES modules，沒有打包步驟，不需要 `npm install`（Three.js 已放在 `vendor/`）。
 下面的路徑以儲存庫最上層為準。開發電腦上，這些檔案放在 `public/` 底下，工具兩種排法都認得。
@@ -13,6 +13,8 @@
 | 檔案 | 內容 |
 |---|---|
 | `js/config.js` | 所有好改的數值，先看這裡 |
+| `js/jobs.js` | 職業、技能、職業經驗、先決技能、存檔修正。純資料和規則，可以在 Node.js 裡直接測 |
+| `js/skill-ui.js`、`js/icons.js` | 技能頁；16×16 圖示 |
 | `js/main.js` | 主迴圈、戰鬥、生怪、王和副本、GPS 接線、測試地圖切換 |
 | `js/walk.js` | `Pace`（速度、坐車判斷）、`Gps`（定位） |
 | `js/steps.js` | 計步、權限詢問、螢幕保持亮著 |
@@ -29,7 +31,6 @@
 | 名稱 | 用途 |
 |---|---|
 | `VERSION` | 開始畫面顯示的版本，每次更新都要改 |
-| `HERO` | 主角名字和三層圖（身體、頭、武器）的檔名 |
 | `VIEW` | 鏡頭角度和視野 |
 | `STEPS` | 計步靈敏度；`threshold` 越小越敏感 |
 | `PACE` | 走路分級、幾步出一隻怪、坐車判斷 |
@@ -37,9 +38,16 @@
 | `GPS` | 抵達距離、再次觸發的間隔、地圖大小 |
 | `DEMO` | 測試用示範地圖（公開地點，不要換成私人位置） |
 | `PLACES` | 虛構街區的定點 |
-| `TUNE`、`KINDS` | 打擊手感、怪物數值 |
+| `TUNE`、`KINDS` | 打擊手感、角色升級公式（`need`、`atk`、`hpUp`）、怪物數值 |
 
-存檔只有等級、經驗、步數（localStorage 的 `walk-rpg-save`），改數值不會弄壞舊存檔。
+存檔在 localStorage 的 `walk-rpg-save`：`lv`、`exp`、`steps`、`job`、`prog`（各職業的等級和經驗）、`sk`（技能等級）、`pass`（已到過轉職定點）。讀檔時由 `restore()` 修正超出範圍的資料。沒有職業的舊存檔會保留角色等級，職業從旅人 1 級開始。
+
+## 加技能或職業
+
+1. 在 `js/jobs.js` 的 `SKILLS` 加技能，並放進 `JOBS` 的 `skills`。前三個 `active` 對應三個按鈕。
+2. 主動技能和大招的動作寫在 `js/main.js` 的 `DO`，自動戰鬥的使用時機寫在 `autoPlay()`。
+3. 被動技能用 `sk('技能代號')` 取得目前數值，在需要的地方套用。
+4. 新職業的圖在 `tools/bake2.js` 的 `JOBS` 加服裝、武器和動作。旅人和劍行者共用 `hero_head`。遊戲只載入目前職業的圖，選職業時才載入其他職業。
 
 ## 規則和數值
 
@@ -79,7 +87,7 @@
 
 1. 在儲存庫最上層執行 `node tools/strip-glb.mjs`，從 `assets-src/` 產生 `assets-src/stripped/`（只需一次）。
 2. 執行 `node tools/bake-server.mjs`。
-3. 用瀏覽器開 http://localhost:5174/tools/bake2.html ，等到顯示「完成」，約一分鐘，分頁要保持在前景。只做一部分可加 `?only=hero,slime,shroom,skel,captain` 中的幾個。**會直接覆蓋 `sprites/`，手修過的圖要先備份。**
+3. 用瀏覽器開 http://localhost:5174/tools/bake2.html ，等到顯示「完成」，約一分鐘，分頁要保持在前景。只做一部分可加 `?only=hero,novice,thief,mage,slime,shroom,skel,captain` 中的幾個。**會直接覆蓋 `sprites/`，手修過的圖要先備份。**
 4. 執行 `node tools/pack-sprites.mjs`，更新 `js/sprite-data.js`。
 5. 檢查：http://localhost:5174/tools/sheet.html?who=hero&anims=idle,atk1
 
@@ -121,4 +129,4 @@
 - 依 iPhone 實測結果調整計步、GPS 和定點距離。
 - 主角圖是否換成更精細的版本，尚未決定。
 - 正式 iPhone App：需要 Apple 開發者帳號（每年 99 美元），尚未決定。
-- 裝備、換裝、商店、任務等系統都還沒做；目前只有一個主角、三種怪和一個王。
+- 二轉、弓手、裝備、換裝、商店、任務等系統都還沒做；目前有四個職業、三種怪和一個王。

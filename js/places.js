@@ -15,6 +15,7 @@ export function initPlaces({ toast, getNav, busy, onArrive, isWalking, setSim, g
   $('testb').addEventListener('click', () => open(panel.hidden)); $('testx').addEventListener('click', () => open(false));
   const api = {
     marks: [],
+    addTest(name, note, list) { $('testrows').append(row(name, note, list.map(([t, f], i) => button('jt' + i, t, () => { open(false); f(); })), 'row wide jobs')); for (const r of rows) $('testrows').append(r); }, // main.js 加的測試按鈕
     use(l) { goal = null; text(''); list = l || PLACES; api.marks = list.map(p => p.node); for (const r of rows) r.remove(); rows = list.map((p, i) => row(`${p.name}：${p.label}`, p.where, [button('go' + i, '出發', () => pick(p)), button('at' + i, '直接到', () => pick(p, true))])); $('testrows').append(...rows); },
     moved(m, mode) { const at = getNav().advance(m); if (goal && at && mode !== 'car') arrive(goal); }, // 坐車經過不算抵達，要下車走路
     label(mode) { if (!goal) return; const l = getNav().left(); text(l < .5 && mode === 'car' ? `到${goal.name}了，下車走路才會觸發` : `${goal.name} 還有 ${Math.ceil(l)} 公尺`); },
