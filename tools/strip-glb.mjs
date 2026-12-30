@@ -4,7 +4,8 @@ import fs from 'node:fs';
 
 const KNIGHT = ['Idle', '2H_Melee_Idle', 'Running_A', '2H_Melee_Attack_Slice', '2H_Melee_Attack_Chop',
   '2H_Melee_Attack_Stab', '2H_Melee_Attack_Spin', '2H_Melee_Attack_Spinning', '1H_Melee_Attack_Slice_Diagonal',
-  '1H_Melee_Attack_Slice_Horizontal', 'Hit_A', 'Death_A', 'Dodge_Forward', 'Jump_Full_Short', 'Cheer', 'Lie_StandUp'];
+  '1H_Melee_Attack_Slice_Horizontal', 'Hit_A', 'Death_A', 'Dodge_Forward', 'Jump_Full_Short', 'Cheer', 'Lie_StandUp',
+  'Running_B', '1H_Melee_Attack_Stab', 'Dualwield_Melee_Attack_Slice', 'Dualwield_Melee_Attack_Chop', 'Dualwield_Melee_Attack_Stab', 'Spellcast_Shoot', 'Spellcast_Raise'];
 // 四種骷髏的骨架相同，動畫只留在 Minion 裡共用
 const SKELETON = ['Idle_Combat', 'Walking_D_Skeletons', 'Running_C', '1H_Melee_Attack_Chop', '1H_Melee_Attack_Slice_Diagonal',
   'Hit_A', 'Hit_B', 'Death_A', 'Death_C_Skeletons', 'Spawn_Ground_Skeletons', 'Taunt'];

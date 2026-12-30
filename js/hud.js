@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 
 /* ---------- 像素傷害數字、血條（畫在疊在 3D 上面的 2D 畫布） ---------- */
 const FONT = { 0: '01110 11011 11011 11011 11011 11011 01110', 1: '00110 01110 00110 00110 00110 00110 01111', 2: '11110 00011 00011 01110 11000 11000 11111', 3: '11110 00011 00011 01110 00011 00011 11110', 4: '11011 11011 11011 11111 00011 00011 00011', 5: '11111 11000 11000 11110 00011 00011 11110', 6: '01110 11000 11000 11110 11011 11011 01110', 7: '11111 00011 00011 00110 00110 01100 01100', 8: '01110 11011 11011 01110 11011 11011 01110', 9: '01110 11011 11011 01111 00011 00011 01110' };
-const STYLES = { hit: { px: 3, col: ['#ffffff', '#ffffff', '#f2f4ff', '#dfe6fa', '#c9d4f0'], line: '#1d1a2c' }, crit: { px: 4, col: ['#fffbd0', '#fff08a', '#ffe25a', '#ffc83a', '#ffa928'], line: '#6a1208' }, hurt: { px: 3, col: ['#ffb3a4', '#ff8a78', '#ff6656', '#f34438', '#d92c2c'], line: '#32060f' } };
+const STYLES = { hit: { px: 3, col: ['#ffffff', '#ffffff', '#f2f4ff', '#dfe6fa', '#c9d4f0'], line: '#1d1a2c' }, crit: { px: 4, col: ['#fffbd0', '#fff08a', '#ffe25a', '#ffc83a', '#ffa928'], line: '#6a1208' }, hurt: { px: 3, col: ['#ffb3a4', '#ff8a78', '#ff6656', '#f34438', '#d92c2c'], line: '#32060f' }, poison: { px: 2.4, col: ['#e6ffd0', '#c4ff9a', '#9bf56a', '#74dc48', '#54b830'], line: '#12300c' } };
 export class Numbers {
   constructor(cv) { this.cv = cv; this.g = cv.getContext('2d'); this.list = []; this.bars = []; this.v = new THREE.Vector3(); this.atlas = {}; this.bake(); }
   bake() {
@@ -35,14 +35,14 @@ export function initInput() {
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(n, e => { if (e.pointerId === id) reset(); });
   const btn = (b, down, up) => { b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('dn'); down(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => { b.classList.remove('dn'); up?.(); }); };
   btn($('atk'), () => { input.attack = true; input.press.atk = .25; }, () => input.attack = false);
-  for (const s of ['spin', 'dash', 'ult']) btn($(s), () => input.press[s] = .3);
+  for (const s of ['sk0', 'sk1', 'sk2', 'ult']) btn($(s), () => input.press[s] = .3);
   // 右半邊滑動轉鏡頭，兩指縮放
   const cam = $('cam'), pts = new Map(); let pinch = 0;
   cam.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; try { cam.setPointerCapture(e.pointerId); } catch { } });
   cam.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0]; p[0] = e.clientX; p[1] = e.clientY; if (pts.size === 1) input.turn -= dx * .0085; else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) input.zoom = Math.min(1.35, Math.max(.7, input.zoom * pinch / d)); pinch = d; } });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cam.addEventListener(n, e => { pts.delete(e.pointerId); pinch = 0; });
   addEventListener('wheel', e => input.zoom = Math.min(1.35, Math.max(.7, input.zoom * Math.exp(e.deltaY * .0012))), { passive: true });
-  const keys = input.keys = {}, map = { KeyJ: 'atk', Space: 'atk', KeyK: 'spin', KeyL: 'dash', KeyI: 'ult' };
+  const keys = input.keys = {}, map = { KeyJ: 'atk', Space: 'atk', KeyU: 'sk0', KeyK: 'sk1', KeyL: 'sk2', KeyI: 'ult' };
   const mv = () => { const x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), y = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0), l = Math.hypot(x, y) || 1; if (id === null) { input.x = x / l; input.y = y / l; } };
   addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey) return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys[e.code] = 1; mv(); const a = map[e.code]; if (a && !e.repeat) { input.press[a] = .3; if (a === 'atk') input.attack = true; } });
   addEventListener('keyup', e => { delete keys[e.code]; mv(); if (map[e.code] === 'atk') input.attack = false; });

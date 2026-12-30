@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>行走 RPG 2.5D 雛型</title>
-<meta name="claude:search" content="A playable 2.5D pixel-art RPG prototype in Traditional Chinese for iPhone and desktop. A brown-haired swordsman drawn as an 8-direction pixel sprite walks through a low-poly 3D town square with a fountain, church and city gate, then fights jelly, mushroom and skeleton monsters in the field outside. Rotatable camera, virtual joystick, combo attacks, skills, levelling, minimap and auto-battle. The hero walks a street map. Monsters appear only as the player takes real steps, faster at a faster pace and never in a vehicle, counted with the phone motion sensor; reaching a set place brings a boss, a dungeon wave or a special event. A test panel simulates walking and arriving. Retro online RPG style, billboard sprites, paper doll layers.">
+<meta name="claude:search" content="A playable 2.5D pixel-art RPG prototype in Traditional Chinese for iPhone and desktop. A traveller drawn as an 8-direction pixel sprite, who can become a swordsman, thief or mage and spend skill points, walks through a low-poly 3D town square with a fountain, church and city gate, then fights jelly, mushroom and skeleton monsters in the field outside. Rotatable camera, virtual joystick, combo attacks, skills, levelling, minimap and auto-battle. The hero walks a street map. Monsters appear only as the player takes real steps, faster at a faster pace and never in a vehicle, counted with the phone motion sensor; reaching a set place brings a boss, a dungeon wave or a special event. A test panel simulates walking and arriving. Retro online RPG style, billboard sprites, paper doll layers.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon-180.png"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-title" content="行走 RPG">
 <style>
@@ -24,43 +24,54 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 .bar{height:14px;background:#c3cde2;border:1px solid #7f91b8;border-radius:2px;position:relative;overflow:hidden}
 .bar i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(#8ef08a,#35b845)}
 .bar.low i{background:linear-gradient(#ff9f8c,#e23c33)}
-#sp i{background:linear-gradient(#8fc0ff,#2f6fe0)}#xp i{background:linear-gradient(#ffe08a,#eaa52a)}
+#sp i{background:linear-gradient(#8fc0ff,#2f6fe0)}#xp i{background:linear-gradient(#ffe08a,#eaa52a)}#jp i{background:linear-gradient(#d9b4ff,#9a5fd8)}
 .bar span{position:absolute;inset:0;font:700 10px/12px ui-monospace,Menlo,Consolas,monospace;text-align:center;color:#10183a;text-shadow:0 0 2px #fff,0 0 2px #fff}
 #mapw{top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:112px;pointer-events:none}
 #map{display:block;width:110px;height:110px;image-rendering:pixelated}
 #btns{position:fixed;top:calc(152px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));display:flex;flex-direction:column;gap:7px;width:58px}
 #btns button{height:44px;padding:0;border:1px solid var(--line);border-radius:5px;background:linear-gradient(#fff,#d3dff5);color:var(--ink);font:700 13px/1 inherit;font-family:inherit;box-shadow:0 2px 0 #1d2a4d33}
 #btns button[aria-pressed=true]{background:linear-gradient(#ffe9a6,#f5bd4b);border-color:#a8741b;color:#4a2c05}
-#steps{top:calc(112px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));padding:4px 10px;font-size:14px;pointer-events:none}#steps span{font:800 18px/1.2 ui-monospace,Menlo,Consolas,monospace;margin-left:7px}
+#steps{top:calc(131px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));padding:4px 10px;font-size:14px;pointer-events:none}#steps span{font:800 18px/1.2 ui-monospace,Menlo,Consolas,monospace;margin-left:7px}
 #steps small{display:block;font-size:12px;color:#46557e}#steps small:empty{display:none}
 #steps i{font-style:normal;font-size:12px}
 [hidden]{display:none!important}
 #test{left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,calc(100% - 24px));max-height:calc(100% - 20px);overflow-y:auto;touch-action:pan-y;z-index:5}#test .tt{align-items:center;font-size:15px;padding:4px 6px 4px 12px}
 #test button{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:5px;background:linear-gradient(#fff,#d3dff5);color:var(--ink);font:700 14px/1 inherit;font-family:inherit;white-space:nowrap}#test .row button:last-child{background:linear-gradient(#ffe9a6,#f5bd4b);border-color:#a8741b;color:#4a2c05}
-#test button[aria-pressed=true]{background:linear-gradient(#ffe9a6,#f5bd4b);border-color:#a8741b;color:#4a2c05}#test .wide{flex-wrap:wrap}#test .wide div{flex:1 0 100%}#test .row.wide button{flex:1;padding:0 4px;min-width:0}#test .row.wide button:last-child{background:linear-gradient(#fff,#d3dff5);border-color:var(--line);color:var(--ink)}
+#test button[aria-pressed=true]{background:linear-gradient(#ffe9a6,#f5bd4b);border-color:#a8741b;color:#4a2c05}#test .wide{flex-wrap:wrap}#test .wide div{flex:1 0 100%}#test .row.wide button{flex:1;padding:0 4px;min-width:0}#test .row.jobs button{flex:1 0 22%}#test .row.jobs button:nth-last-child(-n+2){flex:1 0 40%}#test .row.wide button:last-child{background:linear-gradient(#fff,#d3dff5);border-color:var(--line);color:var(--ink)}
 .row{display:flex;gap:6px;align-items:center;padding:7px 10px 7px 12px;border-top:1px solid #c5d0e8}.row div{flex:1;min-width:0}.row b{display:block;font-size:15px}.row small{font-size:12px;color:#46557e}
 #credit{position:fixed;left:calc(6px + env(safe-area-inset-left));bottom:calc(3px + env(safe-area-inset-bottom));font-size:11px;line-height:1.3;color:#1d2a4d;background:#f4f7fdd0;padding:1px 6px;border-radius:3px;z-index:4}#credit a{color:inherit}
 #test .row.maps button:last-child{background:linear-gradient(#fff,#d3dff5);border-color:var(--line);color:var(--ink)}#test .row.maps button[aria-pressed=true]{background:linear-gradient(#ffe9a6,#f5bd4b);border-color:#a8741b;color:#4a2c05}
 #start .tip{font-size:13px;color:#46557e}
 #start #ver{margin:-8px 18px 12px;font-size:13px;color:#46557e}
-#combo{position:fixed;left:calc(16px + env(safe-area-inset-left));top:calc(188px + env(safe-area-inset-top));opacity:0;transition:opacity .2s;pointer-events:none;color:#fff;font-weight:900;font-size:16px;text-shadow:1px 1px 0 #1d2a4d,-1px 1px 0 #1d2a4d,1px -1px 0 #1d2a4d,-1px -1px 0 #1d2a4d}
+#combo{position:fixed;left:calc(16px + env(safe-area-inset-left));top:calc(206px + env(safe-area-inset-top));opacity:0;transition:opacity .2s;pointer-events:none;color:#fff;font-weight:900;font-size:16px;text-shadow:1px 1px 0 #1d2a4d,-1px 1px 0 #1d2a4d,1px -1px 0 #1d2a4d,-1px -1px 0 #1d2a4d}
 #combo span{display:inline-block;font:900 38px/1 ui-monospace,Menlo,Consolas,monospace;color:#ffe35a;margin-right:4px;transform-origin:left bottom}
-#toast{position:fixed;left:50%;top:21%;transform:translate(-50%,0);opacity:0;pointer-events:none;padding:7px 20px;background:#16204aD9;border:1px solid #b9caf0;border-radius:4px;color:#fff;font-size:16px;font-weight:700;white-space:nowrap}
+#toast{position:fixed;left:50%;top:max(29%,calc(214px + env(safe-area-inset-top)));transform:translate(-50%,0);opacity:0;pointer-events:none;padding:7px 20px;background:#16204aD9;border:1px solid #b9caf0;border-radius:4px;color:#fff;font-size:16px;font-weight:700;white-space:nowrap}
 #stick{position:fixed;left:calc(80px + env(safe-area-inset-left));top:calc(100% - 104px - env(safe-area-inset-bottom));width:108px;height:108px;margin:-54px 0 0 -54px;border-radius:50%;border:2px solid #ffffffb0;background:#1d2a4d40;pointer-events:none;opacity:.6}
 #stick.on{opacity:1}
 #nub{position:absolute;inset:29px;border-radius:50%;background:linear-gradient(#fff,#c2d2f0);border:1px solid var(--line)}
-#pad{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));width:196px;height:180px;pointer-events:none}
+#pad{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));width:196px;height:204px;pointer-events:none}
 #pad button{position:absolute;pointer-events:auto;border-radius:9px;border:2px solid #fff;outline:1px solid var(--line);padding:0;color:#fff;box-shadow:0 3px 0 1px #1d2a4d55;overflow:hidden;touch-action:none;display:grid;place-items:center}
 #pad button.dn{transform:translateY(3px);box-shadow:none}
 #pad canvas{width:75%;aspect-ratio:1;image-rendering:pixelated;pointer-events:none}
 #atk{right:0;bottom:0;width:88px;height:88px;background:#d5603a}
-#dash{right:100px;bottom:0;width:58px;height:58px;background:#3d9a6a}
-#spin{right:100px;bottom:70px;width:58px;height:58px;background:#3b7fd0}
+#sk0{right:100px;bottom:0}#sk1{right:100px;bottom:68px}#sk2{right:100px;bottom:136px}#pad .sk{width:58px;height:58px}
 #ult{right:10px;bottom:100px;width:68px;height:68px;background:#a24fa6}
 #ult.full{animation:pulse .8s infinite alternate steps(4)}
 @keyframes pulse{to{outline:4px solid #ffe27a}}
 .cd{position:absolute;inset:0;pointer-events:none}
 .cd span{position:absolute;inset:0;display:grid;place-items:center;font:900 18px ui-monospace,Menlo,Consolas,monospace;text-shadow:1px 1px 0 #10183a,-1px -1px 0 #10183a,1px -1px 0 #10183a,-1px 1px 0 #10183a}
+#skillb{position:fixed;z-index:3;top:calc(152px + env(safe-area-inset-top));right:calc(75px + env(safe-area-inset-right));width:58px;height:44px;padding:0;border:1px solid var(--line);border-radius:5px;background:linear-gradient(#fff,#d3dff5);color:var(--ink);font:700 13px/1 inherit;font-family:inherit;box-shadow:0 2px 0 #1d2a4d33}
+#skillb[aria-pressed=true]{background:linear-gradient(#ffe9a6,#f5bd4b);border-color:#a8741b;color:#4a2c05}
+#skilln{position:absolute;right:-7px;top:-8px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#d92c2c;border:2px solid #fff;color:#fff;font:800 12px/18px ui-monospace,Menlo,Consolas,monospace;text-align:center}
+#skills{left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100% - 20px));height:min(620px,calc(100% - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));z-index:6;display:flex;flex-direction:column;background:#f4f7fd}
+#skills .tt{align-items:center;font-size:16px;padding:4px 6px 4px 12px}#skills button{border:1px solid var(--line);border-radius:5px;background:linear-gradient(#fff,#d3dff5);color:var(--ink);font:700 15px/1.2 inherit;font-family:inherit;min-height:44px;padding:0 12px}
+#skillrows{flex:1;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding-bottom:12px}
+.jobhd{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--soft);font-size:15px;position:sticky;top:0;z-index:1}.jobhd span{font-size:13px}.jobhd strong{margin-left:auto;font-size:14px;color:#46557e}.jobhd strong.has{color:#b01e1e}
+.skill{display:flex;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid #c5d0e8}.skill>div:nth-child(2){flex:1;min-width:0}.skill b{font-size:16px}.skill em{font-style:normal!important;font:600 12px/1 inherit;font-family:inherit;color:#46557e;margin-left:6px}.skill small{display:block;font-size:13px;line-height:1.45;color:#2f3d66}.skill .next{color:#1d6b3a}.skill .lack{color:#a3341f}
+.ic{width:42px;height:42px;padding:5px;border-radius:7px;image-rendering:pixelated;flex:none}.skill.off .ic{filter:grayscale(1) opacity(.55)}
+.side{text-align:center;width:52px;flex:none}.side span{font:700 13px/1.6 ui-monospace,Menlo,Consolas,monospace}#skills .plus{display:block;width:52px;padding:0;font-size:20px;background:linear-gradient(#ffe9a6,#f5bd4b);border-color:#a8741b;color:#4a2c05}#skills .plus:disabled{background:#dfe5f2;border-color:#b6c1da;color:#5d6a8e;font-size:14px}
+.tipbox{margin:0;padding:11px 12px;font-size:15px;line-height:1.5;background:#fff6d8}#skills .job{display:flex;width:calc(100% - 16px);margin:8px;padding:6px 10px 6px 4px;gap:8px;align-items:center;text-align:left}#skills .job.on{outline:3px solid #f5bd4b}.job canvas{width:76px;height:84px;image-rendering:pixelated;flex:none}.job div{flex:1}.job b{display:block;font-size:17px}.job small{font-size:13px;font-weight:500;line-height:1.4;display:block;margin-top:3px}.job i{font-style:normal;font-size:14px;color:#8a4a08;white-space:nowrap}
+#skills .reset{display:block;margin:14px auto 4px}
 #start{position:fixed;inset:0;border:0;padding:0 22px calc(9vh + env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:flex-end;align-items:center;background:none;color:var(--ink);font:inherit;width:100%;transition:opacity .4s}
 #start .win{position:static;width:min(330px,100%);text-align:center}
 #start .tt{font-size:13px;padding:5px 10px}
@@ -72,38 +83,33 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 #go span{position:relative}
 #dead{position:fixed;inset:0;display:none;place-items:center;background:#0a1030a0;color:#fff;font-size:22px;font-weight:800;pointer-events:none}
 .keys::after{content:"左邊拖曳走路，右邊滑動轉鏡頭"}
-@media (hover:hover) and (pointer:fine){.keys::after{content:"WASD 走路，J 攻擊，K 旋風斬，L 衝刺斬，I 大招，Q／E 或拖曳滑鼠轉鏡頭"}}
-@media (max-height:480px){#btns{flex-direction:row;width:auto;top:calc(10px + env(safe-area-inset-top));right:calc(132px + env(safe-area-inset-right))}#btns button{width:52px}#toast{top:26%}#start{padding-bottom:14px}#stick{top:calc(100% - 84px - env(safe-area-inset-bottom))}}
-body.wait :is(#credit,#info,#steps,#mapw,#btns,#pad,#stick){visibility:hidden}
+@media (hover:hover) and (pointer:fine){.keys::after{content:"WASD 走路，J 攻擊，U、K、L 技能，I 大招，Q／E 或拖曳滑鼠轉鏡頭"}}
+@media (max-height:480px){#btns{flex-direction:row;width:auto;top:calc(10px + env(safe-area-inset-top));right:calc(132px + env(safe-area-inset-right))}#btns button{width:52px}#skillb{top:calc(62px + env(safe-area-inset-top));right:calc(132px + env(safe-area-inset-right))}#toast{top:30%}#start{padding-bottom:14px}#stick{top:calc(100% - 84px - env(safe-area-inset-bottom))}}
+@media (max-height:640px) and (min-height:481px){#btns{display:grid;grid-template-columns:58px 58px;width:auto}#testb{grid-column:2}#skillb{top:calc(254px + env(safe-area-inset-top))}}
+body.wait :is(#credit,#info,#steps,#mapw,#btns,#skillb,#pad,#stick){visibility:hidden}
 </style>
 </head>
 <body class="wait">
 <canvas id="gl"></canvas><canvas id="num"></canvas><div id="hurtv"></div><div id="white"></div>
 <div id="cam"></div><div id="zone"></div><div id="stick"><div id="nub"></div></div>
-<div class="win" id="info"><div class="tt"><span id="who">見習劍士</span><span id="lv">Lv 1</span></div><div class="b"><b>HP</b><div class="bar" id="hp"><i></i><span></span></div><b>SP</b><div class="bar" id="sp"><i></i><span></span></div><b>EXP</b><div class="bar" id="xp"><i></i><span></span></div></div></div>
+<div class="win" id="info"><div class="tt"><span id="who">旅人</span><span id="lv">Lv 1</span></div><div class="b"><b>HP</b><div class="bar" id="hp"><i></i><span></span></div><b>SP</b><div class="bar" id="sp"><i></i><span></span></div><b>EXP</b><div class="bar" id="xp"><i></i><span></span></div><b>職業</b><div class="bar" id="jp"><i></i><span></span></div></div></div>
 <div class="win" id="mapw"><div class="tt"><span id="where">南門廣場</span></div><canvas id="map" width="110" height="110"></canvas></div>
 <div id="btns"><button id="auto" aria-pressed="false">自動</button><button id="snd" aria-pressed="true">音效</button><button id="north" aria-label="鏡頭轉回正面">回正</button><button id="walk" aria-pressed="false">走路</button><button id="testb" aria-pressed="false">測試</button></div>
+<button id="skillb" aria-pressed="false">技能<span id="skilln" hidden></span></button>
+<div class="win" id="skills" hidden><div class="tt"><span>技能</span><button id="skillx">關閉</button></div><div id="skillrows"></div></div>
 <div class="win" id="steps" hidden><b>走路</b><span id="stepn">0</span> 步<i id="simt"></i><small id="next"></small><small id="goal"></small></div>
 <div id="combo"><span>0</span>連擊</div><div id="toast" role="status"></div>
 <div id="pad">
-<button id="ult" aria-label="大招"><canvas width="16" height="16"></canvas><div class="cd"><span></span></div></button>
-<button id="spin" aria-label="旋風斬"><canvas width="16" height="16"></canvas><div class="cd"><span></span></div></button>
-<button id="dash" aria-label="衝刺斬"><canvas width="16" height="16"></canvas><div class="cd"><span></span></div></button>
-<button id="atk" aria-label="攻擊"><canvas width="16" height="16"></canvas></button>
+<button id="ult" aria-label="大招" hidden><canvas></canvas><div class="cd"><span></span></div></button>
+<button id="sk0" class="sk" hidden><canvas></canvas><div class="cd"><span></span></div></button>
+<button id="sk1" class="sk" hidden><canvas></canvas><div class="cd"><span></span></div></button>
+<button id="sk2" class="sk" hidden><canvas></canvas><div class="cd"><span></span></div></button>
+<button id="atk" aria-label="攻擊"><canvas></canvas></button>
 </div>
 <div id="credit" hidden><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> 資料來自 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>
 <div class="win" id="test" hidden><div class="tt"><span>測試</span><button id="testx">關閉</button></div><div id="testrows"></div></div>
 <div id="dead">倒下了，馬上復活…</div>
 <button id="start"><div class="win"><div class="tt"><span>戰鬥雛型</span><span>2.5D 版</span></div><h1>行走 RPG</h1><p>拿著手機在現實中走路，怪物才會出現。</p><p class="tip">開始後按「走路」。不出門測試就按「測試」。</p><p class="keys"></p><div id="go"><i></i><span>載入中…</span></div><p id="ver"></p></div></button>
-<script>
-// 技能圖示：16x16 點陣圖
-(() => { const P = { W: '#fff', S: '#cfe0f7', B: '#6f8fc9', Y: '#ffd24a', K: '#241a2c', O: '#ff9a3c' }, I = {
-atk: '.............WWW|............WSSW|...........WSSBW|..........WSSBW.|.........WSSBW..|........WSSBW...|.......WSSBW....|......WSSBW.....|.Y...WSSBW......|.YY.WSSBW.......|..YYSSBW........|...YYBW.........|...KYY..........|..KKKYY.........|.KKK..YY........|.KK.............',
-dash: '................|.........WW.....|.........WWW....|..........WWW...|..SSSSS....WWW..|............WWW.|WWWWWWWWWWWWWWW.|WWWWWWWWWWWWWWWW|WWWWWWWWWWWWWWWW|WWWWWWWWWWWWWWW.|............WWW.|..SSSSS....WWW..|..........WWW...|.........WWW....|.........WW.....|................',
-spin: '.....WWWWWW.....|...WWWSSSSWWW...|..WWSS....SSWW..|.WWS........SWW.|.WS...WWWW...WW.|WWS..WWSSWW..SWW|WS..WWS..SWW..WW|WS..WS....WW..WW|WS..WS.WW.WS..WW|WS..WW.SWWWS.WW.|WWS..WW.SSS.SWW.|.WS..SWW...SWW..|.WWS..SWWWWWW...|..WWS...SSSS....|...WWWSSS..WW...|.....WWWWWWW....',
-ult: '.......WW.......|.......WW.......|......WYYW......|......WYYW......|.WW...WYYW...WW.|..WYW.WYYW.WYW..|...WYYWYYWYYW...|WWWWYYYOOYYYWWWW|WWWWYYYOOYYYWWWW|...WYYWYYWYYW...|..WYW.WYYW.WYW..|.WW...WYYW...WW.|......WYYW......|......WYYW......|.......WW.......|.......WW.......' };
-for (const k in I) { const g = document.querySelector('#' + k + ' canvas').getContext('2d'); I[k].split('|').forEach((r, y) => [...r].forEach((c, x) => { if (P[c]) { g.fillStyle = P[c]; g.fillRect(x, y, 1, 1); } })); } })();
-</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module" src="./js/main.js"></script>
 </body>

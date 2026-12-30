@@ -1,10 +1,9 @@
 // 想改遊戲，先看這個檔案：版本、人物圖、鏡頭、手感、怪物都在這裡
 // 改完存檔，重新整理就看得到；進度存檔不會因為改數值而壞掉
 
-export const VERSION = '2026-12-30 e'; // 顯示在開始畫面，用來確認手機上是不是最新版
+export const VERSION = '2026-12-31 a'; // 顯示在開始畫面，用來確認手機上是不是最新版
 
-/* ========== 主角的圖：三層紙娃娃，換圖時改成 public/sprites/ 裡的新檔名 ========== */
-export const HERO = { name: '見習劍士', layers: { body: 'hero_body', head: 'hero_head', weapon: 'hero_sword' } };
+/* 職業、技能、主角的圖：看 js/jobs.js */
 
 /* ========== 鏡頭：pitch = 往下看的角度，fov = 視野（越大看得越廣） ========== */
 export const VIEW = { pitch: 46, fovPortrait: 24, fovLandscape: 18 };
@@ -44,7 +43,10 @@ export const TUNE = {
     { anim: 'atk3', ms: [55, 45, 40, 50, 50, 60, 120], range: 2.8, arc: 1.6, dmg: 1.25, knock: 6, pop: 2.5, stop: .075, shake: .28, tilt: .5, dir: -1 },
     { anim: 'atk4', ms: [80, 70, 60, 50, 60, 60, 80, 150], range: 3.3, arc: 1.9, dmg: 2.4, knock: 10, pop: 6, stop: .14, shake: .6, slam: true },
   ],
-  spin: { cd: 5, time: 1.5, tick: .15, range: 3.1, dmg: .75 }, dash: { cd: 3, dist: 6, time: .22, dmg: 1.9 }, ult: { range: 6.5, dmg: 7 },
+  // 傷害和冷卻跟著技能等級走，寫在 js/jobs.js；這裡是招式的時間和範圍
+  spin: { time: 1.5, hits: 10, range: 3.1 }, dash: { dist: 6, time: .22 }, ult: { range: 6.5 },
+  // 角色等級：need = 升下一級要多少經驗，atk = 每級多起始攻擊的幾成，hpUp = 每級多幾點體力
+  need: lv => 150 * lv, atk: .1, hpUp: 50,
   run: 75, idle: 120, // 走路 / 站立每格毫秒
 };
 export const KINDS = [ // 怪物

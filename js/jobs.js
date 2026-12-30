@@ -1,0 +1,90 @@
+// 職業和技能的全部設定：要改名稱、數值、升級速度，改這個檔案就好（這裡只有資料和規則，不碰畫面）
+import { TUNE } from './config.js';
+const C = TUNE.combo;
+
+/* ========== 職業 ==========
+   max = 職業等級上限；need(L) = 從 L 級升下一級要多少職業經驗；layers = 三層圖；combo = 普通攻擊
+   skills 的前三個主動技能依序放在三個按鈕上，自動戰鬥也會用。keep = 自動戰鬥時和怪保持的距離 */
+export const JOBS = {
+  novice: { name: '旅人', tag: '初心者', max: 10, need: l => 8 + 3 * l, layers: { body: 'novice_body', head: 'hero_head', weapon: 'novice_weapon' }, keep: 1.8, about: '剛出門的新手，先把基本功練好。',
+    combo: [{ ...C[0], range: 2.4 }, { ...C[1], range: 2.4 }], skills: ['n_combo', 'n_body', 'n_aid'] },
+  sword: { name: '劍行者', tag: '劍士', max: 40, need: l => 20 + 8 * l, layers: { body: 'hero_body', head: 'hero_head', weapon: 'hero_sword' }, keep: 2.1, about: '近身四連擊，體力多，最穩定。',
+    combo: C, skills: ['s_heavy', 's_spin', 's_dash', 's_master', 's_body', 's_march', 's_ult'] },
+  thief: { name: '影行者', tag: '盜賊', max: 40, need: l => 20 + 8 * l, layers: { body: 'thief_body', head: 'thief_head', weapon: 'thief_weapon' }, keep: 1.8, about: '雙匕首出手快，會閃避、會下毒。',
+    combo: [ // 每下比劍士輕，但是快很多
+      { anim: 'atk1', ms: [36, 32, 30, 40, 40, 45, 90], range: 2.3, arc: 1.4, dmg: .72, knock: 2.6, pop: 0, stop: .035, shake: .14, tilt: .3, dir: 1, end: .1 },
+      { anim: 'atk2', ms: [36, 32, 30, 40, 40, 45, 90], range: 2.4, arc: 1.7, dmg: .78, knock: 2.6, pop: 0, stop: .035, shake: .15, tilt: -.2, dir: -1, end: .1 },
+      { anim: 'atk3', ms: [36, 32, 30, 40, 40, 45, 90], range: 2.5, arc: 1.2, dmg: .85, knock: 3, pop: 0, stop: .04, shake: .16, tilt: 0, dir: 1, end: .1 },
+      { anim: 'atk4', ms: [45, 40, 38, 36, 45, 50, 60, 110], range: 2.6, arc: 1.8, dmg: 1.5, knock: 6, pop: 3, stop: .08, shake: .3, tilt: .4, dir: -1, end: .2 }],
+    skills: ['t_blink', 't_poison', 't_knife', 't_double', 't_dodge', 't_light', 't_ult'] },
+  mage: { name: '術行者', tag: '法師', max: 40, need: l => 20 + 8 * l, layers: { body: 'mage_body', head: 'mage_head', weapon: 'mage_weapon' }, keep: 5.6, about: '遠遠地放魔法，打一群最快，但體力少。', hp: .8,
+    combo: [{ anim: 'atk1', ms: [55, 55, 55, 60, 60, 70, 100], bolt: true, range: 7.5, dmg: 1.15, end: .2 }], skills: ['m_fire', 'm_ice', 'm_bolt', 'm_master', 'm_guard', 'm_calm', 'm_ult'] },
+};
+export const FIRST = ['sword', 'thief', 'mage']; // 旅人可以轉的職業
+export const JOB_EXP = { kill: 1, boss: 30, dungeon: 20, treasure: 10 }; // 職業經驗從哪裡來
+
+/* ========== 技能 ==========
+   v = [1 級的數值, 每升一級加多少]；type：active 主動、passive 被動、ult 大招
+   req = 要先學到的技能等級（全部都要）；any = 其中一項達到就好；cd = 冷卻秒數；text 裡的 % 是顯示用 */
+const pc = v => Math.round(v * 1000) / 10 + '%';
+export const SKILLS = {
+  n_combo: { name: '連擊練習', max: 5, type: 'passive', v: [.04, .04], text: v => `普通攻擊傷害 +${pc(v)}`, icon: 'sword' },
+  n_body: { name: '旅行體力', max: 5, type: 'passive', v: [.02, .02], text: v => `最大體力 +${pc(v)}`, icon: 'heart' },
+  n_aid: { name: '急救', max: 5, type: 'passive', v: [.14, .04], text: v => `體力低於 30% 時，自動回復 ${pc(v)}（60 秒一次）`, icon: 'cross' },
+
+  s_heavy: { name: '重斬', max: 10, type: 'active', cd: 4, v: [2, .2], text: v => `用力劈下，傷害 ${pc(v)}`, icon: 'heavy', color: '#c8503a' },
+  s_spin: { name: '旋風斬', max: 10, type: 'active', cd: 5, v: [.48, .03], req: { s_heavy: 3 }, text: v => `打周圍 10 下，每下 ${pc(v)}，最後再一記重擊`, icon: 'spin', color: '#3b7fd0' },
+  s_dash: { name: '衝刺斬', max: 5, type: 'active', cd: 3, v: [1.3, .15], text: v => `向前衝，傷害 ${pc(v)}`, icon: 'dash', color: '#3d9a6a' },
+  s_master: { name: '劍術修練', max: 10, type: 'passive', v: [.02, .02], text: v => `所有傷害 +${pc(v)}`, icon: 'sword' },
+  s_body: { name: '強健體魄', max: 10, type: 'passive', v: [.02, .02], text: v => `最大體力 +${pc(v)}`, icon: 'heart' },
+  s_march: { name: '行軍步伐', max: 5, type: 'passive', v: [.005, .005], any: { s_body: 3, s_spin: 5 }, text: v => `每走 10 步回復體力 ${pc(v)}，戰鬥中也算`, icon: 'boot' },
+  s_ult: { name: '裂地怒斬', max: 5, type: 'ult', v: [5, .5], req: { s_heavy: 5, s_spin: 5 }, text: v => `大範圍傷害 ${pc(v)}`, icon: 'ult' },
+
+  t_blink: { name: '影襲', max: 10, type: 'active', cd: 4, v: [1.6, .2], text: v => `瞬間移到怪物背後，傷害 ${pc(v)}`, icon: 'blink', color: '#5a4a9a' },
+  t_poison: { name: '淬毒刃', max: 10, type: 'active', cd: 6, v: [1.2, .1], req: { t_blink: 3 }, text: v => `傷害 ${pc(v)}，再中毒 5 秒，每秒 ${pc(poisonOf(v))}`, icon: 'poison', color: '#3f8a3c' },
+  t_knife: { name: '飛刀', max: 5, type: 'active', cd: 5, v: [.8, .15], text: v => `射出 3 把飛刀，每把 ${pc(v)}`, icon: 'knife', color: '#2f8a92' },
+  t_double: { name: '雙刃連擊', max: 10, type: 'passive', v: [.05, .05], text: v => `普通攻擊有 ${pc(v)} 機會多打一下`, icon: 'double' },
+  t_dodge: { name: '靈巧閃避', max: 10, type: 'passive', v: [.03, .03], text: v => `${pc(v)} 機會閃開攻擊`, icon: 'feather' },
+  t_light: { name: '輕身疾行', max: 5, type: 'passive', v: [.02, .02], req: { t_dodge: 3 }, text: v => `現實中快走時，爆擊機率 +${pc(v)}`, icon: 'boot' },
+  t_ult: { name: '千影亂舞', max: 5, type: 'ult', v: [5, .5], req: { t_blink: 5, t_poison: 5 }, text: v => `連打周圍 8 下，合計 ${pc(v)}`, icon: 'flurry' },
+
+  m_fire: { name: '火球', max: 10, type: 'active', cd: 4, v: [2, .2], text: v => `命中後爆炸，傷害 ${pc(v)}`, icon: 'fire', color: '#c8502a' },
+  m_ice: { name: '冰錐', max: 10, type: 'active', cd: 5, v: [1.5, .15], text: v => `傷害 ${pc(v)}，怪物變慢 3 秒`, icon: 'ice', color: '#2f7fc0' },
+  m_bolt: { name: '閃雷鏈', max: 10, type: 'active', cd: 6, v: [1.2, .15], req: { m_fire: 3 }, text: v => `連續電 3 隻怪，傷害 ${pc(v)}`, icon: 'bolt', color: '#7a5ac0' },
+  m_master: { name: '魔力修練', max: 10, type: 'passive', v: [.02, .02], text: v => `所有傷害 +${pc(v)}`, icon: 'gem' },
+  m_guard: { name: '魔力護罩', max: 5, type: 'passive', v: [.03, .03], req: { m_ice: 3 }, text: v => `受到的傷害 −${pc(v)}`, icon: 'shield' },
+  m_calm: { name: '冥想步伐', max: 5, type: 'passive', v: [.02, .02], req: { m_master: 3 }, text: v => `現實中走路時，技能冷卻加快 ${pc(v)}`, icon: 'boot' },
+  m_ult: { name: '隕火', max: 5, type: 'ult', v: [5, .5], req: { m_fire: 5, m_bolt: 5 }, text: v => `隕石砸下，大範圍傷害 ${pc(v)}`, icon: 'meteor' },
+};
+export const poisonOf = v => .12 + (v - 1.2) * .2; // 淬毒刃：跟著技能等級從每秒 12% 到 30%
+export const valueAt = (id, lv) => lv > 0 ? SKILLS[id].v[0] + SKILLS[id].v[1] * (lv - 1) : 0;
+
+/* ========== 進度 ==========  h = { job, prog: { 職業: { lv, exp } }, sk: { 技能: 等級 }, pass } */
+export const fresh = () => ({ job: 'novice', prog: { novice: { lv: 1, exp: 0 } }, sk: {}, pass: false });
+const int = (v, a, b) => Math.min(b, Math.max(a, Math.floor(+v) || 0));
+export function restore(old) { // 讀存檔；怪怪的資料一律修正，點數不夠的技能清掉
+  const h = fresh(); if (!old || !JOBS[old.job]) return h; h.job = old.job; h.pass = !!old.pass;
+  for (const j in JOBS) if (old.prog?.[j]) h.prog[j] = { lv: int(old.prog[j].lv, 1, JOBS[j].max), exp: Math.max(0, +old.prog[j].exp || 0) };
+  if (h.job !== 'novice') h.prog.novice = { lv: JOBS.novice.max, exp: 0 }; h.prog[h.job] ??= { lv: 1, exp: 0 };
+  for (const id in SKILLS) if (old.sk?.[id]) h.sk[id] = int(old.sk[id], 0, SKILLS[id].max);
+  for (const j in JOBS) if (left(h, j) < 0) reset(h, j); return h;
+}
+export const level = (h, id) => h.sk[id] || 0;
+export const active = h => h.job === 'novice' ? ['novice'] : ['novice', h.job]; // 目前有效的職業（旅人的技能轉職後還在）
+export const value = (h, id) => active(h).some(j => JOBS[j].skills.includes(id)) ? valueAt(id, level(h, id)) : 0;
+export const left = (h, j) => (h.prog[j]?.lv ?? 1) - 1 - JOBS[j].skills.reduce((n, id) => n + level(h, id), 0); // 還沒用的點數，各職業分開算
+export const points = h => active(h).reduce((n, j) => n + left(h, j), 0);
+export function lack(h, id) { // 還缺什麼先決技能；空字串表示可以學
+  const s = SKILLS[id], t = o => Object.entries(o).map(([k, l]) => `${SKILLS[k].name} ${l} 級`); if (s.req && Object.entries(s.req).some(([k, l]) => level(h, k) < l)) return '要先學 ' + t(s.req).join('、');
+  if (s.any && Object.entries(s.any).every(([k, l]) => level(h, k) < l)) return '要先學 ' + t(s.any).join('，或 '); return '';
+}
+export const jobOf = id => Object.keys(JOBS).find(j => JOBS[j].skills.includes(id));
+export const canLearn = (h, id) => active(h).includes(jobOf(id)) && left(h, jobOf(id)) > 0 && level(h, id) < SKILLS[id].max && !lack(h, id);
+export function learn(h, id) { if (!canLearn(h, id)) return false; h.sk[id] = level(h, id) + 1; return true; }
+export function reset(h, j) { for (const id of JOBS[j].skills) delete h.sk[id]; }
+export function addExp(h, n) { // 回傳升了幾級
+  const p = h.prog[h.job], J = JOBS[h.job]; let up = 0; if (p.lv >= J.max) return 0; p.exp += n; while (p.lv < J.max && p.exp >= J.need(p.lv)) { p.exp -= J.need(p.lv); p.lv++; up++; } if (p.lv >= J.max) p.exp = 0; return up;
+}
+export const ready = h => h.job === 'novice' && h.prog.novice.lv >= JOBS.novice.max; // 等級夠了，可以去定點轉職
+export function change(h, j) { if (!ready(h) || !h.pass || !FIRST.includes(j)) return false; h.job = j; h.prog[j] ??= { lv: 1, exp: 0 }; h.pass = false; return true; }
+export const skillsOf = (h, type) => JOBS[h.job].skills.filter(id => SKILLS[id].type === type);

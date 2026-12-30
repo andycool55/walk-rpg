@@ -5,7 +5,7 @@ import { buildTown, GATE_Z } from './town.js';
 import { Particles, Planes, Spikes, GLOW, STAR, SMOKE, STREAK, BURST, CHIP, RING, SLASH, CIRCLE, WARN, CRACK, SWIRL } from './fx.js';
 import { Numbers, input, initInput } from './hud.js';
 import { sfx, initAudio, setSound, suspend } from './audio.js';
-import { VERSION, HERO, VIEW, TUNE, KINDS, PACE, GPS, DEMO } from './config.js';
+import { VERSION, VIEW, TUNE, KINDS, PACE, GPS, DEMO } from './config.js';
 import { load, save } from './save.js';
 import { initSteps } from './steps.js';
 import { initPlaces } from './places.js';
@@ -13,6 +13,10 @@ import { Pace, Gps, HAS_GPS } from './walk.js';
 import { fetchMap } from './osm.js';
 import { buildStreet } from './street.js';
 import { MAP } from './map-data.js';
+import * as J from './jobs.js';
+import { drawIcon } from './icons.js';
+import { initSkills } from './skill-ui.js';
+const { JOBS, SKILLS, JOB_EXP } = J;
 
 const $ = id => document.getElementById(id);
 const R = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -33,7 +37,7 @@ addEventListener('resize', resize);
 
 /* ---------- 共用狀態 ---------- */
 let world, street, town, fx, P, doll, batches, blobs, running = false, time = 0, camYaw = 0, camT = 0, hitstop = 0, slow = 1, slowT = 0, trauma = 0, zoom = 1, zoomT = 1, combo = 0, comboT = 0, kills = 0, area0 = '';
-const enemies = [], ghosts = [], kick = new THREE.Vector3(), look = new THREE.Vector3();
+const enemies = [], ghosts = [], shots = [], later = [], kick = new THREE.Vector3(), look = new THREE.Vector3();
 const shake = v => trauma = Math.min(1, Math.max(trauma, v) + v * .15), stop = v => hitstop = Math.max(hitstop, v), inField = () => world === street || P.pos.z > GATE_Z + 1.2;
 // 逐格播放：t 秒落在第幾格
 const frameAt = (ms, t) => { t *= 1000; for (let i = 0; i < ms.length; i++) { if (t < ms[i]) return i; t -= ms[i]; } return ms.length - 1; }, sum = (ms, n = ms.length) => ms.slice(0, n).reduce((a, b) => a + b, 0) / 1000;
@@ -43,7 +47,7 @@ function spawnEnemy(boss = false) { // 王不會隨機出現，留給「走到�
   const st = world === street, px = st ? P.pos.x : clamp(P.pos.x, -9, 9), pz = st ? P.pos.z : Math.max(P.pos.z, 12); let k = 3, x, z, t = 0; if (!boss) { let n = R(0, 12); k = 0; while ((n -= KINDS[k].w) > 0) k++; }
   const K = KINDS[k]; do { const a = R(0, 6.283), r = st ? R(3.5, 8.5) : R(5, 11); x = px + Math.cos(a) * r; z = pz + Math.sin(a) * r; } while (++t < 40 && !world.canSpawn(x, z, K.r + .2));
   if (t >= 40) return null; const hp = K.hp * (1 + (P.lv - 1) * .12);
-  enemies.push({ k, K, hp, maxHp: hp, pos: new THREE.Vector3(x, 0, z), vel: new THREE.Vector3(), y: 0, vy: 0, yaw: R(0, 6.283), st: 'spawn', t: 0, at: R(0, 1), stun: 0, flash: 0, sq: 0, r: K.r, atkCd: R(.6, 2), strafe: R(-1, 1), warn: null, aggro: !!K.boss, wt: 0, wx: 0, wz: 0, alpha: 0, fell: false, seen: 0 });
+  enemies.push({ k, K, hp, maxHp: hp, pos: new THREE.Vector3(x, 0, z), vel: new THREE.Vector3(), y: 0, vy: 0, yaw: R(0, 6.283), st: 'spawn', t: 0, at: R(0, 1), stun: 0, flash: 0, sq: 0, r: K.r, atkCd: R(.6, 2), strafe: R(-1, 1), warn: null, aggro: !!K.boss, wt: 0, wx: 0, wz: 0, alpha: 0, fell: false, seen: 0, slow: 0, poison: null });
   { fx.pl.add({ mode: CIRCLE, x, z, size: 1.3 * (K.boss ? 1.8 : 1), life: .9, color: K.boss ? 0xff5a4a : 0xb58cff, gain: 1.1 }); if (K.boss) { sfx.spawn(); } } return enemies[enemies.length - 1];
 }
 function hitFx(x, y, z, dx, dz, heavy, crit, col = [1, .95, .7]) {
@@ -53,23 +57,59 @@ function hitFx(x, y, z, dx, dz, heavy, crit, col = [1, .95, .7]) {
 }
 const endWarn = e => { if (e.warn) { e.warn.on = false; e.warn.o.visible = false; e.warn = null; } };
 function hurtEnemy(e, mul, o) {
-  if (e.st === 'dead' || e.alpha < .5) return false; const crit = Math.random() < (o.crit ?? .2), dmg = Math.round(R(88, 124) * mul * P.atk * (crit ? 1.9 : 1)); e.hp -= dmg; e.aggro = true; e.seen = 4;
+  if (e.st === 'dead' || e.alpha < .5) return false; const crit = Math.random() < (o.crit ?? .2) + critUp(), dmg = Math.round(R(88, 124) * mul * power(o) * (crit ? 1.9 : 1)); e.hp -= dmg; e.aggro = true; e.seen = 4;
   let dx = e.pos.x - o.x, dz = e.pos.z - o.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; if (o.dir !== undefined) { dx = dx * .5 + Math.sin(o.dir) * .5; dz = dz * .5 + Math.cos(o.dir) * .5; }
   const h = (e.K.boss ? 1.3 : .7) + e.y; hitFx(e.pos.x - dx * .2, h, e.pos.z - dz * .2, dx, dz, o.heavy, crit, e.K.col); nums.add(e.pos.x, h + (e.K.boss ? 1.2 : .7), e.pos.z, dmg, crit ? 'crit' : 'hit');
   const w = e.K.boss ? .2 : e.st === 'atk' && !o.heavy ? .3 : 1; e.vel.x = dx * o.knock * w; e.vel.z = dz * o.knock * w; if (o.pop && w === 1) e.vy = o.pop * R(.85, 1.15);
   e.flash = 1; e.sq = 1; combo++; comboT = 2.4; P.sp = Math.min(100, P.sp + (o.gain ?? 2.2)); stop(o.stop * (crit ? 1.35 : 1)); shake(o.shake * (crit ? 1.25 : 1)); sfx.hit(o.heavy); if (crit) sfx.crit();
   const cb = $('combo'); cb.style.opacity = 1; cb.firstElementChild.textContent = combo; if (!CALM) cb.firstElementChild.animate([{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 150, easing: 'steps(3)' });
-  if (e.hp <= 0) killEnemy(e, dx, dz, o); else if ((!e.K.boss && e.st !== 'atk') || o.heavy) { /* 怪物出手時只有重擊能打斷 */ endWarn(e); e.st = 'hurt'; e.t = 0; e.stun = o.heavy ? .7 : .38; e.yaw = Math.atan2(-dx, -dz); } return true;
+  if (e.hp <= 0) killEnemy(e, dx, dz, o); else if ((!e.K.boss && e.st !== 'atk') || o.heavy) { /* 怪物出手時只有重擊能打斷 */ endWarn(e); e.st = 'hurt'; e.t = 0; e.stun = o.heavy ? .7 : .38; e.yaw = Math.atan2(-dx, -dz); }
+  if (e.st !== 'dead') { if (o.slow) e.slow = o.slow; if (o.poison) e.poison = { v: o.poison, t: 5, n: .5 }; if (o.normal && Math.random() < sk('t_double')) hurtEnemy(e, mul, { ...o, normal: false, stop: 0, shake: 0, x: o.x, z: o.z }); } return true;
 }
+// 中毒：每半秒扣一次血，不會打斷動作
+function poisonTick(e, dt) { const p = e.poison; p.t -= dt; if ((p.n -= dt) <= 0) { p.n += .5; const dmg = Math.round(106 * p.v * .5 * power({})); e.hp -= dmg; e.seen = 4; nums.add(e.pos.x, 1.2 + e.y, e.pos.z, dmg, 'poison'); for (let i = 0; i < 3; i++) fx.p.add({ x: e.pos.x + R(-.3, .3), y: R(.3, .9), z: e.pos.z + R(-.3, .3), vy: R(.6, 1.4), s0: .1, s1: .04, life: .5, type: GLOW, r: .5, gr: 1, b: .3 }); if (e.hp <= 0) return killEnemy(e, 0, 1, { knock: 1 }); } if (p.t <= 0) e.poison = null; }
 function killEnemy(e, dx, dz, o) {
   endWarn(e); e.st = 'dead'; e.t = 0; kills++; if (e.K.bone) sfx.bone(); else sfx.pop(); const w = e.K.boss ? .4 : 1; e.vel.x = dx * Math.max(o.knock * 1.3, 6) * w; e.vel.z = dz * Math.max(o.knock * 1.3, 6) * w; e.vy = Math.max(o.pop || 0, 3.5) * w; e.yaw = Math.atan2(-dx, -dz);
   for (let i = 0; i < 6; i++) fx.p.add({ x: e.pos.x, y: .6, z: e.pos.z, vx: R(-2, 2), vz: R(-2, 2), vy: R(1, 4), drag: 2, g: -1.5, s0: .13, s1: .05, t: -R(.2, .5), life: R(.5, 1), type: GLOW, r: 1, gr: .95, b: .6 });
-  if (e.K.boss) { stop(.2); slowT = .5; shake(.8); P.sp = 100; } gainExp(e.K.exp); questKill(e);
+  if (e.K.boss) { stop(.2); slowT = .5; shake(.8); P.sp = 100; } gainExp(e.K.exp); gainJob(JOB_EXP.kill + (e.K.boss ? JOB_EXP.boss : 0)); questKill(e);
 }
-const need = lv => Math.round(45 * Math.pow(1.4, lv - 1));
-const saveHero = () => save({ lv: P.lv, exp: P.exp });
+const need = TUNE.need;
+/* ---------- 職業和技能（規則在 jobs.js） ---------- */
+let hero = J.fresh(), page = null; const sk = id => J.value(hero, id), job = () => JOBS[hero.job];
+const MASTER = { sword: 's_master', thief: null, mage: 'm_master' }, BODY = { sword: 's_body' };
+const power = o => P.atk * (1 + (MASTER[hero.job] ? sk(MASTER[hero.job]) : 0) + (o.normal ? sk('n_combo') : 0));
+const critUp = () => hero.job === 'thief' && ['walk', 'run'].includes(pace.state(time).level?.id) ? sk('t_light') : 0;
+function refresh(full) { // 等級、職業或被動技能改變後，重算攻擊和體力
+  const old = P.maxHp; P.atk = 1 + TUNE.atk * (P.lv - 1); P.maxHp = Math.round((TUNE.hp + TUNE.hpUp * (P.lv - 1)) * (job().hp || 1) * (1 + sk('n_body') + (BODY[hero.job] ? sk(BODY[hero.job]) : 0))); if (full) P.hp = P.maxHp; else P.hp = clamp(P.hp / old * P.maxHp, P.st === 'dead' ? 0 : 1, P.maxHp);
+}
+const saveHero = () => save({ lv: P.lv, exp: P.exp, ...hero });
+function gainJob(n) {
+  const up = J.addExp(hero, n); if (!up) return; saveHero(); toast(J.ready(hero) ? '可以轉職了！走到「特殊事件」定點' : `${job().name} 職業 ${hero.prog[hero.job].lv} 級，技能點 +${up}`); page?.mark(); page?.draw(); buttons(); sfx.ready();
+  fx.pl.add({ mode: CIRCLE, x: P.pos.x, z: P.pos.z, size: 1.9, life: 1.2, color: 0xc79aff, gain: 1, follow: P.pos });
+}
+function dress() { // 換上目前職業的圖
+  const old = doll; doll = new PaperDoll(scene, job().layers); old?.dispose(); ghosts.length = 0; txt($('who'), `${job().name}（${job().tag}）`); P.anim = 'idle'; P.f = 0; P.step = P.chain = 0; P.cd = {}; if (P.st !== 'dead') { endSpin(); setSt('move'); } P.y = 0; zoomT = 1; page?.mark(); buttons();
+}
+let dressing = false;
+async function wear(j, effect) { // 先把圖載好再換，避免閃爍
+  if (dressing) return false; dressing = true; try { await loadSprites(Object.values(JOBS[j].layers)); if (!effect()) return false; dress(); refresh(true); saveHero(); page?.draw(); return true; } catch (e) { console.warn(e); toast('角色圖載入失敗，請檢查網路'); return false; } finally { dressing = false; }
+}
+const changeJob = async j => { if (await wear(j, () => J.change(hero, j))) { page.open(false); levelFx(); toast(`轉職成功！你是${job().name}了`); } };
+const testJob = j => wear(j, () => { if (j !== 'novice') hero.prog.novice = { lv: JOBS.novice.max, exp: 0 }; hero.job = j; hero.prog[j] ??= { lv: 1, exp: 0 }; return true; }).then(ok => ok && toast('換成' + job().name));
+function testLevel(n) { const p = hero.prog[hero.job]; if (p.lv >= job().max) return toast('職業等級已滿'); p.lv = Math.min(job().max, p.lv + n); p.exp = 0; saveHero(); page.mark(); buttons(); toast(`${job().name} 職業 ${p.lv} 級，剩 ${J.points(hero)} 點`); }
+async function portrait(j, cv) { // 技能頁的職業預覽
+  const l = JOBS[j].layers; try { await loadSprites(Object.values(l)); } catch { return; } const g = cv.getContext('2d'), k = 'idle/7/0', b = atlas[l.body], h = b.head[k], put = (a, f, dx = 0, dy = 0) => f && f[2] && g.drawImage(a.im, f[0], f[1], f[2], f[3], 38 + f[4] + dx, 79 + f[5] + dy, f[2], f[3]); g.clearRect(0, 0, 76, 84); g.save(); g.translate(5, 12); g.scale(.86, .86); put(b, b.frames[k]); put(atlas[l.head], atlas[l.head].frames['idle/7/0'], ...h); put(atlas[l.weapon], atlas[l.weapon].frames[k]); g.restore();
+}
+let skillIds = [], ultId = null;
+function buttons() { // 按鈕跟著職業換圖示；還沒學的不顯示
+  skillIds = J.skillsOf(hero, 'active'); ultId = J.skillsOf(hero, 'ult')[0] || null; for (let i = 0; i < 3; i++) { const b = $('sk' + i), id = skillIds[i]; b.hidden = !id || !sk(id); if (!id) continue; if (b._id !== id) { b._id = id; drawIcon(b.querySelector('canvas'), SKILLS[id].icon); b.style.background = SKILLS[id].color; b.setAttribute('aria-label', SKILLS[id].name); } }
+  const u = $('ult'); u.hidden = !ultId || !sk(ultId); if (ultId && u._id !== ultId) { u._id = ultId; drawIcon(u.querySelector('canvas'), SKILLS[ultId].icon); u.setAttribute('aria-label', '大招：' + SKILLS[ultId].name); }
+}
 function gainExp(n) {
-  P.exp += n; if (P.exp < need(P.lv)) return saveHero(); while (P.exp >= need(P.lv)) { P.exp -= need(P.lv); P.lv++; P.atk *= 1.07; P.maxHp += 50; } saveHero(); P.hp = P.maxHp; sfx.level(); toast(`升級了！ Lv ${P.lv}`);
+  P.exp += n; if (P.exp < need(P.lv)) return saveHero(); while (P.exp >= need(P.lv)) { P.exp -= need(P.lv); P.lv++; } refresh(true); saveHero(); toast(`升級了！ Lv ${P.lv}`); levelFx();
+}
+function levelFx() {
+  sfx.level();
   const { x, z } = P.pos; fx.pl.add({ mode: CIRCLE, x, z, size: 2.4, life: 1.6, color: 0xffe27a, gain: 1, follow: P.pos }); for (let i = 0; i < 3; i++) fx.pl.add({ mode: RING, x, z, y: .2 + i * .7, size: 2.6 - i * .3, life: .7 + i * .2, color: 0xfff0a0, gain: 1, follow: P.pos });
   for (let i = 0; i < 46; i++) { const a = i / 46 * 12.566, r = 1.1; fx.p.add({ x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, y: .1, vy: R(2.5, 4.5), s0: .13, s1: .06, t: -i * .016, life: .9, type: i % 4 ? GLOW : STAR, r: 1, gr: .92, b: .5 }); }
 }
@@ -80,7 +120,7 @@ function dust(x, z, n, s, r0 = .3) { for (let i = 0; i < n; i++) { const a = R(0
 // 走越快越密集；坐車時就算有晃動也不生怪
 let bank = 0, sim = null, simStep = 0, walk = null; const pace = new Pace(), alive = () => enemies.filter(e => e.st !== 'dead').length;
 function walked(n, meters = n * PACE.stride(pace.state(time).cadence)) {
-  if (!running) return; pace.add(n, meters, time); const s = pace.state(time); if (!live()) places.moved(meters, s.mode); if (s.mode === 'car' || !s.level) { bank = 0; return; }
+  if (!running) return; pace.add(n, meters, time); const s = pace.state(time); if (s.mode !== 'car' && s.level && P.st !== 'dead') P.hp = Math.min(P.maxHp, P.hp + P.maxHp * sk('s_march') * n / 10); if (!live()) places.moved(meters, s.mode); if (s.mode === 'car' || !s.level) { bank = 0; return; }
   if (world !== street) return; bank += n / s.level.perEnemy; while (bank >= 1) { if (alive() >= TUNE.maxEnemies) { bank = .9; break; } bank--; spawnEnemy(); }
 }
 function setSim(s) { sim = s; pace.reset(); simStep = 0; if (s) { walk.stop(); walk.auto(true); $('steps').hidden = false; toast('模擬' + s.name); } $('simt').textContent = s ? '（模擬）' : ''; }
@@ -89,7 +129,7 @@ function paceHud() {
   const s = pace.state(time), busy = world !== street; txt($('next'), busy ? '' : s.mode === 'car' ? '坐車中，不出怪' : s.mode === 'still' ? '沒有在走，不出怪' : `${s.level.name} ${s.kmh.toFixed(1)} 公里/時，再 ${Math.max(1, Math.ceil((1 - bank) * s.level.perEnemy))} 步出怪`); if (!busy) { if (live()) places.near(s.mode); else places.label(s.mode); }
 }
 // 切換地圖：平常在街道，打王和副本時進到草原
-function enterWorld(w, x, z) { for (const e of enemies) endWarn(e); enemies.length = 0; ghosts.length = 0; world.root.visible = false; world = w; w.root.visible = true; w.enter(); renderer.shadowMap.needsUpdate = true; P.pos.set(x, 0, z); P.y = 0; if (P.st !== 'dead') { endSpin(); setSt('move'); } P.follow = false; look.x = x; look.z = z; if (!CALM && running) $('white').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }); }
+function enterWorld(w, x, z) { for (const e of enemies) endWarn(e); enemies.length = 0; ghosts.length = shots.length = later.length = 0; world.root.visible = false; world = w; w.root.visible = true; w.enter(); renderer.shadowMap.needsUpdate = true; P.pos.set(x, 0, z); P.y = 0; if (P.st !== 'dead') { endSpin(); setSt('move'); } P.follow = false; look.x = x; look.z = z; if (!CALM && running) $('white').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }); }
 const goHome = () => enterWorld(street, street.nav.pos.x, street.nav.pos.z);
 
 /* ---------- 真實地圖和 GPS ---------- */
@@ -114,7 +154,7 @@ const MAPS = [
 /* ---------- 走到定點 → 王、副本、特殊事件 ---------- */
 let quest = null, places = null, homeT = 0;
 function arrive(p) {
-  if (p.event === 'treasure') { P.hp = P.maxHp; P.sp = 100; const { x, z } = P.pos; fx.pl.add({ mode: CIRCLE, x, z, size: 3, life: 1.6, color: 0xffe27a, gain: 1, follow: P.pos }); for (let i = 0; i < 30; i++) fx.p.add({ x: x + R(-1.2, 1.2), z: z + R(-1.2, 1.2), y: .1, vy: R(2, 4), s0: .13, s1: .06, t: -i * .02, life: .9, type: i % 4 ? GLOW : STAR, r: 1, gr: .92, b: .5 }); sfx.level(); gainExp(p.exp); setTimeout(() => toast(`體力全滿，經驗 +${p.exp}`), 1400); return; }
+  if (p.event === 'treasure') { P.hp = P.maxHp; P.sp = 100; const { x, z } = P.pos; fx.pl.add({ mode: CIRCLE, x, z, size: 3, life: 1.6, color: 0xffe27a, gain: 1, follow: P.pos }); for (let i = 0; i < 30; i++) fx.p.add({ x: x + R(-1.2, 1.2), z: z + R(-1.2, 1.2), y: .1, vy: R(2, 4), s0: .13, s1: .06, t: -i * .02, life: .9, type: i % 4 ? GLOW : STAR, r: 1, gr: .92, b: .5 }); sfx.level(); toast(`體力全滿，經驗 +${p.exp}`); gainExp(p.exp); gainJob(JOB_EXP.treasure); if (J.ready(hero) && !hero.pass) { hero.pass = true; saveHero(); page.mark(); page.draw(); toast('可以轉職了！按「技能」選職業'); } return; }
   enterWorld(town, 0, 10); input.auto = true; $('auto').setAttribute('aria-pressed', true);
   quest = { p, left: p.event === 'boss' ? 1 : p.count, kills: 0, total: p.event === 'boss' ? 1 : p.count, t: 1.2 };
 }
@@ -123,49 +163,93 @@ function updateQuest(dt) { // 一次放幾隻，打完再補，直到全部打�
   if (quest.left > 0 && quest.t <= 0 && up < (boss ? 1 : quest.p.atOnce)) { const e = spawnEnemy(boss); if (e) { e.quest = quest; e.aggro = inField(); quest.left--; quest.t = .4; } }
   places.text(boss ? '王：骷髏隊長' : `副本 ${quest.kills} / ${quest.total}`);
 }
-function questKill(e) { if (!quest || e.quest !== quest) return; if (++quest.kills < quest.total) return; const p = quest.p; quest = null; homeT = 3; places.text(''); setTimeout(() => toast(p.event === 'boss' ? '打倒王了！' : '副本完成！'), 900); }
+function questKill(e) { if (!quest || e.quest !== quest) return; if (++quest.kills < quest.total) return; const p = quest.p; quest = null; homeT = 3; if (p.event === 'dungeon') gainJob(JOB_EXP.dungeon); places.text(''); setTimeout(() => toast(p.event === 'boss' ? '打倒王了！' : '副本完成！'), 900); }
 
 /* ---------- 主角 ---------- */
 const nearest = (max, yaw) => { let b = null, bs = 1e9; for (const e of enemies) { if (e.st === 'dead' || e.alpha < .5) continue; const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, dz) - e.r; if (d > max) continue; const s = d + (yaw === undefined ? 0 : Math.abs(angDiff(Math.atan2(dx, dz), yaw)) * 1.6); if (s < bs) { bs = s; b = e; } } return b; };
 const want = () => P.auto ? P.autoYaw : Math.hypot(input.x, input.y) > .1 ? Math.atan2(input.x, input.y) + camYaw : undefined;
 const setSt = s => { P.st = s; P.t = 0; P.done = false; P.swung = false; P.hits.clear(); };
-function startAttack() {
-  const i = P.chain > 0 ? P.step : 0, a = TUNE.combo[i], e = nearest(4.5, want()), hit = doll.anims[a.anim].hit; P.cur = a; P.step = (i + 1) % 4; P.chain = 0; P.yawT = e ? Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z) : want() ?? P.yaw;
-  P.lunge = clamp(e ? Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) - e.r - 1.1 : .5, 0, a.slam ? 2.8 : 2.2); P.hitAt = sum(a.ms, hit); P.endAt = P.hitAt + (a.slam ? .33 : .17); setSt('atk'); P.yaw = P.yawT;
+function startAttack(sp) { // sp = 用技能出招；沒有就是普通攻擊
+  const C = job().combo, i = P.chain > 0 ? P.step % C.length : 0, a = sp || C[i]; if (a.bolt) return startCast({ ...a, reach: a.range, fire: t => shoot(t, { dmg: a.dmg, normal: true, knock: 2.5, stop: .04, shake: .12, gain: 3.2 }) }, i);
+  const e = nearest(4.5, want()), hit = doll.anims[a.anim].hit; P.cur = a; P.step = sp ? 0 : (i + 1) % C.length; P.chain = 0; P.yawT = e ? Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z) : want() ?? P.yaw;
+  P.lunge = clamp(e ? Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) - e.r - 1.1 : .5, 0, a.slam ? 2.8 : 2.2); P.hitAt = sum(a.ms, hit); P.endAt = P.hitAt + (a.end ?? (a.slam ? .33 : .17)); setSt('atk'); P.yaw = P.yawT;
 }
-function startSpin() { P.cd.spin = TUNE.spin.cd; P.tick = 0; setSt('spin'); P.swirl = [0, 1].map(i => fx.pl.add({ mode: SWIRL, x: P.pos.x, z: P.pos.z, y: .4 + i * .6, size: 3.2 - i * .4, life: TUNE.spin.time, color: i ? 0xbfeaff : 0x6cc0ff, gain: 1, alpha: .85 - i * .15, follow: P.pos })); sfx.dash(); }
-function startDash() { P.cd.dash = TUNE.dash.cd; const w = want(), e = w === undefined ? nearest(8) : null; P.yaw = P.yawT = w ?? (e ? Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z) : P.yaw); P.inv = .45; P.gh = 0; setSt('dash'); dust(P.pos.x, P.pos.z, 9, 4); sfx.dash(); }
-function startUlt() { P.sp = 0; P.inv = 2; P.hitAt = .92; setSt('ult'); slowT = .45; zoomT = .74; sfx.charge(); fx.pl.add({ mode: CIRCLE, x: P.pos.x, z: P.pos.z, size: 4.2, life: 1.05, color: 0xffd760, gain: 1 }); for (let i = 0; i < 36; i++) { const a = R(0, 6.283), r = R(2, 5); fx.p.add({ x: P.pos.x + Math.cos(a) * r, z: P.pos.z + Math.sin(a) * r, y: R(.1, 2), vx: -Math.cos(a) * r * 1.7, vz: -Math.sin(a) * r * 1.7, vy: R(1, 3), s0: .14, s1: .06, t: -R(0, .3), life: .5, type: GLOW, r: 1, gr: .85, b: .4 }); } }
+function startSpin(o) { P.spin = o; P.tick = P.ticks = 0; setSt('spin'); P.swirl = [0, 1].map(i => fx.pl.add({ mode: SWIRL, x: P.pos.x, z: P.pos.z, y: .4 + i * .6, size: o.range + .1 - i * .4, life: o.time, color: o.colors[i], gain: 1, alpha: .85 - i * .15, follow: P.pos })); sfx.dash(); }
+// 施法和投擲：比出動作，到出手那一格才發動
+function startCast(c, i = 0) { const e = nearest(c.reach, want()); P.cast = c; P.step = i; P.chain = 0; P.target = e; P.yawT = e ? Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z) : want() ?? P.yaw; P.hitAt = sum(c.ms, doll.anims[c.anim].hit ?? 2); P.endAt = P.hitAt + (c.end ?? .25); setSt('cast'); }
+const CAST = [70, 60, 50, 50, 60, 60, 70, 90], THROW = [40, 40, 60, 80];
+/* ---------- 飛行物：火球、魔法彈、飛刀 ---------- */
+function shoot(target, o) {
+  const a = o.yaw ?? (target ? Math.atan2(target.pos.x - P.pos.x, target.pos.z - P.pos.z) : P.yaw); shots.push({ x: P.pos.x + Math.sin(a) * .6, z: P.pos.z + Math.cos(a) * .6, y: .95, a, target, t: 0, kind: 'bolt', speed: 15, life: .7, ...o }); sfx.swing(o.kind === 'fire' ? .7 : 1.3);
+}
+function updateShots(dt) {
+  for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= dt) <= 0) later.splice(i, 1)[0].f();
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i]; s.t += dt; if (s.target && s.target.st !== 'dead' && !s.straight) s.a += clamp(angDiff(Math.atan2(s.target.pos.x - s.x, s.target.pos.z - s.z), s.a), -9 * dt, 9 * dt); const vx = Math.sin(s.a) * s.speed, vz = Math.cos(s.a) * s.speed; s.x += vx * dt; s.z += vz * dt;
+    if (s.kind === 'knife') fx.p.add({ x: s.x, y: s.y, z: s.z, vx, vz, s0: .07, s1: .05, len: .5, life: .05, type: STREAK, r: .85, gr: .95, b: 1 }); else { const f = s.kind === 'fire'; fx.p.add({ x: s.x, y: s.y, z: s.z, s0: f ? .55 : .34, s1: f ? .4 : .24, life: .07, type: GLOW, r: f ? 1 : .55, gr: f ? .65 : .85, b: f ? .2 : 1 }); fx.p.add({ x: s.x + R(-.1, .1), y: s.y + R(-.1, .1), z: s.z + R(-.1, .1), vy: R(0, .8), s0: f ? .26 : .15, s1: .04, life: R(.18, .34), type: GLOW, r: f ? 1 : .5, gr: f ? .4 : .7, b: f ? .1 : 1 }); }
+    let hit = null; for (const e of enemies) if (e.st !== 'dead' && e.alpha >= .5 && Math.hypot(e.pos.x - s.x, e.pos.z - s.z) < e.r + .35) { hit = e; break; }
+    if (hit) { const o = { x: s.x - vx * .05, z: s.z - vz * .05, dir: s.a, pop: 0, ...s }; if (s.boom) { sfx.boom(); fx.p.add({ x: s.x, y: .8, z: s.z, s0: 1, s1: 3.4, life: .2, type: BURST, r: 1, gr: .6, b: .2 }); fx.pl.add({ mode: RING, x: s.x, z: s.z, y: .1, size: s.boom + .8, life: .35, color: 0xffb060, gain: 1 }); dust(s.x, s.z, 8, 5); area(s.x, s.z, s.boom, { ...o, x: s.x, z: s.z, dir: undefined }); } else hurtEnemy(hit, s.dmg, o); }
+    if (hit || s.t > s.life) shots.splice(i, 1);
+  }
+}
+/* ---------- 每個主動技能怎麼發動：回傳 false 表示現在不能用（沒有目標） ---------- */
+const DO = {
+  s_heavy: v => startAttack({ ...TUNE.combo[3], dmg: v }),
+  s_spin: v => startSpin({ ...TUNE.spin, dmg: v, last: v * 2.67, colors: [0x6cc0ff, 0xbfeaff] }),
+  s_dash: v => startDash(v),
+  t_blink: v => { const e = nearest(7, want()); if (!e) return false; const a = Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z), d = Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) + e.r + .8; for (let i = 0; i < 5; i++) ghosts.push({ x: P.pos.x + Math.sin(a) * d * i / 5, y: 0, z: P.pos.z + Math.cos(a) * d * i / 5, a: 'dash', i: Math.min(3, i), yaw: a, t: -i * .02 }); dust(P.pos.x, P.pos.z, 8, 3); P.pos.x += Math.sin(a) * d; P.pos.z += Math.cos(a) * d; world.collide(P.pos, .42); P.inv = Math.max(P.inv, .4); sfx.dash(); P.yaw = a + Math.PI; startAttack({ ...JOBS.thief.combo[1], dmg: v, range: 2.6, arc: 2, knock: 5, stop: .1, shake: .4, slam: false, heavy: true }); P.yaw = P.yawT = Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z); P.lunge = 0; },
+  t_poison: v => { if (!nearest(3.2, want())) return false; startAttack({ ...JOBS.thief.combo[2], dmg: v, poison: J.poisonOf(v), color: 0x9bff6a, heavy: true, stop: .08, shake: .3 }); },
+  t_knife: v => { if (!nearest(8, want())) return false; startCast({ anim: 'dash', ms: THROW, reach: 8, end: .16, fire: t => { const b = t ? Math.atan2(t.pos.x - P.pos.x, t.pos.z - P.pos.z) : P.yaw; for (const k of [-1, 0, 1]) shoot(t, { kind: 'knife', yaw: b + k * .16, dmg: v, knock: 3, stop: .03, shake: .12, speed: 20, life: .5, straight: k !== 0 }); } }); },
+  m_fire: v => { if (!nearest(8.5, want())) return false; startCast({ anim: 'atk1', ms: CAST, reach: 8.5, fire: t => shoot(t, { kind: 'fire', dmg: v, boom: 2.2, knock: 6, pop: 3, stop: .08, shake: .35, heavy: true, speed: 13, life: .9 }) }); },
+  m_ice: v => { if (!nearest(8, want())) return false; startCast({ anim: 'atk4', ms: CAST, reach: 8, fire: t => { const x = t ? t.pos.x : P.pos.x + Math.sin(P.yaw) * 4, z = t ? t.pos.z : P.pos.z + Math.cos(P.yaw) * 4; fx.sp.m.uniforms.uC.value.setRGB(.35, .8, 1); fx.sp.burst(x, z, .1, 1.1, 13, 1.7); fx.pl.add({ mode: CIRCLE, x, z, size: 1.8, life: .7, color: 0x9be8ff, gain: 1 }); sfx.crit(); area(x, z, 1.3, { dmg: v, knock: 1.5, stop: .07, shake: .3, slow: 3, heavy: true }); } }); },
+  m_bolt: v => { if (!nearest(8, want())) return false; startCast({ anim: 'atk4', ms: CAST, reach: 8, fire: t => { const done = new Set(); let from = { x: P.pos.x, z: P.pos.z }, e = t; for (let k = 0; k < 3 && e; k++) { const a = from, b = e; done.add(e); later.push({ t: k * .09, f: () => { if (b.st === 'dead') return; zap(a.x, a.z, b.pos.x, b.pos.z); sfx.crit(); hurtEnemy(b, v, { x: a.x, z: a.z, knock: 2, stop: .05, shake: .25, heavy: true }); } }); from = e.pos; let n = null, nd = 5; for (const q of enemies) { if (q.st === 'dead' || q.alpha < .5 || done.has(q)) continue; const d = Math.hypot(q.pos.x - from.x, q.pos.z - from.z); if (d < nd) { nd = d; n = q; } } e = n; } } }); },
+  s_ult: () => startUlt(),
+  t_ult: v => { P.inv = 1.5; startSpin({ time: 1.2, hits: 8, range: 5.5, dmg: v / 8, flurry: true, colors: [0xb48cff, 0x7fffe0] }); slowT = .15; },
+  m_ult: v => { P.inv = 1.6; sfx.charge(); fx.pl.add({ mode: CIRCLE, x: P.pos.x, z: P.pos.z, size: 2.6, life: 1, color: 0xff9a50, gain: 1 }); startCast({ anim: 'atk4', ms: [150, 130, 120, 110, 120, 100, 90, 120], reach: 9, end: .6, fire: t => { const x = t ? t.pos.x : P.pos.x + Math.sin(P.yaw) * 5, z = t ? t.pos.z : P.pos.z + Math.cos(P.yaw) * 5; fx.pl.add({ mode: WARN, x, z, y: .06, size: 5, life: .5, color: 0xff7a30, gain: 1, alpha: .7 }); for (let k = 0; k < 6; k++) { const a = k * 2.4, r = k ? 1.5 + k * .45 : 0, mx = x + Math.cos(a) * r, mz = z + Math.sin(a) * r; for (let q = 0; q < 7; q++) fx.p.add({ x: mx - 3.2 + q * .1, y: 8.5 + q * .3, z: mz, vx: 6.4, vy: -16.5, s0: .75 - q * .08, s1: .5 - q * .05, t: -k * .06, life: .5, type: GLOW, r: 1, gr: .62 - q * .06, b: .18 }); } later.push({ t: .5, f: () => blast(x, z, v) }); } }); },
+};
+function zap(x0, z0, x1, z1) { const n = 9; let px = x0, pz = z0, py = 1; for (let i = 1; i <= n; i++) { const k = i / n, j = i < n ? .28 : 0, x = x0 + (x1 - x0) * k + R(-j, j), z = z0 + (z1 - z0) * k + R(-j, j), y = 1 + R(-j, j); const dx = x - px, dy = y - py, dz = z - pz, l = Math.hypot(dx, dy, dz) || 1; for (const w of [.13, .06]) fx.p.add({ x: (x + px) / 2, y: (y + py) / 2, z: (z + pz) / 2, vx: dx / l * .01, vy: dy / l * .01, vz: dz / l * .01, s0: w, s1: w * .6, len: l * .8, life: .2, type: STREAK, r: w > .1 ? .6 : 1, gr: w > .1 ? .7 : 1, b: 1 }); px = x; py = y; pz = z; } fx.p.add({ x: x1, y: .9, z: z1, s0: .5, s1: 1.6, life: .16, type: BURST, r: .7, gr: .8, b: 1 }); }
+function useSkill(id) { const s = SKILLS[id], v = sk(id); if (!v || (s.type === 'ult' ? P.sp < 100 : (P.cd[id] || 0) > 0)) return false; endSpin(); if (DO[id](v) === false) return false; if (s.type === 'ult') P.sp = 0; else P.cd[id] = s.cd; return true; }
+function startDash(v) { P.dashDmg = v; const w = want(), e = w === undefined ? nearest(8) : null; P.yaw = P.yawT = w ?? (e ? Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z) : P.yaw); P.inv = .45; P.gh = 0; setSt('dash'); dust(P.pos.x, P.pos.z, 9, 4); sfx.dash(); }
+function startUlt() { P.inv = 2; P.hitAt = .92; setSt('ult'); slowT = .45; zoomT = .74; sfx.charge(); fx.pl.add({ mode: CIRCLE, x: P.pos.x, z: P.pos.z, size: 4.2, life: 1.05, color: 0xffd760, gain: 1 }); for (let i = 0; i < 36; i++) { const a = R(0, 6.283), r = R(2, 5); fx.p.add({ x: P.pos.x + Math.cos(a) * r, z: P.pos.z + Math.sin(a) * r, y: R(.1, 2), vx: -Math.cos(a) * r * 1.7, vz: -Math.sin(a) * r * 1.7, vy: R(1, 3), s0: .14, s1: .06, t: -R(0, .3), life: .5, type: GLOW, r: 1, gr: .85, b: .4 }); } }
 const endSpin = () => { if (P.swirl) for (const s of P.swirl) if (s.follow === P.pos) s.t = Math.max(s.t, s.life * .85); P.swirl = null; };
 function strike(a) {
   const sx = Math.sin(P.yaw), sz = Math.cos(P.yaw), cx = P.pos.x, cz = P.pos.z;
   if (a.slam) { const x = cx + sx * 1.6, z = cz + sz * 1.6; sfx.boom(); shake(.45); fx.pl.add({ mode: CRACK, x, z, y: .03, size: 2.4, life: 1.6, color: 0xffe9a0 }); fx.pl.add({ mode: RING, x, z, y: .1, size: 3.6, life: .36, color: 0xfff2c0, gain: 1 }); fx.sp.m.uniforms.uC.value.setRGB(1, .82, .35); fx.sp.burst(x, z, .6, 1.5, 11, 1.4); dust(x, z, 12, 5.5); }
-  if (area(cx, cz, a.range, { dmg: a.dmg, knock: a.knock, pop: a.pop, stop: a.stop, shake: a.shake, heavy: a.slam, dir: P.yaw }, e => Math.abs(angDiff(Math.atan2(e.pos.x - cx, e.pos.z - cz), P.yaw)) < a.arc || Math.hypot(e.pos.x - cx, e.pos.z - cz) < 1.1)) kick.set(sx, 0, sz).multiplyScalar(a.slam ? .45 : .2);
+  if (area(cx, cz, a.range, { dmg: a.dmg, knock: a.knock, pop: a.pop, stop: a.stop, shake: a.shake, heavy: a.slam || a.heavy, poison: a.poison, normal: job().combo.includes(a), dir: P.yaw }, e => Math.abs(angDiff(Math.atan2(e.pos.x - cx, e.pos.z - cz), P.yaw)) < a.arc || Math.hypot(e.pos.x - cx, e.pos.z - cz) < 1.1)) kick.set(sx, 0, sz).multiplyScalar(a.slam ? .45 : .2);
+}
+function blast(x, z, dmg) { // 大招落地：劍行者和術行者共用
+  sfx.boom(); sfx.crit(); if (!CALM) $('white').animate([{ opacity: .55 }, { opacity: 0 }], { duration: 170 });
+  fx.p.add({ x, y: 1, z, s0: 1.6, s1: 5, life: .18, type: BURST, r: 1, gr: .85, b: .35 }); fx.pl.add({ mode: CRACK, x, z, y: .03, size: 5, life: 2.6, color: 0xffc85a }); fx.pl.add({ mode: RING, x, z, y: .12, size: 8.5, life: .6, color: 0xffdf80, gain: 1 }); fx.pl.add({ mode: RING, x, z, y: .5, size: 6, life: .4, color: 0xfff6d0, gain: 1 });
+  fx.sp.m.uniforms.uC.value.setRGB(1, .66, .2); fx.sp.burst(x, z, 1.5, 2.3, 20, 2); fx.sp.burst(x, z, 3.2, 4.2, 26, 2.4, .07); fx.sp.burst(x, z, 5, 6, 30, 1.9, .15); dust(x, z, 22, 10, 1.5); for (let i = 0; i < 36; i++) { const q = R(0, 6.283), s = R(6, 20); fx.p.add({ x, z, y: .5, vx: Math.cos(q) * s, vz: Math.sin(q) * s, vy: R(2, 12), g: 13, drag: 3, s0: .09, s1: .04, len: R(.5, 1.1), life: R(.3, .7), type: STREAK, r: 1, gr: .8, b: .35 }); }
+  stop(.17); slowT = .3; shake(1); area(x, z, TUNE.ult.range, { dmg, knock: 12, pop: 9, stop: .17, shake: 1, heavy: true, crit: .6, gain: .4 });
 }
 function updatePlayer(dt) {
-  P.auto = input.auto && P.st !== 'dead'; if (P.auto) autoPlay(); P.t += dt; P.inv -= dt; P.cd.spin -= dt; P.cd.dash -= dt; if (P.chain > 0) P.chain -= dt; const st = P.st, w = want(), press = input.press; let mx = 0, mz = 0;
+  P.auto = input.auto && P.st !== 'dead'; if (P.auto) autoPlay(); P.t += dt; P.inv -= dt; P.aid -= dt; const cool = dt * (1 + (sk('m_calm') && !['still', 'car'].includes(pace.state(time).mode) ? sk('m_calm') : 0)); for (const k in P.cd) P.cd[k] -= cool; if (P.chain > 0) P.chain -= dt; const st = P.st, w = want(), press = input.press; let mx = 0, mz = 0;
   if (P.st !== 'dead' && !enemies.some(e => e.aggro)) P.hp = Math.min(P.maxHp, P.hp + 14 * dt);
-  const act = can => { if (P.st === 'dead') return true; if (press.ult > 0 && P.sp >= 100 && st !== 'ult') { press.ult = 0; endSpin(); startUlt(); return true; } if (press.dash > 0 && P.cd.dash <= 0 && st !== 'ult' && st !== 'dash') { press.dash = 0; endSpin(); startDash(); return true; } if (can && press.spin > 0 && P.cd.spin <= 0) { press.spin = 0; startSpin(); return true; } if (can && (press.atk > 0 || input.attack)) { press.atk = 0; startAttack(); return true; } return false; };
+  const act = can => { // 大招和位移技能可以打斷普通攻擊，其他的要等這一下打完
+    if (P.st === 'dead') return true; const busy = st === 'ult' || (st === 'spin' && P.spin.flurry) || (st === 'cast' && P.cast.reach === 9); if (press.ult > 0 && ultId && !busy) { if (useSkill(ultId)) { press.ult = 0; return true; } }
+    for (let i = 0; i < 3; i++) { const id = skillIds[i]; if (!(press['sk' + i] > 0) || !id || busy) continue; const move = id === 's_dash' || id === 't_blink'; if ((can || (move && st !== 'dash')) && useSkill(id)) { press['sk' + i] = 0; return true; } }
+    if (can && (press.atk > 0 || input.attack)) { press.atk = 0; startAttack(); return true; } return false; };
   P.moving = false;
   if (st === 'move') { if (!act(true) && w !== undefined) { const s = TUNE.speed * (P.auto ? P.autoV : clamp(Math.hypot(input.x, input.y) * 1.15, .45, 1)); mx = Math.sin(w) * s; mz = Math.cos(w) * s; P.yawT = w; P.moving = true; P.walk += dt * Math.max(.5, s / TUNE.speed); if ((P.dust -= dt) < 0) { P.dust = .24; dust(P.pos.x, P.pos.z, 1, .6, .1); } } }
   else if (st === 'atk') {
     const a = P.cur; if (P.t < P.hitAt) { const v = P.lunge / P.hitAt; mx = Math.sin(P.yawT) * v; mz = Math.cos(P.yawT) * v; if (a.slam) P.y = Math.sin(P.t / P.hitAt * Math.PI) * .7; } else P.y = 0;
-    if (!P.swung && P.t > P.hitAt - .03) { P.swung = true; sfx.swing(a.slam ? .75 : R(.95, 1.12)); if (!a.slam) fx.pl.add({ mode: SLASH, x: P.pos.x + Math.sin(P.yaw) * .3, z: P.pos.z + Math.cos(P.yaw) * .3, y: .95, size: a.range, life: .24, color: 0xcfeaff, gain: 1, dir: a.dir, sweep: 1.7, yaw: P.yaw, roll: a.tilt, tilt: -.06, grow: .1 }); }
+    if (!P.swung && P.t > P.hitAt - .03) { P.swung = true; sfx.swing(a.slam ? .75 : R(.95, 1.12)); if (!a.slam) fx.pl.add({ mode: SLASH, x: P.pos.x + Math.sin(P.yaw) * .3, z: P.pos.z + Math.cos(P.yaw) * .3, y: .95, size: a.range, life: .24, color: a.color || 0xcfeaff, gain: 1, dir: a.dir, sweep: 1.7, yaw: P.yaw, roll: a.tilt, tilt: -.06, grow: .1 }); }
     if (!P.done && P.t >= P.hitAt) { P.done = true; strike(a); } if (P.t >= P.endAt) { P.chain = .5; if (!act(true) && (w !== undefined || P.t > P.endAt + .28)) setSt('move'); } else if (P.done) act(false);
   } else if (st === 'spin') {
-    if (w !== undefined) { mx = Math.sin(w) * 4.3; mz = Math.cos(w) * 4.3; } P.tick -= dt; if (P.tick <= 0) { P.tick = TUNE.spin.tick; area(P.pos.x, P.pos.z, TUNE.spin.range, { dmg: TUNE.spin.dmg, knock: 2.4, pop: 1.2, stop: .024, shake: .18, gain: 1.2 }); sfx.swing(1.25); }
-    if (P.t > TUNE.spin.time) { endSpin(); area(P.pos.x, P.pos.z, 3.8, { dmg: 2, knock: 10, pop: 6, stop: .12, shake: .6, heavy: true }); fx.sp.m.uniforms.uC.value.setRGB(.4, .78, 1); fx.sp.burst(P.pos.x, P.pos.z, 1.4, 2.4, 20, 1.6); fx.pl.add({ mode: RING, x: P.pos.x, z: P.pos.z, size: 4.6, life: .4, color: 0xc8ecff, gain: 1 }); dust(P.pos.x, P.pos.z, 12, 6, 1); sfx.boom(); setSt('move'); } else act(false);
+    const o = P.spin, tick = o.time / o.hits; if (w !== undefined) { mx = Math.sin(w) * 4.3; mz = Math.cos(w) * 4.3; } P.tick -= dt; if (P.tick <= 0 && P.ticks < o.hits) { P.tick += tick; P.ticks++; area(P.pos.x, P.pos.z, o.range, { dmg: o.dmg, knock: o.flurry ? .6 : 2.4, pop: o.flurry ? 0 : 1.2, stop: .024, shake: .18, gain: 1.2 }); sfx.swing(1.25); if (o.flurry) { // 殘影在周圍亂閃
+      for (let i = 0; i < 2; i++) { const a = R(0, 6.283), r = R(1.4, 4.4), x = P.pos.x + Math.cos(a) * r, z = P.pos.z + Math.sin(a) * r, yaw = R(0, 6.283); ghosts.push({ x, y: 0, z, a: 'atk2', i: 4, yaw, t: 0 }); fx.pl.add({ mode: SLASH, x, z, y: .9, size: 2, life: .22, color: i ? 0x8fffe4 : 0xc9a4ff, gain: 1, sweep: 2.2, yaw, roll: R(-.5, .5) }); } } }
+    if (P.t > o.time) { endSpin(); if (o.last) { area(P.pos.x, P.pos.z, 3.8, { dmg: o.last, knock: 10, pop: 6, stop: .12, shake: .6, heavy: true }); fx.sp.m.uniforms.uC.value.setRGB(.4, .78, 1); fx.sp.burst(P.pos.x, P.pos.z, 1.4, 2.4, 20, 1.6); fx.pl.add({ mode: RING, x: P.pos.x, z: P.pos.z, size: 4.6, life: .4, color: 0xc8ecff, gain: 1 }); dust(P.pos.x, P.pos.z, 12, 6, 1); sfx.boom(); } setSt('move'); } else act(false);
+  } else if (st === 'cast') {
+    const c = P.cast, e = P.target; if (e && e.st !== 'dead' && !P.done) P.yawT = Math.atan2(e.pos.x - P.pos.x, e.pos.z - P.pos.z); if (!P.done && P.t >= P.hitAt) { P.done = true; c.fire(e && e.st !== 'dead' ? e : nearest(c.reach)); } if (P.t >= P.endAt && !act(true) && (w !== undefined || P.t > P.endAt + .15)) setSt('move');
   } else if (st === 'dash') {
-    if (P.t < TUNE.dash.time) { const v = TUNE.dash.dist / TUNE.dash.time; mx = Math.sin(P.yaw) * v; mz = Math.cos(P.yaw) * v; if ((P.gh -= dt) <= 0) { P.gh = .035; ghosts.push({ x: P.pos.x, y: P.y, z: P.pos.z, a: P.anim, i: P.f, yaw: P.yaw, t: 0 }); } for (const e of enemies) if (!P.hits.has(e) && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 1.6 + e.r) { P.hits.add(e); hurtEnemy(e, TUNE.dash.dmg, { x: P.pos.x, z: P.pos.z, knock: 6, pop: 4, stop: .05, shake: .35, dir: P.yaw }); } }
-    else if (!P.done) { P.done = true; fx.pl.add({ mode: SLASH, x: P.pos.x, z: P.pos.z, y: .95, size: 3, life: .26, color: 0xcfeaff, gain: 1, dir: -1, sweep: 2.6, yaw: P.yaw, grow: .12 }); sfx.swing(.9); area(P.pos.x, P.pos.z, 2.7, { dmg: 1.3, knock: 8, pop: 3, stop: .08, shake: .4, dir: P.yaw }); }
+    if (P.t < TUNE.dash.time) { const v = TUNE.dash.dist / TUNE.dash.time; mx = Math.sin(P.yaw) * v; mz = Math.cos(P.yaw) * v; if ((P.gh -= dt) <= 0) { P.gh = .035; ghosts.push({ x: P.pos.x, y: P.y, z: P.pos.z, a: P.anim, i: P.f, yaw: P.yaw, t: 0 }); } for (const e of enemies) if (!P.hits.has(e) && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 1.6 + e.r) { P.hits.add(e); hurtEnemy(e, P.dashDmg, { x: P.pos.x, z: P.pos.z, knock: 6, pop: 4, stop: .05, shake: .35, dir: P.yaw }); } }
+    else if (!P.done) { P.done = true; fx.pl.add({ mode: SLASH, x: P.pos.x, z: P.pos.z, y: .95, size: 3, life: .26, color: 0xcfeaff, gain: 1, dir: -1, sweep: 2.6, yaw: P.yaw, grow: .12 }); sfx.swing(.9); area(P.pos.x, P.pos.z, 2.7, { dmg: P.dashDmg * .68, knock: 8, pop: 3, stop: .08, shake: .4, dir: P.yaw }); }
     else if (P.t > TUNE.dash.time + .16) { P.chain = .5; P.step = 2; if (!act(true)) setSt('move'); }
   } else if (st === 'ult') {
     const k = P.t / P.hitAt; if (k < 1) { P.y = k < .35 ? 0 : Math.sin((k - .35) / .65 * Math.PI) * 3; P.flash = k < .5 ? k * .7 : .3; if (k > .35 && !P.swung) { P.swung = true; zoomT = 1.1; sfx.swing(.6); dust(P.pos.x, P.pos.z, 12, 5); } }
     else if (!P.done) {
-      P.done = true; P.y = 0; P.flash = 0; zoomT = 1; const { x, z } = P.pos; sfx.boom(); sfx.crit(); if (!CALM) $('white').animate([{ opacity: .55 }, { opacity: 0 }], { duration: 170 });
-      fx.p.add({ x, y: 1, z, s0: 1.6, s1: 5, life: .18, type: BURST, r: 1, gr: .85, b: .35 }); fx.pl.add({ mode: CRACK, x, z, y: .03, size: 5, life: 2.6, color: 0xffc85a }); fx.pl.add({ mode: RING, x, z, y: .12, size: 8.5, life: .6, color: 0xffdf80, gain: 1 }); fx.pl.add({ mode: RING, x, z, y: .5, size: 6, life: .4, color: 0xfff6d0, gain: 1 });
-      fx.sp.m.uniforms.uC.value.setRGB(1, .66, .2); fx.sp.burst(x, z, 1.5, 2.3, 20, 2); fx.sp.burst(x, z, 3.2, 4.2, 26, 2.4, .07); fx.sp.burst(x, z, 5, 6, 30, 1.9, .15); dust(x, z, 22, 10, 1.5); for (let i = 0; i < 36; i++) { const q = R(0, 6.283), s = R(6, 20); fx.p.add({ x, z, y: .5, vx: Math.cos(q) * s, vz: Math.sin(q) * s, vy: R(2, 12), g: 13, drag: 3, s0: .09, s1: .04, len: R(.5, 1.1), life: R(.3, .7), type: STREAK, r: 1, gr: .8, b: .35 }); }
-      stop(.17); slowT = .3; shake(1); area(x, z, TUNE.ult.range, { dmg: TUNE.ult.dmg, knock: 12, pop: 9, stop: .17, shake: 1, heavy: true, crit: .6, gain: .4 });
+      P.done = true; P.y = 0; P.flash = 0; zoomT = 1; blast(P.pos.x, P.pos.z, sk('s_ult'));
     } else if (P.t > P.hitAt + .42) setSt('move');
   } else if (st === 'hurt') { mx = P.vel.x; mz = P.vel.z; P.vel.multiplyScalar(Math.exp(-9 * dt)); if (P.t > .28 && !act(true) && P.t > .34) setSt('move'); }
   else if (st === 'dead' && P.t > 2.6) { $('dead').style.display = 'none'; P.hp = P.maxHp; P.inv = 2.5; setSt('move'); area(P.pos.x, P.pos.z, 5.5, { dmg: 1, knock: 14, pop: 5, stop: .08, shake: .5, heavy: true }); fx.pl.add({ mode: RING, x: P.pos.x, z: P.pos.z, size: 7, life: .6, color: 0xffe08a, gain: 1 }); }
@@ -173,11 +257,11 @@ function updatePlayer(dt) {
 }
 function pickFrame() { // 目前該顯示哪個動作、第幾格
   const A = doll.anims, s = P.st, set = (a, i) => { P.anim = a; P.f = i; };
-  if (s === 'move') P.moving ? set('run', Math.floor(P.walk * 1000 / TUNE.run) % 8) : set('idle', Math.floor(time * 1000 / TUNE.idle) % 6); else if (s === 'atk') set(P.cur.anim, frameAt(P.cur.ms, P.t)); else if (s === 'spin') set('spin', Math.floor(P.t * 1000 / 34) % 8);
+  if (s === 'move') P.moving ? set('run', Math.floor(P.walk * 1000 / TUNE.run) % 8) : set('idle', Math.floor(time * 1000 / TUNE.idle) % 6); else if (s === 'cast') set(P.cast.anim, frameAt(P.cast.ms, P.t)); else if (s === 'atk') set(P.cur.anim, frameAt(P.cur.ms, P.t)); else if (s === 'spin') set('spin', Math.floor(P.t * 1000 / 34) % 8);
   else if (s === 'dash') set('dash', Math.min(3, P.t / .08 | 0)); else if (s === 'ult') { const k = P.t / P.hitAt, h = A.atk4.hit; set('atk4', k < 1 ? k < .75 ? 0 : Math.min(h - 1, 1 + ((k - .75) / .25 * (h - 1) | 0)) : Math.min(7, h + ((P.t - P.hitAt) / .07 | 0))); } else if (s === 'hurt') set('hurt', Math.min(2, P.t / .11 | 0)); else set('dead', Math.min(5, P.t / .1 | 0));
 }
 function hurtPlayer(dmg, x, z) {
-  if (P.inv > 0 || P.st === 'dead') return; P.hp -= dmg; P.inv = .35; const l = Math.hypot(P.pos.x - x, P.pos.z - z) || 1; nums.add(P.pos.x, 2, P.pos.z, dmg, 'hurt'); P.flash = .8; shake(.32); sfx.hurt(); $('hurtv').animate([{ opacity: .8 }, { opacity: 0 }], { duration: 320 }); hitFx(P.pos.x, 1, P.pos.z, P.pos.x - x, P.pos.z - z, false, true, [1, .4, .35]); P.vel.set((P.pos.x - x) / l * 5, 0, (P.pos.z - z) / l * 5);
+  if (P.inv > 0 || P.st === 'dead') return; if (Math.random() < sk('t_dodge')) { P.inv = .35; ghosts.push({ x: P.pos.x, y: 0, z: P.pos.z, a: P.anim, i: P.f, yaw: P.yaw, t: 0 }); sfx.dash(); return; } dmg = Math.round(dmg * (1 - sk('m_guard'))); P.hp -= dmg; if (P.hp > 0 && P.hp < P.maxHp * .3 && P.aid <= 0 && sk('n_aid')) { P.aid = 60; P.hp = Math.min(P.maxHp, P.hp + P.maxHp * sk('n_aid')); fx.pl.add({ mode: CIRCLE, x: P.pos.x, z: P.pos.z, size: 1.6, life: 1, color: 0x8cff9a, gain: 1, follow: P.pos }); toast('急救！'); } P.inv = .35; const l = Math.hypot(P.pos.x - x, P.pos.z - z) || 1; nums.add(P.pos.x, 2, P.pos.z, dmg, 'hurt'); P.flash = .8; shake(.32); sfx.hurt(); $('hurtv').animate([{ opacity: .8 }, { opacity: 0 }], { duration: 320 }); hitFx(P.pos.x, 1, P.pos.z, P.pos.x - x, P.pos.z - z, false, true, [1, .4, .35]); P.vel.set((P.pos.x - x) / l * 5, 0, (P.pos.z - z) / l * 5);
   if (P.hp <= 0) { P.hp = 0; P.y = 0; endSpin(); setSt('dead'); $('dead').style.display = 'grid'; } else if (P.st === 'move') setSt('hurt');
 }
 function autoPlay() { // 自動：先走出城門，再找最近的怪
@@ -187,7 +271,11 @@ function autoPlay() { // 自動：先走出城門，再找最近的怪
   }
   if (!inField()) { if (p.z < -5 && Math.abs(p.x) < 3) go(p.x < 0 ? -4 : 4, p.z + 2); else if (Math.abs(p.x) > 1.2 && p.z > GATE_Z - 2) go(0, GATE_Z - 2.4); else go(0, p.z < GATE_Z - 2 ? GATE_Z - 1.8 : GATE_Z + 3); return; }
   const e = nearest(40); if (!e) { go(0, 14); return; } const d = Math.hypot(e.pos.x - p.x, e.pos.z - p.z), near = enemies.filter(q => q.st !== 'dead' && Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < 3.6).length;
-  if (d - e.r > 2.1 || P.st === 'spin') { go(e.pos.x, e.pos.z); if (P.stuckT > .25) P.autoYaw += P.stuckS * 1.2; if (d > 4.5 && d < 8 && P.cd.dash <= 0) input.press.dash = .1; } else input.press.atk = .1; if (near >= 3 && P.sp >= 100) input.press.ult = .1; else if (near >= 3 && P.cd.spin <= 0) input.press.spin = .1;
+  const crowd = r => enemies.filter(q => q.st !== 'dead' && Math.hypot(q.pos.x - e.pos.x, q.pos.z - e.pos.z) < r).length, press = i => input.press['sk' + i] = .1;
+  if (d - e.r > job().keep || P.st === 'spin') { go(e.pos.x, e.pos.z); if (P.stuckT > .25) P.autoYaw += P.stuckS * 1.2; } else input.press.atk = .1;
+  // 自動放技能：學過、冷卻好了、距離合適就用
+  skillIds.forEach((id, i) => { if (sk(id) && !((P.cd[id] || 0) > 0) && ({ s_heavy: () => d < 3.2, s_spin: () => near >= 2 || (d < 2.8 && P.cd.s_heavy > 0), s_dash: () => d > 4 && d < 8, t_blink: () => d > 1.5 && d < 7, t_poison: () => d < 3 && !e.poison, t_knife: () => d < 7, m_fire: () => d < 8, m_ice: () => d < 7.5, m_bolt: () => d < 7.5 && (crowd(5) >= 2 || P.cd.m_fire > 0) })[id]()) press(i); });
+  if (ultId && P.sp >= 100 && (e.K.boss ? d < 6 : d < (hero.job === 'mage' ? 8 : 4) && (crowd(5) >= 2 || e.hp > e.maxHp * .6))) input.press.ult = .1;
   const m = Math.hypot(p.x - P.lx, p.z - P.lz); P.lx = p.x; P.lz = p.z; if (P.moving && m < .02 && hitstop <= 0) { P.stuckT = Math.min(.8, (P.stuckT || 0) + .03); P.stuckS ||= Math.random() < .5 ? -1 : 1; } else if ((P.stuckT = Math.max(0, (P.stuckT || 0) - .012)) === 0) P.stuckS = 0;
 }
 
@@ -197,7 +285,7 @@ function updateEnemies(dt) {
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i], K = e.K, dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 1; e.t += dt; e.at += dt; e.atkCd -= dt; e.seen -= dt; let sx = 0, sz = 0, mv = false;
     if (e.y > 0 || e.vy > 0) { e.vy -= 24 * dt; e.y += e.vy * dt; if (e.y <= 0) { e.y = 0; if (e.vy < -5) { dust(e.pos.x, e.pos.z, 4, 2.2); if (e.st === 'dead' && !e.fell) { e.fell = true; e.vy = 2.4; } else e.vy = 0; } else e.vy = 0; } }
-    if (e.st !== 'dead') e.alpha = Math.min(1, e.alpha + dt * 2.5);
+    if (e.st !== 'dead') e.alpha = Math.min(1, e.alpha + dt * 2.5); if (e.slow > 0) e.slow -= dt; if (e.poison && e.st !== 'dead') poisonTick(e, dt);
     if (e.st === 'spawn') { if (e.t > .5) e.st = 'chase'; }
     else if (e.st === 'chase') {
       if (!e.aggro && inField() && d < K.sight && P.st !== 'dead') e.aggro = true; if (e.aggro && (P.st === 'dead' || !inField() || d > 16)) e.aggro = false;
@@ -208,6 +296,7 @@ function updateEnemies(dt) {
       if (!e.done && e.t >= e.wind) { e.done = true; e.warn = null; sfx.swing(.7); if (K.boss) { sfx.boom(); shake(.5); fx.pl.add({ mode: RING, x: e.ax, z: e.az, size: 3.2, life: .4, color: 0xffa070, gain: 1 }); dust(e.ax, e.az, 10, 5); } if (Math.hypot(P.pos.x - e.ax, P.pos.z - e.az) < e.ar + .15 && P.y < .8) hurtPlayer(Math.round(K.dmg * R(.85, 1.15) * (1 + (P.lv - 1) * .08)), e.pos.x, e.pos.z); } if (e.t > e.wind + .5) { e.st = 'chase'; e.atkCd = R(1.2, 2.8); }
     } else if (e.st === 'hurt') { e.stun -= dt; if (e.stun <= 0 && e.y <= 0) { e.st = 'chase'; e.atkCd = Math.max(e.atkCd, R(.4, 1)); } }
     else if (e.st === 'dead') { if (e.t > .8) e.alpha = Math.max(0, 1 - (e.t - .8) / .5); if (e.t > 1.35) { enemies.splice(i, 1); continue; } }
+    if (e.slow > 0) { sx *= .45; sz *= .45; }
     if (e.st !== 'dead' && d > 26 && !e.quest) { endWarn(e); enemies.splice(i, 1); continue; }
     if (e.st !== 'dead') { for (const o of enemies) if (o !== e && o.st !== 'dead') { const ox = e.pos.x - o.pos.x, oz = e.pos.z - o.pos.z, q = Math.hypot(ox, oz), m = (e.r + o.r) * 1.2; if (q < m && q > .001) { const f = (m - q) * 5; sx += ox / q * f; sz += oz / q * f; } } const m = e.r + .5; if (d < m && P.st !== 'dash') { sx -= dx / d * (m - d) * 14; sz -= dz / d * (m - d) * 14; } }
     const f = Math.exp(-(e.y > 0 ? 1.8 : 7) * dt); e.vel.x *= f; e.vel.z *= f; e.pos.x += (e.vel.x + sx) * dt; e.pos.z += (e.vel.z + sz) * dt; world.collide(e.pos, e.r * .8); if (world === town && e.pos.z < GATE_Z + 2.4) e.pos.z = GATE_Z + 2.4; e.sq = Math.max(0, e.sq - dt * 6.5);
@@ -216,12 +305,15 @@ function updateEnemies(dt) {
 }
 
 /* ---------- 介面 ---------- */
-let toastA; const toast = s => { const t = $('toast'); t.textContent = s; toastA?.cancel(); toastA = t.animate([{ opacity: 0, transform: 'translate(-50%,8px)' }, { opacity: 1, transform: 'translate(-50%,0)', offset: .12 }, { opacity: 1, transform: 'translate(-50%,0)', offset: .8 }, { opacity: 0, transform: 'translate(-50%,0)' }], { duration: 2300 }); };
-const cdEl = ['spin', 'dash', 'ult'].map(k => [k, $(k).querySelector('.cd')]), txt = (el, v) => { if (el._t !== v) el.textContent = el._t = v; }, bar = (id, v, s) => { const e = $(id); e.firstElementChild.style.transform = `scaleX(${clamp(v, 0, 1)})`; txt(e.lastElementChild, s); }; let wasFull = false, mapT = 0;
+let toastA, showing = false; const toastQ = []; function toast(s) { // 訊息一則一則顯示，不會互相蓋掉
+  if (showing) { if (toastQ.length < 3 && !toastQ.includes(s)) toastQ.push(s); return; } showing = true; setTimeout(() => { showing = false; if (toastQ.length) toast(toastQ.shift()); }, 1500);
+  const t = $('toast'); t.textContent = s; toastA?.cancel(); toastA = t.animate([{ opacity: 0, transform: 'translate(-50%,8px)' }, { opacity: 1, transform: 'translate(-50%,0)', offset: .12 }, { opacity: 1, transform: 'translate(-50%,0)', offset: .8 }, { opacity: 0, transform: 'translate(-50%,0)' }], { duration: 2300 });
+}
+const cdEl = ['sk0', 'sk1', 'sk2', 'ult'].map(k => [k, $(k).querySelector('.cd')]), txt = (el, v) => { if (el._t !== v) el.textContent = el._t = v; }, bar = (id, v, s) => { const e = $(id); e.firstElementChild.style.transform = `scaleX(${clamp(v, 0, 1)})`; txt(e.lastElementChild, s); }; let wasFull = false, mapT = 0;
 function hud(rdt) {
-  bar('hp', P.hp / P.maxHp, `${Math.ceil(P.hp)} / ${P.maxHp}`); bar('sp', P.sp / 100, `${Math.floor(P.sp)} / 100`); bar('xp', P.exp / need(P.lv), `${Math.floor(P.exp / need(P.lv) * 100)}%`); txt($('lv'), 'Lv ' + P.lv); $('hp').classList.toggle('low', P.hp / P.maxHp < .3);
-  for (const [k, el] of cdEl) { const left = k === 'ult' ? 1 - P.sp / 100 : Math.max(0, P.cd[k]) / TUNE[k].cd, b = left > .001 ? `linear-gradient(#0c1430b8 ${left * 100}%,#0000 0)` : 'none'; if (el._b !== b) el.style.background = el._b = b; txt(el.firstElementChild, k === 'ult' ? (left > 0 ? Math.floor(P.sp) + '%' : '') : left > 0 ? String(Math.ceil(P.cd[k])) : ''); }
-  const full = P.sp >= 100; if (full !== wasFull) { wasFull = full; $('ult').classList.toggle('full', full); if (full) sfx.ready(); }
+  bar('hp', P.hp / P.maxHp, `${Math.ceil(P.hp)} / ${P.maxHp}`); bar('sp', P.sp / 100, `${Math.floor(P.sp)} / 100`); bar('xp', P.exp / need(P.lv), `${Math.floor(P.exp / need(P.lv) * 100)}%`); txt($('lv'), 'Lv ' + P.lv); const jp = hero.prog[hero.job]; bar('jp', jp.lv >= job().max ? 1 : jp.exp / job().need(jp.lv), jp.lv >= job().max ? `${jp.lv} 滿級` : `${jp.lv} 級 ${Math.floor(jp.exp / job().need(jp.lv) * 100)}%`); $('hp').classList.toggle('low', P.hp / P.maxHp < .3);
+  for (const [k, el] of cdEl) { const id = k === 'ult' ? ultId : skillIds[k[2]]; if (!id) continue; const cd = Math.max(0, P.cd[id] || 0), left = k === 'ult' ? 1 - P.sp / 100 : cd / SKILLS[id].cd, b = left > .001 ? `linear-gradient(#0c1430b8 ${left * 100}%,#0000 0)` : 'none'; if (el._b !== b) el.style.background = el._b = b; txt(el.firstElementChild, k === 'ult' ? (left > 0 ? Math.floor(P.sp) + '%' : '') : left > 0 ? String(Math.ceil(cd)) : ''); }
+  const full = P.sp >= 100; if (full !== wasFull) { wasFull = full; $('ult').classList.toggle('full', full); if (full && ultId && sk(ultId)) sfx.ready(); }
   const a = world === street ? street.nav.road : inField() ? '南門外草原' : '南門廣場'; if (a !== area0) { if (!area0) toast('拿著手機走路，怪物才會出現'); area0 = a; txt($('where'), a); } paceHud();
   if ((mapT -= rdt) < 0) { mapT = .1; const c = $('map'), g = c.getContext('2d'), S = c.width, [mx, my] = world.miniOf(P.pos.x, P.pos.z); g.imageSmoothingEnabled = false; g.fillStyle = '#589a40'; g.fillRect(0, 0, S, S); g.save(); g.translate(S / 2, S / 2); g.rotate(camYaw); g.translate(-mx, -my); g.drawImage(world.mini, 0, 0); if (world === street) { const dot = (q, r, c) => { const [x, y] = world.miniOf(q.x, q.z); g.fillStyle = '#10183a'; g.beginPath(); g.arc(x, y, r + 1, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }; for (const m of places.marks) dot(street.nodes[m], 4, '#ffd24a'); dot(street.nav.pos, 3, '#3d8dff'); } for (const e of enemies) if (e.st !== 'dead') { const [x, y] = world.miniOf(e.pos.x, e.pos.z), r = e.K.boss ? 3 : 1.6; g.fillStyle = '#5a0a10'; g.fillRect(x - r - .7, y - r - .7, r * 2 + 1.4, r * 2 + 1.4); g.fillStyle = '#ff4a3c'; g.fillRect(x - r, y - r, r * 2, r * 2); } g.restore(); g.save(); g.translate(S / 2, S / 2); g.rotate(camYaw - P.yaw + Math.PI); g.fillStyle = '#10183a'; g.beginPath(); g.moveTo(0, -7); g.lineTo(5.5, 5.5); g.lineTo(-5.5, 5.5); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -4.5); g.lineTo(3.4, 3.8); g.lineTo(-3.4, 3.8); g.fill(); g.restore(); }
 }
@@ -239,12 +331,12 @@ function drawSprites() {
   doll.begin(); for (const k in batches) batches[k].begin(); let n = 0; const blob = (x, z, s, y) => { if (n >= 40) return; s *= Math.max(.35, 1 - y * .18); blobs.setMatrixAt(n++, M.makeScale(s, 1, s).setPosition(x, .035, z)); }; pickFrame();
   for (const g of ghosts) doll.put(g.a, dirOf(g.yaw, camYaw), g.i, g.x, g.y, g.z, { bias: -.25, tint: [.45, .75, 1], tk: .75, alpha: .62 - g.t * 2 });
   const blink = P.inv > .4 && P.st === 'move' && P.inv < 2.6 && !(time * 12 & 1); doll.put(P.anim, dirOf(P.yaw, camYaw), P.f, P.pos.x, P.y, P.pos.z, { flash: P.flash, alpha: blink ? .5 : 1, bias: P.st === 'dead' ? 1.2 : 0 }); blob(P.pos.x, P.pos.z, 1.02, P.y); nums.bars.length = 0; if (running && P.st !== 'dead') nums.bars.push({ x: P.pos.x, y: P.y, z: P.pos.z, dy: 12, w: 46, v: P.hp / P.maxHp, v2: P.sp / 100, c: P.hp / P.maxHp < .3 ? '#ff5a48' : '#4fdc58' });
-  for (const e of enemies) { const jit = hitstop > 0 && e.flash > .6 ? Math.sin(time * 130 + e.pos.z) * .06 : 0; batches[e.K.img].put(`${e.a || 'idle'}/${dirOf(e.yaw, camYaw)}/${e.f || 0}`, e.pos.x + jit, e.y, e.pos.z, { flash: e.flash * .9, alpha: e.alpha, bias: e.st === 'dead' ? 1.2 : 0, sq: Math.sin(e.sq * Math.PI) * .16 }); if (e.alpha > .5) blob(e.pos.x, e.pos.z, e.r * 1.75, e.y); if (e.st !== 'dead' && (e.seen > 0 || e.K.boss)) nums.bars.push({ x: e.pos.x, y: 0, z: e.pos.z, dy: 9, w: e.K.boss ? 74 : 36, v: e.hp / e.maxHp, c: '#ff6a4a' }); }
+  for (const e of enemies) { const jit = hitstop > 0 && e.flash > .6 ? Math.sin(time * 130 + e.pos.z) * .06 : 0; batches[e.K.img].put(`${e.a || 'idle'}/${dirOf(e.yaw, camYaw)}/${e.f || 0}`, e.pos.x + jit, e.y, e.pos.z, { flash: e.flash * .9, alpha: e.alpha, bias: e.st === 'dead' ? 1.2 : 0, sq: Math.sin(e.sq * Math.PI) * .16, tint: e.slow > 0 ? [.45, .8, 1] : [.45, 1, .35], tk: e.slow > 0 ? .4 : e.poison ? .35 : 0 }); if (e.alpha > .5) blob(e.pos.x, e.pos.z, e.r * 1.75, e.y); if (e.st !== 'dead' && (e.seen > 0 || e.K.boss)) nums.bars.push({ x: e.pos.x, y: 0, z: e.pos.z, dy: 9, w: e.K.boss ? 74 : 36, v: e.hp / e.maxHp, c: '#ff6a4a' }); }
   blobs.count = n; blobs.instanceMatrix.needsUpdate = true; doll.end(); for (const k in batches) batches[k].end();
 }
 function step(rdt) {
   time += rdt; let sc = 1; if (slowT > 0) { slowT -= rdt; sc = .38; } slow = damp(slow, sc, 24, rdt); let dt = rdt * slow, fdt = dt; if (hitstop > 0) { hitstop -= rdt; dt *= .03; fdt *= .32; }
-  if (running) { simulate(rdt); updatePlayer(dt); updateQuest(dt); if (comboT > 0 && (comboT -= dt) <= 0) { combo = 0; $('combo').style.opacity = 0; } hud(rdt); }
+  if (running) { simulate(rdt); updatePlayer(dt); updateShots(dt); updateQuest(dt); if (comboT > 0 && (comboT -= dt) <= 0) { combo = 0; $('combo').style.opacity = 0; } hud(rdt); }
   updateEnemies(dt); const fk = Math.exp(-14 * rdt); if (P.st !== 'ult') P.flash *= fk; if (hitstop <= 0) for (const e of enemies) e.flash *= fk; for (let i = ghosts.length - 1; i >= 0; i--) if ((ghosts[i].t += fdt) > .26) ghosts.splice(i, 1);
   if (world.fountain && Math.random() < rdt * 40) { const [x, z] = world.fountain, a = R(0, 6.283), s = R(.6, 1.1); fx.p.add({ x, z, y: 2.7, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: R(2, 3), g: 9, s0: .07, s1: .05, life: .85, type: CHIP, r: .82, gr: .95, b: 1 }); }
   if (Math.random() < rdt * 3) fx.p.add({ x: look.x + R(-7, 7), z: look.z + R(-9, 7), y: R(2, 5), vx: R(.3, .9), vy: R(-.7, -.3), vz: R(-.2, .3), s0: .055, s1: .055, rot: R(0, 6), vr: R(-2, 2), life: 4, type: CHIP, r: 1, gr: .8, b: .87, a: .9 });
@@ -260,18 +352,20 @@ function frame(t) {
 
 /* ---------- 開始 ---------- */
 async function boot() {
-  resize(); initInput(); const barI = $('go').firstElementChild, label = $('go').lastElementChild; await loadSprites(k => barI.style.transform = `scaleX(${k * .8})`); await new Promise(r => setTimeout(r, 20)); town = buildTown(scene); street = buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter();
+  const old = load(); hero = J.restore(old); resize(); initInput(); drawIcon($('atk').querySelector('canvas'), 'atk'); const barI = $('go').firstElementChild, label = $('go').lastElementChild; await loadSprites([...KINDS.map(k => k.img), ...Object.values(job().layers)], k => barI.style.transform = `scaleX(${k * .8})`); await new Promise(r => setTimeout(r, 20)); town = buildTown(scene); street = buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter();
   const bc = document.createElement('canvas'); bc.width = bc.height = 24; const bg = bc.getContext('2d'); for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { const q = Math.hypot(x - 11.5, y - 11.5) / 12; if (q < 1) { bg.fillStyle = q < .72 ? '#140e2873' : '#140e2840'; bg.fillRect(x, y, 1, 1); } } const bt = new THREE.CanvasTexture(bc); bt.magFilter = THREE.NearestFilter;
   blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false }), 40); blobs.frustumCulled = false; blobs.renderOrder = 1; scene.add(blobs);
-  fx = { p: new Particles(scene), pl: new Planes(scene, 34), sp: new Spikes(scene) }; doll = new PaperDoll(scene, HERO.layers); batches = Object.fromEntries(KINDS.map(k => [k.img, new SpriteBatch(scene, k.img, 24, 2)]));
-  P = { pos: new THREE.Vector3(street.nav.pos.x, 0, street.nav.pos.z), autoV: 1, follow: false, vel: new THREE.Vector3(), yaw: .45, y: 0, lv: 1, exp: 0, atk: 1, hp: TUNE.hp, maxHp: TUNE.hp, sp: 40, st: 'move', t: 0, step: 0, chain: 0, inv: 0, flash: 0, cd: { spin: 0, dash: 0 }, hits: new Set(), dust: 0, walk: 0, anim: 'idle', f: 0, lx: 0, lz: 0 };
-  const old = load(); if (old.lv > 1 || old.exp > 0) { P.lv = clamp(old.lv | 0, 1, 99); P.exp = clamp(+old.exp || 0, 0, need(P.lv) - 1); P.atk = Math.pow(1.07, P.lv - 1); P.maxHp = P.hp = TUNE.hp + 50 * (P.lv - 1); }
-  $('ver').textContent = '版本 ' + VERSION; $('who').textContent = HERO.name; walk = initSteps(toast, input, n => walked(n), () => { setSim(null); gps.start(); }, () => { gps.stop(); pace.reset(); }, HAS_GPS); places = initPlaces({ toast, getNav: () => street.nav, maps: MAPS, busy: () => !!quest || homeT > 0, onArrive: arrive, isWalking: () => walk.isOn() || !!sim, setSim, getSim: () => sim, onJump: goHome }); look.set(P.pos.x, 1, P.pos.z); zoom = zoomT = .8;
+  fx = { p: new Particles(scene), pl: new Planes(scene, 34), sp: new Spikes(scene) }; batches = Object.fromEntries(KINDS.map(k => [k.img, new SpriteBatch(scene, k.img, 24, 2)]));
+  P = { pos: new THREE.Vector3(street.nav.pos.x, 0, street.nav.pos.z), autoV: 1, follow: false, vel: new THREE.Vector3(), yaw: .45, y: 0, lv: 1, exp: 0, atk: 1, hp: TUNE.hp, maxHp: TUNE.hp, sp: 40, st: 'move', t: 0, step: 0, chain: 0, inv: 0, flash: 0, cd: {}, aid: 0, hits: new Set(), dust: 0, walk: 0, anim: 'idle', f: 0, lx: 0, lz: 0 };
+  P.lv = clamp(old.lv | 0, 1, 99); P.exp = clamp(+old.exp || 0, 0, need(P.lv) - 1); dress(); refresh(true);
+  $('ver').textContent = '版本 ' + VERSION; walk = initSteps(toast, input, n => walked(n), () => { setSim(null); gps.start(); }, () => { gps.stop(); pace.reset(); }, HAS_GPS); places = initPlaces({ toast, getNav: () => street.nav, maps: MAPS, busy: () => !!quest || homeT > 0, onArrive: arrive, isWalking: () => walk.isOn() || !!sim, setSim, getSim: () => sim, onJump: goHome }); look.set(P.pos.x, 1, P.pos.z); zoom = zoomT = .8;
+  page = initSkills({ hero: () => hero, portrait, onChange: changeJob, onLearn: id => { if (!J.learn(hero, id)) return; refresh(); saveHero(); buttons(); page.mark(); sfx.ready(); }, onReset: () => { for (const j of J.active(hero)) J.reset(hero, j); refresh(); saveHero(); buttons(); page.mark(); } }); page.mark();
+  places.addTest('職業測試', '會直接改你的進度', [...Object.entries(JOBS).map(([j, o]) => [o.tag, () => testJob(j)]), ['職業 +1 級', () => testLevel(1)], ['職業滿級', () => testLevel(99)]]);
   // 先畫一次所有特效並產生陰影，避免第一次放招時卡頓；陰影是固定的，之後不再重算
   const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } }); step(.016); for (const o of hid) o.visible = false; renderer.shadowMap.needsUpdate = true; renderer.shadowMap.autoUpdate = false; label.textContent = '點一下開始'; barI.style.transform = 'scaleX(1)';
   const go = () => { if (running) return; initAudio(); running = true; zoomT = 1; document.body.classList.remove('wait'); $('start').style.opacity = 0; $('start').style.pointerEvents = 'none'; setTimeout(() => $('start').remove(), 450); }; $('start').addEventListener('click', go);
   $('auto').addEventListener('click', () => { input.auto = !input.auto; $('auto').setAttribute('aria-pressed', input.auto); }); let snd = true; $('snd').addEventListener('click', () => { snd = !snd; setSound(snd); $('snd').setAttribute('aria-pressed', snd); }); $('north').addEventListener('click', () => { camT = Math.round(camYaw / 6.2832) * 6.2832; input.zoom = 1; });
   document.addEventListener('visibilitychange', () => suspend(document.hidden)); addEventListener('pointerdown', () => running && initAudio());
-  self.game = { step, walked, setSim, pace, gps, loadMap, get street() { return street; }, where: () => world === street ? 'street' : 'town', quest: () => quest, spawnEnemy, P, enemies, input, TUNE, renderer, world, go, turn: a => { camT = camYaw = a; }, info: () => ({ fps: Math.round(fps), quality, kills, combo, st: P.st, hp: P.hp, lv: P.lv, x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), n: enemies.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, town: world.tris, pace: pace.state(time).mode }) }; requestAnimationFrame(frame);
+  self.game = { J, get hero() { return hero; }, testJob, testLevel, useSkill, changeJob, refresh, buttons, arrive, step, walked, setSim, pace, gps, loadMap, get street() { return street; }, where: () => world === street ? 'street' : 'town', quest: () => quest, spawnEnemy, P, enemies, input, TUNE, renderer, world, go, turn: a => { camT = camYaw = a; }, info: () => ({ fps: Math.round(fps), quality, kills, combo, st: P.st, hp: P.hp, lv: P.lv, x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), n: enemies.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, town: world.tris, pace: pace.state(time).mode }) }; requestAnimationFrame(frame);
 }
 boot().catch(e => { console.error(e); $('go').lastElementChild.textContent = '載入失敗：' + e.message; });
