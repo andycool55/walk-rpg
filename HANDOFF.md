@@ -70,7 +70,7 @@
 
 ## 5. 程式結構
 
-純靜態網頁，使用原生 JavaScript 模組和 Three.js，不需要安裝套件或編譯。
+純靜態網頁，使用原生 JavaScript 模組和 Three.js，不需要安裝套件或編譯。更細的技術說明、已知問題和授權表在 [TECH-NOTES.md](TECH-NOTES.md)。
 
 | 檔案 | 用途 |
 |---|---|
@@ -88,15 +88,17 @@
 | `js/sprite-data.js` | 每一格圖的位置，自動產生，不要手改 |
 | `js/fx.js`、`js/hud.js`、`js/audio.js`、`js/save.js` | 特效、傷害數字與操作、合成音效、存檔 |
 | `sprites/` | 角色和怪物圖 |
+| `tools/`、`assets-src/` | 產生點陣圖的工具和原始 3D 模型，遊戲執行時不會用到 |
+| `server.mjs` | 本機預覽用的小伺服器 |
 | `vendor/`、`licenses/` | Three.js（MIT）和 KayKit（CC0）授權 |
 
 **換圖注意**：遊戲執行時讀的是 `sprites/*.png` 和 `js/sprite-data.js`，不是 `sprites/*.json`。換圖要連同 `js/sprite-data.js` 一起重新產生。
 
-**目前缺少**：把 3D 動作轉成點陣圖、打包成 `sprite-data.js` 的工具（程式註解提到的 `tools/pack-sprites.mjs`）和原始素材，還不在這個儲存庫。沒有它們，遊戲照樣能跑，但很難用同樣風格增加角色動作或怪物。
+**產生新的角色圖**：照 [tools/README.md](tools/README.md) 做，需要 Node.js 和瀏覽器。角色外型寫在 `tools/bake2.js`，動作取自 `assets-src/` 的 KayKit 模型。整套流程已在乾淨的副本裡重跑過，七組圖都能產生，遊戲也能用新圖執行。工具會直接覆蓋 `sprites/`，手修過的圖要先備份。
 
 ## 6. 怎麼測試
 
-**在電腦上執行**：在專案根目錄開一個靜態網頁伺服器，例如 `python3 -m http.server 8000`，再開 `http://localhost:8000`。不能直接雙擊 `index.html`。
+**在電腦上執行**：在專案根目錄執行 `node server.mjs`，再開 `http://localhost:5173`。不能直接雙擊 `index.html`。
 
 **在家測**
 1. 按「測試」，地圖選「虛構街區」、「台北市區」或「我的位置」。
@@ -139,6 +141,7 @@ GitHub Pages 從 `claude/project-thread-39oxac` 分支的根目錄發布，**不
 
 | 版本 | 內容 |
 |---|---|
+| 2026-12-30 e（文件和工具） | 補上交接說明、技術說明、點陣圖工具和原始模型，遊戲內容沒有改 |
 | 2026-12-30 e | 接上 GPS、真實地圖和附近的真實定點 |
 | 2026-12-30 d | 虛構街道地圖、走越快怪越多、坐車不出怪；第一次放上 GitHub Pages |
 | 2026-12-30 c | 走路才生怪、定點事件、測試面板 |
