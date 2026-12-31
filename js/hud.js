@@ -51,6 +51,7 @@ export function initInput() {
   addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey) return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys[e.code] = 1; mv(); const a = map[e.code]; if (a && !e.repeat) { input.press[a] = .3; if (a === 'atk') input.attack = true; } });
   addEventListener('keyup', e => { delete keys[e.code]; mv(); if (map[e.code] === 'atk') input.attack = false; });
   addEventListener('blur', () => { for (const k in keys) delete keys[k]; input.attack = false; reset(); });
+  for (const el of [zone, cam]) el.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); // iPhone：從螢幕左邊推搖桿不會變成「回上一頁」，長按也不會跳出放大鏡
   for (const n of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
   document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 }
