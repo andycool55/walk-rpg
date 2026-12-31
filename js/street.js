@@ -1,6 +1,7 @@
 // 把地圖資料（道路、公園、建築）蓋成 RO 風格的街道，並負責「你在地圖上的位置」
 import * as THREE from 'three';
 import { tex, paint, stone, grass, grain, mix3, vn, clamp01, canvas, solver, COB, RED, ORANGE, BLUE, TEAL, WINE } from './town.js';
+import { GroundBake } from './ground-bake.js';
 
 let tiles = null; // 地面貼圖只做一次，換地圖時重複使用
 export const SCALE = .5; // 1 公尺 = 遊戲裡 0.5 單位
@@ -64,7 +65,7 @@ export function buildStreet(scene, map, town, renderer) {
       c *= 1. - .28 * smoothstep(-.4, -.02, d); vec3 p = mix(texture2D(uRed, t).rgb, texture2D(uCob, t).rgb, smoothstep(.5, .56, d)) * (1. + n * .45); p *= .72 + .28 * smoothstep(0., .22, d);
       float w = m.b + n2 * .25; c = mix(c, vec3(.55, .5, .42), smoothstep(.3, .36, w)); c = mix(c, texture2D(uWat, vW * .35 + uTime * vec2(.03, .02)).rgb, smoothstep(.5, .54, w));
       diffuseColor.rgb *= mix(c, p, smoothstep(-.02, .06, d));`); };
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(H * 2, H * 2).rotateX(-Math.PI / 2), gm); ground.receiveShadow = true; root.add(ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(H * 2, H * 2).rotateX(-Math.PI / 2), gm); ground.receiveShadow = true; root.add(ground); const bake = new GroundBake({ renderer, scene, ground, size: 7.11, water: 'texture2D(uMask, vW / uH * .5 + .5).b > .2', reach: 26.5 }); // 地面先畫好存起來；地面或光線會變時要 bake.reset()
   const og = tex(paint(256, 256, (x, y) => grass(x, y))); og.repeat.set(H * 4 / 7.11, H * 4 / 7.11); const outer = new THREE.Mesh(new THREE.PlaneGeometry(H * 4, H * 4).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: og })); outer.position.y = -.05; root.add(outer);
   const flat = (r0, r1, col, o) => { const q = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, depthWrite: false })); q.position.y = .05; root.add(q); return q; };
   const you = flat(.62, .78, 0x3d8dff, .9), goalRing = flat(1.3, 1.6, 0xffd24a, .9); goalRing.visible = false;
@@ -99,11 +100,12 @@ export function buildStreet(scene, map, town, renderer) {
 
   let lx = 1e9, lz = 1e9;
   return {
-    root, nav, collide, free, mini, tris, zoom: 1.3, places: map.places, proj: map.proj, raw: map.nodes, half: map.size / 2,
+    root, nav, collide, free, mini, tris, bake, zoom: 1.3, places: map.places, proj: map.proj, raw: map.nodes, half: map.size / 2,
     toLocal(lat, lon) { const [x, z] = map.proj.to(lat, lon); return [x * K, z * K]; },
-    dispose() { scene.remove(root); root.traverse(o => o.geometry?.dispose()); mask.dispose(); gm.dispose(); outer.material.dispose(); og.dispose(); }, U: town.U, miniOf: (x, z) => [X(x), X(z)], nodes, leash: 9,
+    dispose() { scene.remove(root); root.traverse(o => o.geometry?.dispose()); mask.dispose(); gm.dispose(); bake.dispose(); outer.material.dispose(); og.dispose(); }, U: town.U, miniOf: (x, z) => [X(x), X(z)], nodes, leash: 9,
     canSpawn: (x, z, r, off) => (off || near(x, z).d > .3) && Math.abs(x) < H && Math.abs(z) < H && !wet(x, z) && free(x, z, r), // off：附近沒有路時（公園、校園），草地也可以出怪
-    update(t, dt, p) { town.water.offset.set(t * .06, t * .035); uTime.value = t; if (nav.target) { const k = 1 - Math.exp(-1.6 * dt); nav.pos.x += (nav.target.x - nav.pos.x) * k; nav.pos.z += (nav.target.z - nav.pos.z) * k; } you.position.set(nav.pos.x, .05, nav.pos.z); const k = 1 + Math.sin(t * 4) * .08; goalRing.scale.set(k, 1, k); if (Math.hypot(p.x - lx, p.z - lz) > 6) { lx = p.x; lz = p.z; sun.position.set(lx - 20, 34, lz + 18); sun.target.position.set(lx, 0, lz); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; } },
+    update(t, dt, p) { town.water.offset.set(t * .06, t * .035); uTime.value = t; if (nav.target) { const k = 1 - Math.exp(-1.6 * dt); nav.pos.x += (nav.target.x - nav.pos.x) * k; nav.pos.z += (nav.target.z - nav.pos.z) * k; } you.position.set(nav.pos.x, .05, nav.pos.z); const k = 1 + Math.sin(t * 4) * .08; goalRing.scale.set(k, 1, k); if (Math.hypot(p.x - lx, p.z - lz) > 6) { lx = p.x; lz = p.z; sun.position.set(lx - 20, 34, lz + 18); sun.target.position.set(lx, 0, lz); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; bake.move(lx, lz); } },
+    after() { bake.step(); }, // 主畫面畫完後
     enter() { town.U.uCut.value = 3.8; lx = 1e9; nav.settle(); },
   };
 }

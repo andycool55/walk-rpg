@@ -426,7 +426,7 @@ function step(rdt) {
   updateEnemies(dt); const fk = Math.exp(-14 * rdt); if (P.st !== 'ult') P.flash *= fk; if (hitstop <= 0) for (const e of enemies) e.flash *= fk; for (let i = ghosts.length - 1; i >= 0; i--) if ((ghosts[i].t += fdt) > .26) ghosts.splice(i, 1);
   if (world.fountain && Math.random() < rdt * 40) { const [x, z] = world.fountain, a = R(0, 6.283), s = R(.6, 1.1); fx.p.add({ x, z, y: 2.7, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: R(2, 3), g: 9, s0: .07, s1: .05, life: .85, type: CHIP, r: .82, gr: .95, b: 1 }); }
   if (Math.random() < rdt * 3) fx.p.add({ x: look.x + R(-7, 7), z: look.z + R(-9, 7), y: R(2, 5), vx: R(.3, .9), vy: R(-.7, -.3), vz: R(-.2, .3), s0: .055, s1: .055, rot: R(0, 6), vr: R(-2, 2), life: 4, type: CHIP, r: 1, gr: .8, b: .87, a: .9 });
-  world.update(time, rdt, P.pos); if (saver?.isDark()) { fx.p.update(fdt); fx.pl.update(fdt); fx.sp.update(fdt); nums.list.length = 0; return; } /* 省電畫面：只算不畫 */ updateCamera(rdt); drawSprites(); fx.p.update(fdt); fx.pl.update(fdt); fx.sp.update(fdt); fx.s.update(fdt); renderer.render(scene, camera); nums.draw(rdt * (hitstop > 0 ? .5 : 1), camera, W, H, ndpr);
+  world.update(time, rdt, P.pos); if (saver?.isDark()) { for (const k in fx) fx[k].update?.(fdt); /* 特效也要結束，不然會越積越多 */ nums.list.length = 0; return; } /* 省電畫面：只算不畫 */ updateCamera(rdt); drawSprites(); fx.p.update(fdt); fx.pl.update(fdt); fx.sp.update(fdt); fx.s.update(fdt); renderer.render(scene, camera); world.after?.(); nums.draw(rdt * (hitstop > 0 ? .5 : 1), camera, W, H, ndpr);
 }
 let lastT = 0, slowN = 0, fps = 60, adapt = true, tried = 0, saver = null, due = 0, was = true;
 function frame(t) {
