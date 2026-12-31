@@ -6,7 +6,7 @@ const C = TUNE.combo;
    max = 職業等級上限；need(L) = 從 L 級升下一級要多少職業經驗；layers = 三層圖；combo = 普通攻擊
    skills 的前三個主動技能依序放在三個按鈕上，自動戰鬥也會用。keep = 自動戰鬥時和怪保持的距離 */
 export const JOBS = {
-  novice: { name: '旅人', tag: '初心者', max: 10, need: l => 8 + 3 * l, layers: { body: 'novice_body', head: 'hero_head', weapon: 'novice_weapon' }, keep: 1.8, about: '剛出門的新手，先把基本功練好。',
+  novice: { name: '旅人', tag: '初心者', max: 10, need: l => 8 + 3 * l, layers: { body: 'novice_body', head: 'novice_head', weapon: 'novice_weapon' }, keep: 1.8, about: '剛出門的新手，先把基本功練好。',
     combo: [{ ...C[0], range: 2.4 }, { ...C[1], range: 2.4 }], skills: ['n_combo', 'n_body', 'n_aid'] },
   sword: { name: '劍行者', tag: '劍士', max: 40, need: l => 20 + 8 * l, layers: { body: 'hero_body', head: 'hero_head', weapon: 'hero_sword' }, keep: 2.1, about: '近身四連擊，體力多，最穩定。',
     combo: C, skills: ['s_heavy', 's_spin', 's_dash', 's_master', 's_body', 's_march', 's_ult'] },

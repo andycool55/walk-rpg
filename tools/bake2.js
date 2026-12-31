@@ -1,8 +1,6 @@
-// 把角色動作輸出成 8 方向點陣圖：縮小、限色、描邊、點上五官，存成 PNG。
-// 身體 / 頭 / 武器分成不同圖層，之後可以單獨換裝（紙娃娃）。
+// 怪物：把動作輸出成 8 方向點陣圖（縮小、限色、描邊，存成 PNG）。四個職業的角色圖在 bake-hero.js。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const CELL = 224, SS = 4, PPU = 54, AX = 112, AY = 164, PITCH = 30 * Math.PI / 180; // 每公尺 54 像素，腳底錨點 (112,164)
 const log = t => document.getElementById('log').textContent = t, V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -64,38 +62,6 @@ class Sheet {
 }
 const put = (d, x, y, c) => { if (x < 0 || y < 0 || x >= CELL || y >= CELL) return; const k = (y * CELL + x) * 4, n = parseInt(c, 16); d[k] = n >> 16; d[k + 1] = n >> 8 & 255; d[k + 2] = n & 255; d[k + 3] = 255; };
 
-/* ---------- 頭部（原創） ---------- */
-function lock(from, dir, bend, len, w, A, B, T) {
-  const N = 6, K = 6, P = [], idx = [], col = [], at = t => from.clone().addScaledVector(dir, len * t).addScaledVector(bend, len * t * t), side = V(0, 0, 0).crossVectors(dir, from.clone().normalize()).normalize(); if (side.lengthSq() < .1) side.set(1, 0, 0); const C = new THREE.Color();
-  for (let i = 0; i <= N; i++) { const t = i / N, c = at(t), tg = at(t + .02).sub(at(t - .02)).normalize(), n = V(0, 0, 0).crossVectors(side, tg).normalize(), r = w * (t < .3 ? .75 + t * .85 : Math.pow(1 - (t - .3) / .7, .7)) + .001; for (let k = 0; k < K; k++) { const a = k / K * 6.2832; P.push(...c.clone().addScaledVector(side, Math.cos(a) * r).addScaledVector(n, Math.sin(a) * r * .5).toArray()); C.lerpColors(A, B, Math.min(1, t * 1.9)); if (t > .55) C.lerp(T, (t - .55) * 1.2); col.push(C.r, C.g, C.b); } }
-  for (let i = 0; i < N; i++) for (let k = 0; k < K; k++) { const a = i * K + k, b = i * K + (k + 1) % K; idx.push(a, a + K, b, b, a + K, b + K); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); g.setAttribute('tt', new THREE.Float32BufferAttribute(Array.from({ length: (N + 1) * K }, (_, i) => (i / K | 0) / N), 1)); return tag(g.toNonIndexed());
-}
-const HR = .225;
-function makeHead() {
-  const G = new THREE.Group(), skin = paint(0xe0a088, 0xf9d2b4, 0xffeeda), f = new THREE.SphereGeometry(HR, 28, 20), p = f.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / HR; if (y < 0) { p.setX(i, p.getX(i) * (1 + y * .34)); p.setZ(i, p.getZ(i) * (1 + y * .16) - y * .03); } p.setY(i, p.getY(i) * 1.04); } f.computeVertexNormals(); G.add(new THREE.Mesh(tag(f), skin));
-  for (const s of [-1, 1]) { const e = new THREE.Mesh(tag(new THREE.SphereGeometry(.045, 8, 8).scale(.6, 1.2, .9)), skin); e.position.set(s * HR * .97, -.03, -.01); G.add(e); }
-  const A = new THREE.Color(0xffffff), L = []; let s = 23; const R = (a, z) => a + ((s = s * 16807 % 2147483647) / 2147483647) * (z - a), r = HR;
-  const cap = new THREE.SphereGeometry(r * 1.07, 24, 14, 0, 6.2832, 0, 1.6).rotateX(-.5).toNonIndexed(); cap.deleteAttribute('uv'); cap.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(cap.attributes.position.count * 3), 3)); L.push(tag(cap));
-  // 髮束沿著頭皮往下梳，髮尾微翹
-  const strand = (a, e0, e1, w, rr, flick, sway) => { const N = 9, K = 6, P = [], T = [], idx = [], at = t => { const e = e0 + (e1 - e0) * t, u = a + sway * t * t, q = rr * (1 + .07 * Math.sin(Math.min(1, t * 1.4) * 2.6) + flick * t * t * t), v = V(Math.sin(u) * Math.cos(e), Math.sin(e) * 1.02, Math.cos(u) * Math.cos(e) * 1.02).multiplyScalar(q); v.applyAxisAngle(V(1, 0, 0), -.22 * (1 - t)); return v; };
-    for (let i = 0; i <= N; i++) { const t = i / N, c = at(t), tg = at(t + .02).sub(at(t - .02)).normalize(), nn = c.clone().normalize(), sd = V(0, 0, 0).crossVectors(tg, nn).normalize(), h = w * (t < .45 ? .45 + t * 1.25 : Math.pow(1 - (t - .45) / .55, .75)) + .001; for (let k = 0; k < K; k++) { const q = k / K * 6.2832; P.push(...c.clone().addScaledVector(sd, Math.cos(q) * h).addScaledVector(nn, Math.sin(q) * h * .42).toArray()); T.push(t); } }
-    for (let i = 0; i < N; i++) for (let k = 0; k < K; k++) { const p = i * K + k, q = i * K + (k + 1) % K; idx.push(p, q, p + K, q, q + K, p + K); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('tt', new THREE.Float32BufferAttribute(T, 1)); g.setIndex(idx); g.computeVertexNormals(); L.push(tag(g.toNonIndexed())); };
-  for (const [n, rr, dn] of [[20, 1.0, 0], [19, 1.05, .14], [15, 1.09, .34]]) for (let i = 0; i < n; i++) { const a = (i + .5) / n * 6.2832 + R(-.08, .08), f = Math.cos(a), sd = Math.abs(Math.sin(a)), e1 = f > .35 ? .3 + dn * .8 - sd * 1.05 + R(-.14, .14) : -.62 + (f + 1) * .1 + dn * 1.1 + R(-.16, .16); strand(a, 1.45, e1, r * R(.17, .23), r * rr, R(.02, .16) + (f > .35 ? .05 : .12), R(-.12, .12) + (f > .35 ? .22 : 0)); }
-  for (const [a, e] of [[-.95, -.5], [-.62, -.08], [-.25, .16], [.12, .02], [.42, .2], [.8, -.12], [1.1, -.5]]) strand(a - .22, 1.3, e, r * .17, r * 1.08, .12, .24); for (const [a, e, f, w] of [[2.5, .7, .5, .4], [3.7, .75, .45, -.4], [1.7, .35, .42, .3], [-1.7, .4, .4, -.3], [2.9, .1, .4, .2], [3.4, -.1, .38, -.2], [2.1, -.15, .4, .2], [-2.1, -.1, .4, -.2]]) strand(a, 1.35, e, r * .14, r * 1.08, f, w);
-  for (const g of L) { g.deleteAttribute('color'); g.deleteAttribute('uv'); } G.add(new THREE.Mesh(mergeGeometries(L), paint(0x4a2a2e, 0x9a6248, 0xe8bd88, { streak: .34 }))); return G;
-}
-// 眼睛用點的：寬度看角度，畫在頭髮上面
-function face(d, head, mood) {
-  const c = head.getWorldPosition(V(0, 0, 0)), q = head.getWorldQuaternion(new THREE.Quaternion()), view = cam.getWorldDirection(V(0, 0, 0)).negate(), S = head.getWorldScale(V(0, 0, 0)).x;
-  for (const s of [-1, 1]) { const n = V(Math.sin(s * .4) * .97, -.16, Math.cos(s * .4)).normalize(), w = n.clone().applyQuaternion(q), k = w.dot(view); if (k < .42) continue; const [x, y] = proj(w.multiplyScalar(HR * S).add(c)), wide = k > .62;
-    const right = V(1, 0, 0).applyQuaternion(cam.quaternion), sx = V(s, 0, 0).applyQuaternion(q).dot(right) > 0 ? 1 : -1;
-    if (mood === 'hurt') { for (const [i, j] of [[-1, -1], [0, 0], [-1, 1], [1, -1], [1, 1]]) put(d, x + i, y + j, '3a1a22'); continue; }
-    const rows = wide ? ['LLL', 'DDW', 'DDW', 'BD.'] : ['LL', 'DD', 'DB', 'D.'], pal = { L: '4a2428', D: '2a1a2c', B: '86503f', W: 'fff6ee' };
-    rows.forEach((row, j) => [...row].forEach((ch, i) => { if (pal[ch]) put(d, x + (sx > 0 ? i : 1 - i), y + j - 1, pal[ch]); })); }
-  const m = V(0, -.5, .87).applyQuaternion(q); if (m.dot(view) > .25) { const [x, y] = proj(m.multiplyScalar(HR * S * .95).add(c)); put(d, x, y, 'b5705f'); }
-}
-
 /* ---------- 修長的人形骨架：動作方向取自原本的動作檔，長度用自己的 ---------- */
 const Q = () => new THREE.Quaternion(), lathe = (P, sx = 1, sz = 1, n = 14) => new THREE.LatheGeometry(P.map(([y, r]) => new THREE.Vector2(Math.max(r, .0005), y)), n).scale(sx, 1, sz);
 class Doll {
@@ -119,100 +85,10 @@ class Doll {
   }
 }
 const flap = (rt, rb, h, a, w, y = 0) => new THREE.CylinderGeometry(rt, rb, h, 8, 4, true, a - w / 2, w).translate(0, y - h / 2, 0).scale(1, 1, .78);
-function dressHero(d) { // 見習劍士（原創服裝）
-  const steel = paint(0x55526a, 0xa9a8b4, 0xfbf7ee, { spec: .5 }), cream = paint(0x8d6f63, 0xdcc6a2, 0xfff6dc, { fold: .22 }), blue = paint(0x2c2f52, 0x5b6a94, 0xa9b8d2, { fold: .3 }), dark = paint(0x2e2438, 0x5a4c60, 0x958a94, { fold: .25 }), brown = paint(0x4a2a2a, 0x94603f, 0xdcaa72), gold = paint(0x7a4a30, 0xcf9c50, 0xffe9a8, { spec: .4 }), red = paint(0x6a2036, 0xb84a4a, 0xf09a80, { fold: .3 }), boot = paint(0x3c2c36, 0x866a5e, 0xd0b698), skin = paint(0xb0685c, 0xf2bf9f, 0xffe9d2), S = d.sg;
-  d.add('hips', lathe([[-.08, .04], [-.06, .13], [.04, .135], [.12, .115], [.18, .11]], 1.05, .82), cream); d.add('hips', lathe([[.045, .142], [.06, .15], [.1, .147], [.115, .138]], 1.05, .84), brown); d.add('hips', new THREE.BoxGeometry(.07, .065, .03), gold, 0, .08, .125); d.add('hips', new THREE.SphereGeometry(.07, 10, 8).scale(1, 1.1, .7), brown, S * .145, .0, .03);
-  d.add('chest', lathe([[-.06, .105], [.04, .125], [.16, .165], [.27, .17], [.33, .13], [.37, .06]], 1.06, .76), blue); d.add('chest', lathe([[.02, .13], [.1, .152], [.2, .186], [.27, .18], [.31, .14]], 1.04, .8), steel); d.add('chest', new THREE.BoxGeometry(.018, .2, .02), gold, 0, .16, .148); d.add('chest', new THREE.TorusGeometry(.14, .012, 6, 20).scale(1.04, .8, 1), gold, 0, .035, 0, Math.PI / 2);
-  d.add('chest', new THREE.TorusGeometry(.088, .042, 8, 18).scale(1.15, 1, 1), red, 0, .335, .01, Math.PI / 2 - .12); d.add('chest', flap(.05, .09, .3, Math.PI, 1.7), red, S * .05, .33, -.09, .12, 0, S * .08);
-  for (const [c, s] of [['l', S], ['r', -S]]) {
-    d.add('ua' + c, lathe([[.03, .0], [.02, .055], [-.1, .058], [-.24, .046], [-.29, .042]]), blue); d.add('ua' + c, new THREE.SphereGeometry(.098, 14, 10, 0, 6.2832, 0, 1.75).scale(1, .95, 1.05), steel, s * .012, -.012, 0, 0, 0, s * .4); d.add('ua' + c, lathe([[-.075, .078], [-.12, .088], [-.135, .08]]), steel, 0, 0, 0, 0, 0, s * .12); d.add('ua' + c, new THREE.TorusGeometry(.098, .011, 6, 16), gold, s * .025, -.03, 0, Math.PI / 2, s * .4, 0);
-    d.add('fa' + c, lathe([[.03, .03], [0, .047], [-.1, .05], [-.24, .036]]), blue); d.add('fa' + c, lathe([[-.05, .052], [-.07, .064], [-.2, .052], [-.215, .044]]), c === 'l' ? steel : brown); d.add('ha' + c, new THREE.SphereGeometry(.052, 10, 8).scale(.85, 1.15, 1), brown, 0, -.035, 0); d.add('ha' + c, new THREE.SphereGeometry(.024, 8, 6).scale(1, 1.6, 1), brown, -s * .03, -.035, .035);
-    d.add('th' + c, lathe([[.05, .02], [.03, .085], [-.1, .09], [-.3, .066], [-.41, .056]], 1, 1.05), dark); d.add('sh' + c, lathe([[.04, .02], [.02, .055], [-.06, .06], [-.16, .068], [-.3, .05], [-.4, .048]], 1, 1.08), boot); d.add('sh' + c, lathe([[-.03, .062], [-.05, .08], [-.09, .078], [-.105, .066]], 1, 1.08), cream); d.add('sh' + c, new THREE.SphereGeometry(.064, 10, 8).scale(1, 1.25, .75), steel, 0, .0, .04); d.add('sh' + c, new THREE.BoxGeometry(.075, .2, .03), steel, 0, -.2, .06, .1);
-    d.add('ft' + c, new THREE.SphereGeometry(.072, 12, 8).scale(.92, .92, 1.75), boot, 0, -.045, .055); d.add('ft' + c, new THREE.SphereGeometry(.06, 10, 8).scale(1, .7, .7), steel, 0, -.05, .135); d.add('ft' + c, new THREE.TorusGeometry(.055, .014, 6, 14), brown, 0, .0, 0, Math.PI / 2);
-  }
-  const fl = (n, a, w, h) => { d.add(n, flap(.143, .19, h, a, w, .05), cream); d.add(n, flap(.192, .2, .035, a, w * .97, .05 - h + .04), gold); }; fl('front', 0, 1.0, .5); fl('back', Math.PI, 2.7, .5); d.add('front', flap(.158, .204, .4, 0, .34, .045), blue); d.add('head', lathe([[-.06, .05], [.05, .046], [.09, .046]]), skin);
-}
-function mkSword() {
-  const G = new THREE.Group(), add = (g, m, x, y, z = 0) => { const o = new THREE.Mesh(tag(g), m); o.position.set(x, y, z); G.add(o); }, st = paint(0x7c7a98, 0xd6d6e4, 0xffffff, { spec: .3 }), gd = paint(0x5c3030, 0xa8683e, 0xf0c080);
-  const s = new THREE.Shape(); s.moveTo(-.043, .08); s.lineTo(-.043, .9); s.lineTo(0, 1.04); s.lineTo(.043, .9); s.lineTo(.043, .08); add(new THREE.ExtrudeGeometry(s, { depth: .014, bevelSize: .012, bevelThickness: .018, bevelSegments: 1 }).translate(0, 0, -.007), st, 0, 0); add(new THREE.BoxGeometry(.018, .72, .06), paint(0x6a6a8a, 0xa4a6c0, 0xe0e4f0), 0, .46);
-  add(new THREE.BoxGeometry(.26, .045, .06), gd, 0, .07); for (const k of [-1, 1]) add(new THREE.SphereGeometry(.034, 8, 6), gd, k * .13, .078); add(new THREE.CylinderGeometry(.019, .019, .2, 6), paint(0x3a2028, 0x7a4636, 0xb47a54), 0, -.04); add(new THREE.SphereGeometry(.034, 8, 6), gd, 0, -.15); return G;
-}
 const load = n => new GLTFLoader().loadAsync(`/assets-src/stripped/${n}.glb`);
 const showOnly = (all, on, occ = []) => { for (const m of all) { m.visible = on.includes(m) || occ.includes(m); m.material = occ.includes(m) ? mask : m.userData.mat; } };
 
 const rigOf = async (file, clipFile = file) => { const g = await load(file), c = clipFile === file ? g : await load(clipFile); g.scene.traverse(o => { if (o.isMesh) o.visible = false; }); return { src: g.scene, clips: Object.fromEntries(c.animations.map(a => [a.name, a])), mix: new THREE.AnimationMixer(g.scene) }; };
-/* ---------- 其他職業的服裝、武器和頭飾（全部原創） ---------- */
-function limbs(d, { sleeve, cuff, glove, pants, boot, trim, knee, wide = 0 }) { // 手腳共用的形狀，只換顏色和袖寬
-  const S = d.sg; d.add('head', lathe([[-.06, .05], [.05, .046], [.09, .046]]), paint(0xb0685c, 0xf2bf9f, 0xffe9d2));
-  for (const [c, s] of [['l', S], ['r', -S]]) {
-    d.add('ua' + c, lathe([[.03, .0], [.02, .062], [-.1, .062 + wide * .2], [-.24, .05 + wide * .35], [-.29, .044 + wide * .35]]), sleeve);
-    d.add('fa' + c, wide ? lathe([[.03, .045], [0, .055 + wide * .3], [-.1, .06 + wide * .6], [-.215, .06 + wide]]) : lathe([[.03, .03], [0, .047], [-.1, .05], [-.24, .036]]), sleeve); d.add('fa' + c, wide ? lathe([[-.195, .062 + wide * .95], [-.225, .066 + wide]]) : lathe([[-.09, .052], [-.1, .06], [-.2, .052], [-.215, .044]]), cuff);
-    d.add('ha' + c, new THREE.SphereGeometry(.05, 10, 8).scale(.85, 1.15, 1), glove, 0, -.035, 0); d.add('ha' + c, new THREE.SphereGeometry(.024, 8, 6).scale(1, 1.6, 1), glove, -s * .03, -.035, .035);
-    d.add('th' + c, lathe([[.05, .02], [.03, .085], [-.1, .09], [-.3, .068], [-.41, .056]], 1, 1.05), pants); d.add('sh' + c, lathe([[.04, .02], [.02, .055], [-.06, .058], [-.16, .066], [-.3, .05], [-.4, .048]], 1, 1.08), boot); d.add('sh' + c, lathe([[-.06, .064], [-.08, .078], [-.13, .076], [-.145, .066]], 1, 1.08), trim); if (knee) d.add('sh' + c, new THREE.SphereGeometry(.06, 10, 8).scale(1, 1.1, .7), knee, 0, 0, .035);
-    d.add('ft' + c, new THREE.SphereGeometry(.072, 12, 8).scale(.92, .92, 1.75), boot, 0, -.045, .055); d.add('ft' + c, new THREE.TorusGeometry(.055, .014, 6, 14), trim, 0, 0, 0, Math.PI / 2);
-  }
-}
-function dressNovice(d) { // 旅人：布衣、短背心、背包、捲好的毯子
-  const linen = paint(0x9a7a68, 0xe6d3b0, 0xfffaea, { fold: .28 }), vest = paint(0x3e5a3c, 0x7a9a58, 0xc4d68e, { fold: .25 }), brown = paint(0x4a2a2a, 0x94603f, 0xdcaa72), tan = paint(0x6a4a3c, 0xb08a62, 0xe6cb9c, { fold: .2 }), scarf = paint(0x8a3a28, 0xd9743c, 0xffc27a, { fold: .3 }), brass = paint(0x7a4a30, 0xcf9c50, 0xffe9a8, { spec: .4 }), S = d.sg;
-  d.add('hips', lathe([[-.08, .04], [-.06, .125], [.04, .135], [.12, .12], [.18, .115]], 1.05, .82), tan); d.add('hips', lathe([[.045, .142], [.06, .15], [.1, .147], [.115, .138]], 1.05, .84), brown); d.add('hips', new THREE.BoxGeometry(.06, .055, .03), brass, 0, .08, .125); d.add('hips', new THREE.SphereGeometry(.065, 10, 8).scale(1, 1.1, .7), brown, -S * .145, .0, .03);
-  d.add('chest', lathe([[-.06, .11], [.04, .128], [.16, .158], [.27, .162], [.33, .125], [.37, .06]], 1.06, .78), linen); for (const s of [-1, 1]) d.add('chest', flap(.166, .136, .3, s * 1.15, 1.25, .28), vest); d.add('chest', flap(.166, .14, .3, Math.PI, 2.3, .28), vest);
-  d.add('chest', new THREE.TorusGeometry(.088, .044, 8, 18).scale(1.15, 1, 1), scarf, 0, .335, .01, Math.PI / 2 - .12); d.add('chest', flap(.04, .07, .16, 0, 1.5), scarf, S * .05, .32, .1, -.1, 0, S * .1);
-  d.add('chest', new THREE.BoxGeometry(.24, .25, .12), tan, 0, .13, -.2); d.add('chest', new THREE.BoxGeometry(.25, .09, .13), brown, 0, .225, -.2); d.add('chest', new THREE.CylinderGeometry(.055, .055, .3, 10).rotateZ(Math.PI / 2), scarf, 0, .32, -.2); d.add('chest', new THREE.BoxGeometry(.045, .05, .02), brass, 0, .17, -.265); for (const s of [-1, 1]) d.add('chest', new THREE.TorusGeometry(.12, .013, 6, 18).scale(.7, 1.15, 1), brown, s * .1, .19, 0, 0, Math.PI / 2, 0);
-  limbs(d, { sleeve: linen, cuff: brown, glove: paint(0xb0685c, 0xf2bf9f, 0xffe9d2), pants: tan, boot: brown, trim: linen }); d.add('front', flap(.14, .175, .17, 0, 2.7, .05), linen); d.add('back', flap(.14, .175, .17, Math.PI, 2.9, .05), linen);
-}
-function dressThief(d) { // 影行者：深色緊身衣、皮帶、長圍巾
-  const dark = paint(0x1f1b30, 0x4a4566, 0x8a86a8, { fold: .25 }), plum = paint(0x3a1838, 0x7a3668, 0xc478a4, { fold: .3 }), hide = paint(0x33231f, 0x7a5340, 0xc49468), wrap = paint(0x7a6a60, 0xc8b89c, 0xf6ecd2, { fold: .4 }), steel = paint(0x55526a, 0xa9a8b4, 0xfbf7ee, { spec: .5 }), teal = paint(0x104a50, 0x2f9a92, 0x93e6cc, { fold: .3 }), S = d.sg;
-  d.add('hips', lathe([[-.08, .04], [-.06, .122], [.04, .128], [.12, .108], [.18, .104]], 1.05, .8), dark); d.add('hips', lathe([[.03, .136], [.045, .144], [.075, .142], [.09, .13]], 1.05, .84), hide); d.add('hips', lathe([[-.03, .134], [-.02, .142], [0, .142], [.01, .134]], 1.08, .88), hide, 0, .01, 0, 0, 0, .22); d.add('hips', new THREE.BoxGeometry(.05, .045, .03), steel, 0, .06, .12); for (const s of [-1, 1]) d.add('hips', new THREE.BoxGeometry(.05, .085, .06), hide, s * .14, -.01, .03);
-  d.add('chest', lathe([[-.06, .1], [.04, .118], [.16, .152], [.27, .16], [.33, .122], [.37, .06]], 1.06, .75), dark); d.add('chest', flap(.162, .126, .24, 0, 2.2, .29), plum); d.add('chest', flap(.164, .13, .3, Math.PI, 2.5, .29), plum); d.add('chest', new THREE.TorusGeometry(.155, .015, 6, 22).scale(1.02, 1, .8), hide, 0, .16, .005, Math.PI / 2 - .1, S * .75, 0);
-  d.add('chest', new THREE.TorusGeometry(.09, .05, 8, 18).scale(1.18, 1, 1), teal, 0, .335, .01, Math.PI / 2 - .12); d.add('chest', flap(.045, .085, .46, Math.PI, 1.7), teal, S * .07, .33, -.1, .3, 0, S * .16); d.add('chest', flap(.04, .075, .38, Math.PI, 1.7), teal, -S * .02, .33, -.11, .42, 0, -S * .06);
-  limbs(d, { sleeve: dark, cuff: wrap, glove: hide, pants: dark, boot: hide, trim: wrap }); for (const [c, s] of [['l', S], ['r', -S]]) { d.add('ua' + c, new THREE.SphereGeometry(.082, 12, 9, 0, 6.2832, 0, 1.6), plum, s * .008, -.01, 0, 0, 0, s * .4); d.add('th' + c, lathe([[-.15, .09], [-.16, .097], [-.185, .095], [-.195, .086]], 1, 1.05), hide); }
-  d.add('back', flap(.135, .2, .36, Math.PI, 1.9, .04), plum);
-}
-function dressMage(d) { // 術行者：長袍、寬袖、短斗篷
-  const robe = paint(0x2a2458, 0x5a52a4, 0xaea8ea, { fold: .09 }), inner = paint(0x8d7a80, 0xe2d8d0, 0xfffcf4, { fold: .1 }), gold = paint(0x7a4a30, 0xd8a850, 0xffeeb0, { spec: .4 }), cape = paint(0x6a2036, 0xb84a5a, 0xf2a08c, { fold: .3 }), brown = paint(0x3c2c36, 0x866a5e, 0xd0b698), gem = paint(0x105a78, 0x3cc4e0, 0xd8fcff, { spec: .5 }), S = d.sg;
-  d.add('hips', lathe([[-.08, .1], [-.02, .145], [.06, .138], [.14, .115], [.18, .112]], 1.05, .86), robe); d.add('hips', lathe([[.055, .144], [.07, .152], [.1, .15], [.112, .14]], 1.05, .88), gold); d.add('hips', new THREE.BoxGeometry(.075, .1, .06), brown, S * .15, -.02, .03);
-  d.add('chest', lathe([[-.06, .112], [.04, .124], [.16, .152], [.27, .158], [.33, .122], [.37, .06]], 1.06, .78), robe); d.add('chest', flap(.164, .13, .32, 0, .62, .31), inner); d.add('chest', flap(.12, .235, .2, Math.PI, 5.2, .35), cape); d.add('chest', flap(.232, .243, .028, Math.PI, 5.2, .163), gold); d.add('chest', new THREE.SphereGeometry(.034, 10, 8), gem, 0, .3, .135); d.add('chest', new THREE.TorusGeometry(.036, .011, 6, 14), gold, 0, .3, .135);
-  limbs(d, { sleeve: robe, cuff: gold, glove: paint(0xb0685c, 0xf2bf9f, 0xffe9d2), pants: inner, boot: brown, trim: gold, wide: .045 });
-  for (const [n, a, w] of [['front', 0, 2.1], ['back', Math.PI, 2.5], ['sidel', S * Math.PI / 2, 1.5], ['sider', -S * Math.PI / 2, 1.5]]) { d.add(n, flap(.142, .25, .64, a, w, .06), robe); d.add(n, flap(.248, .257, .04, a, w, -.545), gold); } d.add('front', flap(.156, .262, .62, 0, .5, .055), inner);
-}
-const ST = () => paint(0x7c7a98, 0xd6d6e4, 0xffffff, { spec: .3 }), part = (G, g, m, x, y, z = 0) => { const o = new THREE.Mesh(tag(g), m); o.position.set(x, y, z); G.add(o); return o; };
-function mkBlade(len, w, guard, gd) { // 短劍、匕首：握柄在原點，刀尖朝 +Y
-  const G = new THREE.Group(), s = new THREE.Shape(); s.moveTo(-w, .07); s.lineTo(-w, len * .8); s.lineTo(0, len); s.lineTo(w, len * .8); s.lineTo(w, .07); part(G, new THREE.ExtrudeGeometry(s, { depth: .012, bevelSize: .01, bevelThickness: .014, bevelSegments: 1 }).translate(0, 0, -.006), ST(), 0, 0);
-  part(G, new THREE.BoxGeometry(guard, .035, .05), gd, 0, .06); part(G, new THREE.CylinderGeometry(.018, .018, .12, 6), paint(0x3a2028, 0x7a4636, 0xb47a54), 0, 0); part(G, new THREE.SphereGeometry(.026, 8, 6), gd, 0, -.07); return G;
-}
-function mkStaff() { // 法杖：手握在中段偏下，寶石在頂端
-  const G = new THREE.Group(), wood = paint(0x3c2430, 0x84543e, 0xc89468), gold = paint(0x7a4a30, 0xd8a850, 0xffeeb0, { spec: .4 }); part(G, new THREE.CylinderGeometry(.022, .018, 1.18, 7), wood, 0, .16); part(G, new THREE.TorusGeometry(.095, .02, 7, 18, 4.9).rotateZ(-.88), gold, 0, .85); part(G, new THREE.CylinderGeometry(.036, .024, .06, 8), gold, 0, .73); part(G, new THREE.OctahedronGeometry(.066, 1), paint(0x105a78, 0x3cc4e0, 0xe8feff, { spec: .5 }), 0, .85); part(G, new THREE.SphereGeometry(.028, 8, 6), gold, 0, -.44); return G;
-}
-function mageHat(h) { const m = paint(0x2a2458, 0x5a52a4, 0xaea8ea, { fold: .05 }), g = paint(0x7a4a30, 0xd8a850, 0xffeeb0, { spec: .4 }), G = new THREE.Group(); part(G, lathe([[-.012, .16], [-.02, .4], [.0, .41], [.02, .24], [.03, .2]], 1, 1, 26), m, 0, 0); part(G, lathe([[0, .236], [.02, .242], [.06, .228], [.065, .21]], 1, 1, 22), g, 0, 0); part(G, lathe([[0, .232], [.09, .2], [.2, .135], [.28, .085]], 1, 1, 18), m, 0, 0); const t = part(G, lathe([[-.02, .088], [.09, .05], [.2, .004]], 1, 1, 12), m, 0, .28, 0); t.rotation.x = -.75; G.position.set(0, .125, -.02); G.rotation.x = -.16; h.add(G); }
-function thiefBand(h) { const t = paint(0x104a50, 0x2f9a92, 0x93e6cc, { fold: .2 }), m = paint(0x1f1b30, 0x4a4566, 0x8a86a8, { fold: .2 }), G = new THREE.Group(); const b = part(G, lathe([[-.03, HR * 1.12], [-.02, HR * 1.2], [.02, HR * 1.21], [.032, HR * 1.13]], 1, 1.02, 26), t, 0, .075, -.005); b.rotation.x = -.16; for (const s of [-1, 1]) { const f = part(G, flap(.018, .05, .3, Math.PI, 2.4), t, s * .035, .05, -HR * 1.16); f.rotation.set(.55 + s * .12, 0, s * .22); } part(G, new THREE.SphereGeometry(.036, 8, 8), t, 0, .05, -HR * 1.2); part(G, new THREE.SphereGeometry(HR * 1.05, 24, 12, 0, 6.2832, 1.86, .95), m, 0, 0, .008); h.add(G); } // 頭巾和面罩
-
-/* ---------- 每個職業要輸出的動作（職業名稱同 js/jobs.js） ---------- */
-const cut = (c, a) => ({ c, t: a });
-const JOBS = {
-  novice: { dress: dressNovice, right: ['1H_Sword', () => mkBlade(.62, .03, .15, paint(0x4a2a2a, 0x94603f, 0xdcaa72))], anims: h => ({ idle: h.loop('Idle', 6), run: h.loop('Running_A', 8), atk1: h.hit('1H_Melee_Attack_Slice_Diagonal', .06, -3, 3), atk2: h.hit('1H_Melee_Attack_Slice_Horizontal', .06, -3, 3) }) },
-  thief: { dress: dressThief, hat: thiefBand, right: ['1H_Sword', () => mkBlade(.46, .034, .12, paint(0x33231f, 0x7a5340, 0xc49468))], left: ['1H_Sword_Offhand', () => mkBlade(.46, .034, .12, paint(0x33231f, 0x7a5340, 0xc49468))], anims: h => ({ idle: h.loop('Idle', 6), run: h.loop('Running_B', 8), atk1: h.hit('1H_Melee_Attack_Slice_Diagonal', .06, -3, 3), atk2: h.hit('Dualwield_Melee_Attack_Slice', .06, -3, 3), atk3: h.hit('1H_Melee_Attack_Stab', .06, -3, 3), atk4: h.hit('Dualwield_Melee_Attack_Chop', .07, -4, 3), spin: h.loop('2H_Melee_Attack_Spinning', 8), dash: cut('Dualwield_Melee_Attack_Stab', [.08, .2, .32, .45]) }) },
-  mage: { upright: ['Idle', 'Running_A', 'Hit_A'], dress: dressMage, hat: mageHat, right: ['1H_Sword', mkStaff], anims: h => ({ idle: h.loop('Idle', 6), run: h.loop('Running_A', 8), atk1: { ...cut('Spellcast_Shoot', h.span('Spellcast_Shoot', 7, 0, .8)), hit: 3 }, atk4: { ...cut('Spellcast_Raise', h.span('Spellcast_Raise', 8, .05, .75)), hit: 4 } }) },
-};
-async function bakeHero(id = 'hero') {
-  const J = JOBS[id] || { dress: dressHero, right: ['2H_Sword', mkSword], anims: h => ({ idle: h.loop('2H_Melee_Idle', 6), run: h.loop('Running_A', 8), atk1: h.hit('2H_Melee_Attack_Slice', .06, -3, 3), atk2: h.hit('1H_Melee_Attack_Slice_Horizontal', .06, -3, 3), atk3: h.hit('1H_Melee_Attack_Slice_Diagonal', .06, -3, 3), atk4: h.hit('2H_Melee_Attack_Chop', .075, -4, 3), spin: h.loop('2H_Melee_Attack_Spinning', 8), dash: cut('2H_Melee_Attack_Stab', [.02, .1, .2, .34]) }) };
-  const { src, clips, mix } = await rigOf('Knight'), d = new Doll(src); J.dress(d); scene.add(d.root); let act;
-  // 武器跟著原本模型的武器節點轉；左右手各一把
-  const arms = [['r', J.right], ['l', J.left]].filter(a => a[1]).map(([side, [node, make]]) => { const o = make(), old = src.getObjectByName(node), bb = new THREE.Box3().setFromBufferAttribute(old.geometry.attributes.position); scene.add(o); return { o, side, old, flip: Math.abs(bb.min.y) > bb.max.y }; }), sword = arms[0].o;
-  const place = (a, p) => { a.o.position.copy(p); a.old.getWorldQuaternion(a.o.quaternion); if (a.flip) a.o.rotateZ(Math.PI); if (J.upright?.includes(act.getClip().name)) a.o.quaternion.copy(d.b.chest.quaternion).multiply(Q().setFromEuler(new THREE.Euler(.12, 0, d.sg * .1))); a.o.updateMatrixWorld(true); }; // upright：平常把法杖直立拿著
-  const pose = (n, t, dead = false, wind = 0) => { if (!act || act.getClip().name !== n) { mix.stopAllAction(); act = mix.clipAction(clips[n]); act.play(); } act.time = Math.max(0, Math.min(t, clips[n].duration - .001)); mix.update(0); src.updateMatrixWorld(true); d.solve({ dead, wind, grip: n.startsWith('2H') && !JOBS[id] ? w => { place(arms[0], w); return sword.localToWorld(V(0, -.13, 0)); } : null }); for (const a of arms) place(a, V(0, -.035, 0).applyQuaternion(d.b['ha' + a.side].quaternion).add(d.J['w' + a.side])); };
-  const head = makeHead(), hold = new THREE.Group(); J.hat?.(head); hold.add(head); scene.add(hold); scene.updateMatrixWorld(true);
-  const all = []; scene.traverse(o => { if (o.isMesh) { o.userData.mat = o.material; o.frustumCulled = false; all.push(o); } }); const inside = p => all.filter(m => { let q = m; while (q) { if (q === p) return true; q = q.parent; } }), HM = inside(head), WM = arms.flatMap(a => inside(a.o)), BM = all.filter(m => !HM.includes(m) && !WM.includes(m)), HO = HR * .95 + .05;
-  const peak = n => { let best = 0, bt = 0, p = null; const L = clips[n].duration; for (let i = 0; i <= 90; i++) { pose(n, L * i / 90); const q = sword.localToWorld(V(0, 1, 0)); if (p && q.distanceTo(p) > best) { best = q.distanceTo(p); bt = L * i / 90; } p = q; } return bt; };
-  const h = { span: (c, n, a, b) => Array.from({ length: n }, (_, i) => clips[c].duration * (a + (b - a) * i / (n - 1))), loop: (c, n) => ({ c, t: Array.from({ length: n }, (_, i) => clips[c].duration * i / n), loop: true }), hit: (c, dt, a, z) => { const p = peak(c); return { c, t: Array.from({ length: z - a + 1 }, (_, i) => p + (i + a) * dt + (i + a > 0 ? dt * .5 : 0)), hit: -a }; } };
-  const A = { ...J.anims(h), hurt: { c: 'Hit_A', t: [.08, .2, .4] }, dead: { c: 'Death_A', t: [.05, .2, .35, .5, .65, .79] } };
-  const body = new Sheet(id + '_body', 72), wpn = new Sheet(id === 'hero' ? 'hero_sword' : id + '_weapon', 16), hd = id === 'novice' ? null : new Sheet(id + '_head', J.hat ? 44 : 32); body.meta.head = {}; // 旅人和劍行者共用同一張臉
-  hold.rotation.set(-.12, 0, 0); hold.updateMatrixWorld(true); showOnly(all, HM); if (hd) { for (const mood of ['idle', 'hurt']) for (let q = 0; q < 8; q++) { setDir(q); const o = outline(shot()); face(o, head, mood); hd.add(`${mood}/${q}/0`, o); } hd.meta.anims = { idle: { n: 1 }, hurt: { n: 1 } }; }
-  for (const [name, a] of Object.entries(A)) { log(id + ' ' + name); body.meta.anims[name] = { n: a.t.length, hit: a.hit, loop: a.loop }; const dead = name === 'dead';
-    for (let i = 0; i < a.t.length; i++) { pose(a.c, a.t[i], dead, name === 'run' ? .45 + Math.sin(i * 1.57) * .1 : name === 'dash' ? .7 : 0); const hp = V(0, HO, 0).applyQuaternion(d.b.head.quaternion).add(d.J.neck); hold.position.copy(hp); hold.quaternion.copy(d.b.head.quaternion); hold.updateMatrixWorld(true);
-      for (let q = 0; q < 8; q++) { setDir(q); const k = `${name}/${q}/${i}`, c = proj(hp); body.meta.head[k] = [c[0] - AX, c[1] - AY]; showOnly(all, BM); body.add(k, outline(shot())); showOnly(all, WM, [...BM, ...HM]); wpn.add(k, outline(shot(), .42)); if (dead && hd) { showOnly(all, HM); const o = outline(shot()); face(o, head, 'hurt'); hd.add(k, o); } } await new Promise(r => setTimeout(r)); } }
-  scene.remove(d.root, hold, ...arms.map(a => a.o)); const out = []; for (const s of [body, wpn, hd]) if (s) out.push(await s.save()); return out;
-}
-
 /* ---------- 怪物 ---------- */
 function dressBones(d, boss) { // 骷髏：一根一根的骨頭
   const bone = paint(0x6a4a50, 0xcdb494, 0xfff4d6), dk = paint(0x1a0c14, 0x2c1820, 0x4a2c30), cloth = boss ? paint(0x4a1a30, 0x93383e, 0xd88468, { fold: .35 }) : paint(0x4a3230, 0x8a684c, 0xc8a478, { fold: .35 }), iron = paint(0x3e3440, 0x857c80, 0xe0d6c8, { spec: .5 }), gold = paint(0x6a3e2a, 0xb98a48, 0xffe0a0, { spec: .4 }), S = d.sg, B = (n, g, m, ...a) => d.add(n, g, m, ...a), long = (L, r) => lathe([[.03, 0], [.02, r * 1.5], [-.02, r * 1.6], [-.06, r * .8], [-L * .5, r * .7], [-L + .05, r * .8], [-L + .01, r * 1.5], [-L - .02, r * 1.3], [-L - .03, 0]], 1, 1, 10);
@@ -252,8 +128,8 @@ const shroom = () => { // 金帽菇（原創）
 };
 
 try {
-  const out = []; const only = new URLSearchParams(location.search).get('only') || 'hero,novice,thief,mage,slime,shroom,skel,captain';
-  if (only.includes('hero')) out.push(...await bakeHero()); for (const j of ['novice', 'thief', 'mage']) if (only.includes(j)) out.push(...await bakeHero(j)); if (only.includes('slime')) out.push(await bakeCritter('slime', slime)); if (only.includes('shroom')) out.push(await bakeCritter('shroom', shroom));
+  const out = []; const only = new URLSearchParams(location.search).get('only') || 'slime,shroom,skel,captain';
+  if (only.includes('slime')) out.push(await bakeCritter('slime', slime)); if (only.includes('shroom')) out.push(await bakeCritter('shroom', shroom));
   if (only.includes('skel')) out.push(await bakeSkeleton('Skeleton_Minion', 'skeleton', .95)); if (only.includes('captain')) out.push(await bakeSkeleton('Skeleton_Warrior', 'captain', 1.3, true));
   log('完成：' + out.join('　'));
 } catch (e) { log('錯誤：' + e.message); console.error(e); }
