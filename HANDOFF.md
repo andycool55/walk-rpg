@@ -182,6 +182,7 @@ GitHub Pages 從 `claude/project-thread-39oxac` 分支的根目錄發布，**不
 - 一開始做過全 3D 版本，後來改成早期 RO 的 2.5D 風格，不要改回去。
 - 用網頁版先把玩法調好，再考慮正式 app。
 - 上架先做手機 app，從 iPhone 開始；Steam 等有人持續在玩再決定（2026-12-31）。
+- iPhone app 先不裝到手機，先用網頁版走過再決定（2026-12-31）。app 專案停在能編譯、模擬 iPhone 試玩通過的狀態。
 - 用 GitHub Pages，因為原本的試玩頁拿不到 GPS。舊試玩頁停在 `2026-12-30 d`，不再使用。
 - 地圖用 OpenStreetMap 資料和 OpenFreeMap 服務，因為免費、不用金鑰。沒有用 Google 地圖，因為要另外開付款帳號。
 
