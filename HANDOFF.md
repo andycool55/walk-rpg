@@ -184,7 +184,8 @@
 | `server.mjs` | 本機預覽用的小伺服器 |
 | `app/` | iPhone app 的外殼，把這個遊戲包進去；看 [app/README.md](app/README.md) |
 | `.github/workflows/iphone-app.yml` | 用雲端 Mac 編譯 app，並在模擬 iPhone 上試玩 |
-| `vendor/`、`licenses/` | Three.js（MIT）和 KayKit（CC0）授權 |
+| `js/ground-paint.js`、`js/ground-worker.js` | 地面和石頭的畫法；草原的大地面進遊戲後才在背景畫，開遊戲時不用等 |
+| `vendor/`、`licenses/` | Three.js（MIT；遊戲讀壓縮過的 `three.min.js`，產圖工具讀原始檔）和 KayKit（CC0）授權 |
 
 **換圖注意**：遊戲執行時讀的是 `sprites/*.webp` 和 `js/sprite-data.js`，不是 `sprites/*.json`；裝備圖讀的是 `sprites/gear/` 裡的 webp 和 json。換圖要連同 `js/sprite-data.js` 一起重新產生。
 
