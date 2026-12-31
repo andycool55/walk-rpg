@@ -21,8 +21,8 @@ export const PACE = {
 /* ========== 測試面板的模擬走法：kmh = 時速，cadence = 每分鐘幾步 ========== */
 export const SIM = [{ name: '慢走', kmh: 3.2, cadence: 90 }, { name: '快走', kmh: 5.4, cadence: 120 }, { name: '跑步', kmh: 9, cadence: 160 }, { name: '坐車', kmh: 40, cadence: 0 }];
 
-/* ========== GPS：reach = 離定點幾公尺算抵達，again = 同一個定點隔幾秒才能再觸發，mapSize = 一次載入多寬的地圖（公尺） ========== */
-export const GPS = { reach: 25, again: 600, mapSize: 440 };
+/* ========== GPS：reach = 離定點幾公尺算抵達，again = 同一個定點隔幾秒才能再觸發，mapSize = 一次載入多寬的地圖（公尺，要是 14.22 的整數倍，換地圖時地面才接得起來） ========== */
+export const GPS = { reach: 25, again: 600, mapSize: 455.04 };
 // 示範地圖：公開地標，讓你不開定位也能試真實地圖
 export const DEMO = { name: '台北市區', lat: 25.0408, lon: 121.5215 };
 

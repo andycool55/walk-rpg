@@ -6,7 +6,7 @@ export { stone, COB, RED, grain, grass, vn, clamp01, mix3 };
 export const BOUNDS = { x0: -15.5, x1: 15.5, z0: -16.5, z1: 34 }, GATE_Z = 4.6;
 let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), R = (a, b) => a + rnd() * (b - a);
 export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-const put = (w, h, d) => { const c = canvas(w, h); c.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0); return c; };
+export const put = (w, h, d) => { const c = canvas(w, h); c.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0); return c; };
 export const paint = (w, h, fn) => put(w, h, pixels(w, h, fn));
 export function tex(c, wrap = true) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 

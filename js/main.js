@@ -13,7 +13,7 @@ import { initSteps } from './steps.js';
 import { initPlaces } from './places.js';
 import { Pace, Gps, HAS_GPS } from './walk.js';
 import { fetchMap } from './osm.js';
-import { buildStreet } from './street.js';
+import { buildStreet, SCALE } from './street.js';
 import { MAP } from './map-data.js';
 import * as J from './jobs.js';
 import { initSecond } from './skills2.js';
@@ -212,20 +212,27 @@ const goHome = () => { enterWorld(street, street.nav.pos.x, street.nav.pos.z); d
 
 /* ---------- 真實地圖和 GPS ---------- */
 let loading = false, retryT = 0; const live = () => !!(gps.id !== null && !sim && world === street && street.proj && street.nav.target);
-function swapStreet(map) { const old = street, inTown = world === town; street = buildStreet(scene, map, town, renderer); places.use(street.places); $('credit').hidden = !map.real; if (inTown) street.root.visible = false; else goHome(); old.dispose(); }
+async function swapStreet(map, moving) { // 蓋好新的街道再換上；走路途中換的話接著玩，不閃也不清怪
+  const old = street, next = await buildStreet(scene, map, town, renderer, running); if (quest || homeT > 0) { next.dispose(); return false; } /* 蓋的時候剛好進了據點 */ const d = moving && world === old && map.org && old.org ? [0, 1].map(i => (old.org[i] - map.org[i]) * SCALE) : null;
+  street = next; places.use(street.places); $('credit').hidden = !map.real; if (d && Math.hypot(...d) < 130) glide(old, ...d); else if (world === town) street.root.visible = false; else goHome(); old.dispose(); return true;
+}
+function glide(old, dx, dz) { // 新地圖的中心不一樣，把所有東西一起搬過去，看起來就像沒換過
+  const N = street.nav, A = old.nav, mv = o => { o.x += dx; o.z += dz; }; Object.assign(N.pos, A.pos); mv(N.pos); if (A.target) { N.target = { ...A.target }; mv(N.target); } N.road = A.road; for (const l of [[P.pos, look], enemies.map(e => e.pos), shots, ghosts, nums.list, ...Object.values(fx).map(f => f.list || [])]) l.forEach(mv);
+  P.lx += dx; P.lz += dz; for (const e of enemies) if (e.ax !== undefined) { e.ax += dx; e.az += dz; } for (const q of fx.pl.pool) if (q.on) mv(q.o.position); world = street; street.enter(true);
+}
 async function loadMap(lat, lon, moving) { // 抓地圖、蓋街道；失敗就留在原本的地圖
-  if (loading) return false; loading = true; toast('載入地圖中…'); try { const m = await fetchMap(lat, lon, GPS.mapSize, moving && street.proj ? places.now(street.raw, street.proj) : undefined); await new Promise(r => setTimeout(r, 60)); if (quest || homeT > 0) return false; swapStreet(m); return true; } catch (e) { console.warn(e); toast(/沒有可以走/.test(e.message) ? e.message : '地圖載入失敗，請檢查網路'); retryT = time + 15; return false; } finally { loading = false; }
+  if (loading) return false; loading = true; const go = moving && street.proj; if (!go) toast('載入地圖中…'); try { const m = await fetchMap(lat, lon, GPS.mapSize, ...(go ? [places.now(street.raw, street.proj), street.proj.m] : [])); await new Promise(r => setTimeout(r, 60)); if (quest || homeT > 0) return false; return await swapStreet(m, go); } catch (e) { console.warn(e); toast(/沒有可以走/.test(e.message) ? e.message : '地圖載入失敗，請檢查網路'); retryT = time + 15; return false; } finally { loading = false; }
 }
 async function onFix(f) {
   if (sim) return; pace.setGps(f.kmh, time); const go = () => { const [x, z] = street.toLocal(f.lat, f.lon); street.nav.follow(x, z); };
   const far = !street.proj || (([x, z]) => Math.max(Math.abs(x), Math.abs(z)))(street.proj.to(f.lat, f.lon)) > street.half - 110;
-  if (far && !loading && !quest && homeT <= 0 && time > retryT && (!street.proj || pace.state(time).mode !== 'car')) { if (await loadMap(f.lat, f.lon, true) && !sim) { go(); goHome(); toast(street.nav.road); } return; }
+  if (far && !loading && !quest && homeT <= 0 && time > retryT && (!street.proj || pace.state(time).mode !== 'car')) { const first = !street.proj; if (await loadMap(f.lat, f.lon, true) && !sim) { go(); if (first) { goHome(); toast(street.nav.road); } } return; }
   if (street.proj && !(far && pace.state(time).mode === 'car')) go();
   if (!walk.counting() && f.kmh > 1.5 && f.kmh < 15 && f.dt > 0) { const m = f.kmh / 3.6 * f.dt; walked(m / .7); } // 沒有動作感應時，用移動距離換算步數
 }
 const gps = new Gps(onFix, e => { if (e.code === 1) { gps.stop(); toast('沒有定位權限，先用步數計算'); } else if (time > retryT) { retryT = time + 15; toast('GPS 訊號弱，請到空曠處'); } });
 const MAPS = [
-  { id: 'map0', name: '虛構街區', on: () => !street.proj, go: () => { if (quest || homeT > 0) return toast('先打完現在這一場'); walk.stop(); swapStreet(MAP); } },
+  { id: 'map0', name: '虛構街區', on: () => !street.proj, go: () => { if (quest || homeT > 0) return toast('先打完現在這一場'); if (loading) return toast('地圖還在載入，等一下再試'); walk.stop(); loading = true; swapStreet(MAP).finally(() => loading = false); } },
   { id: 'map1', name: DEMO.name, on: () => !!street.proj && street.demo, go: async () => { if (quest || homeT > 0) return toast('先打完現在這一場'); if (self.claude) return toast('真實地圖要在網站版才能用'); walk.stop(); if (await loadMap(DEMO.lat, DEMO.lon)) { street.demo = true; toast(DEMO.name); } } },
   { id: 'map2', name: '我的位置', on: () => !!street.proj && !street.demo, go: () => { if (quest || homeT > 0) return toast('先打完現在這一場'); if (!HAS_GPS) return toast('定位要在網站版才能用'); walk.stop(); toast('正在找你的位置…'); navigator.geolocation.getCurrentPosition(p => loadMap(p.coords.latitude, p.coords.longitude), e => toast(e.code === 1 ? '沒有定位權限' : '找不到你的位置'), { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }); } },
 ];
@@ -439,7 +446,7 @@ function frame(t) {
 
 /* ---------- 開始 ---------- */
 async function boot() {
-  const old = upgrade(load()); hero = J.restore(old); resize(); initInput(); drawIcon($('atk').querySelector('canvas'), 'atk'); const fxIm = loadFx(), barI = $('go').firstElementChild, label = $('go').lastElementChild; const pics = loadSprites([...nearKinds(clamp(old.lv | 0, 1, 99)), ...Object.values(job().layers)], k => barI.style.transform = `scaleX(${k * .8})`); pics.catch(() => { }); await new Promise(r => setTimeout(r, 20)); /* 圖在下載時，同時蓋街道 */ town = buildTown(scene); street = buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter(); await pics;
+  const old = upgrade(load()); hero = J.restore(old); resize(); initInput(); drawIcon($('atk').querySelector('canvas'), 'atk'); const fxIm = loadFx(), barI = $('go').firstElementChild, label = $('go').lastElementChild; const pics = loadSprites([...nearKinds(clamp(old.lv | 0, 1, 99)), ...Object.values(job().layers)], k => barI.style.transform = `scaleX(${k * .8})`); pics.catch(() => { }); await new Promise(r => setTimeout(r, 20)); /* 圖在下載時，同時蓋街道 */ town = buildTown(scene); street = await buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter(); await pics;
   const bc = document.createElement('canvas'); bc.width = bc.height = 24; const bg = bc.getContext('2d'); for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { const q = Math.hypot(x - 11.5, y - 11.5) / 12; if (q < 1) { bg.fillStyle = q < .72 ? '#140e2873' : '#140e2840'; bg.fillRect(x, y, 1, 1); } } const bt = new THREE.CanvasTexture(bc); bt.magFilter = THREE.NearestFilter;
   blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false }), 40); blobs.frustumCulled = false; blobs.renderOrder = 1; scene.add(blobs);
   fx = { p: new Particles(scene), pl: new Planes(scene, 34), sp: new Spikes(scene), s: new FxSprites(scene, await fxIm, shared) }; E = effects(fx); batches = {}; for (const n of nearKinds(clamp(old.lv | 0, 1, 99))) addBatch(n);
