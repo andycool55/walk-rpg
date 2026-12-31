@@ -1,7 +1,7 @@
 <!DOCTYPE html><meta charset="utf-8"><title>點陣圖檢查</title><style>body{margin:0;background:#8a9a7a}canvas{image-rendering:pixelated;display:block}</style><canvas id="c"></canvas>
 <script type="module">
 // 用法：sheet.html?who=hero&anims=idle,run  把圖層疊起來看
-const q = new URLSearchParams(location.search), who = q.get('who') || 'hero', Z = +(q.get('z') || 2), layers = { hero: ['hero_body', 'hero_head', 'hero_sword'], hero3: ['hero3_body', 'hero3_head', 'hero3_weapon'], novice: ['novice_body', 'novice_head', 'novice_weapon'], thief: ['thief_body', 'thief_head', 'thief_weapon'], mage: ['mage_body', 'mage_head', 'mage_weapon'] }[who] || [who];
+const q = new URLSearchParams(location.search), who = q.get('who') || 'hero', Z = +(q.get('z') || 2), layers = { hero: ['hero_body', 'hero_head', 'hero_sword'], novice: ['novice_body', 'novice_head', 'novice_weapon'], thief: ['thief_body', 'thief_head', 'thief_weapon'], mage: ['mage_body', 'mage_head', 'mage_weapon'] }[who] || [who];
 const L = await Promise.all(layers.map(async n => { const m = await (await fetch(`/public/sprites/${n}.json`)).json(), i = new Image(); i.src = `/public/sprites/${n}.png`; await i.decode(); return { m, i }; }));
 const anims = (q.get('anims') || 'idle,atk1').split(','), dirs = (q.get('dirs') || '0,1,2,3,4,5,6,7').split(','), K = L[0].m.ppu / 54, CW = +(q.get('w') || 90 * K), CH = +(q.get('h') || 120 * K), c = document.getElementById('c'), rows = [];
 for (const a of anims) { const n = L[0].m.anims[a].n; if (q.get('frames')) for (const d of dirs) rows.push(Array.from({ length: n }, (_, i) => [a, d, i])); else rows.push(dirs.map(d => [a, d, Math.min(+(q.get('f') || 0), n - 1)])); }

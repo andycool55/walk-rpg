@@ -1,12 +1,12 @@
 // 想改遊戲，先看這個檔案：版本、人物圖、鏡頭、手感、怪物都在這裡
 // 改完存檔，重新整理就看得到；進度存檔不會因為改數值而壞掉
 
-export const VERSION = '2026-12-31 e'; // 顯示在開始畫面，用來確認手機上是不是最新版
+export const VERSION = '2026-12-31 f'; // 顯示在開始畫面，用來確認手機上是不是最新版
 
 /* 職業、技能、主角的圖：看 js/jobs.js */
 
-/* ========== 鏡頭：pitch = 往下看的角度，fov = 視野（越大看得越廣） ========== */
-export const VIEW = { pitch: 46, fovPortrait: 24, fovLandscape: 18 };
+/* ========== 鏡頭：pitch = 往下看的角度，fov = 視野（越大看得越廣），near = 鏡頭遠近（越小越近，1 是 2026-12-31 e 以前的距離） ========== */
+export const VIEW = { pitch: 46, fovPortrait: 24, fovLandscape: 18, near: .65 };
 
 /* ========== 計步：threshold = 晃動多大才算一步，越小越敏感 ========== */
 export const STEPS = { threshold: 1.0, minGap: 280, maxGap: 1500, warmup: 4 };
