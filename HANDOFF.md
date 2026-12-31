@@ -167,7 +167,7 @@ GitHub Pages 從 `claude/project-thread-39oxac` 分支的根目錄發布，**不
 ## 8. 還沒做完的事
 
 - 裝備、強化、卡片：規劃在 [docs/EQUIPMENT-PLAN.md](docs/EQUIPMENT-PLAN.md)，分四步做。擁有者已決定強化失敗退 1 級、裝備不會壞；卡片先不做種族和屬性相剋；物理和法術傷害分開。
-- 同類遊戲的評價和改善清單：[docs/REVIEW-RESEARCH.md](docs/REVIEW-RESEARCH.md)。優先順序是建議，擁有者還沒選要先做哪一項。
+- 同類遊戲的評價和改善清單：[docs/REVIEW-RESEARCH.md](docs/REVIEW-RESEARCH.md)。擁有者決定先照原計畫做裝備（2026-12-31），清單裡的改善排在後面。
 - 在真的 iPhone 上測：計步準確度、GPS 位置、坐車判斷、流暢度。
 - 二轉：6 個職業、42 個技能的規劃在 [docs/JOB2-PLAN.md](docs/JOB2-PLAN.md)，分五步做，數值草稿和試打工具在 `tools/second-jobs/`。
 - 弓手還沒做。
