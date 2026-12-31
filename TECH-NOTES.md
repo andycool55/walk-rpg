@@ -1,4 +1,4 @@
-# 技術說明（對應版本 2027-01-01 e）
+# 技術說明（對應版本 2027-01-01 h）
 
 純網頁遊戲：Three.js 0.188.0＋ES modules，沒有打包步驟，不需要 `npm install`（Three.js 已放在 `vendor/`）。遊戲讀的 `vendor/three.min.js` 是原始檔壓縮成一個檔，內容全部保留；換 Three.js 版本時重做：`npx esbuild vendor/three.module.js --bundle --minify --format=esm --legal-comments=inline --target=safari15 --outfile=vendor/three.min.js`。新增 `js/` 檔案時，`index.html` 的 `modulepreload` 要補一行（`tools/preload.test.mjs` 會檢查）。
 下面的路徑以儲存庫最上層為準。開發電腦上，這些檔案放在 `public/` 底下，工具兩種排法都認得。
@@ -129,6 +129,14 @@
 已在乾淨的資料夾試跑過這整套流程。不同電腦的顯示卡算出來會有小差異：在另一台機器重跑時，圖的尺寸、動作和格數都相同，部分格位差 1 像素，PNG 顏色也略有不同，遊戲照樣能跑。所以第 3 步之後一定要做第 4 步，讓 `js/sprite-data.js` 跟新圖一致。
 
 要換成別人畫的圖：保持 `sprites/*.json` 的格位格式，或換掉圖檔但不動格位。
+
+### 光線和場景小東西
+
+- 光線只看手機的時間（`js/daylight.js`，日出日落用台灣月份概算，不看位置），每分鐘在 `main.js` 的 `setLight()` 套用一次：太陽、環境光、霧、窗戶亮度、路燈，還有角色圖和特效圖要乘的顏色 `shared.uTint`。改了之後要叫 `street.bake?.reset()` 和更新陰影，地面才會跟著變。
+- 晚上刻意不暗：走在戶外要看得清楚。玩家可以在測試頁選「永遠白天」。測試時用 `game.setClock(20.5)` 固定時間，`game.setClock()` 恢復。
+- 路燈的光（`js/lamps.js`）用「乘」的方式把地面調亮，只有晚上才畫，兩次繪圖。
+- 花叢、灌木、路邊雜物都合在原本的網格裡，不增加繪圖次數。葉子圖是上下兩排各四格，`card()` 的格號 0 到 7。草和花隨風搖、被主角撥開都在 vertex shader 做。
+- 地圖要提供 `spots`（路燈、花、樹、煙囪的位置），`js/life.js` 用它決定蝴蝶和炊煙出現在哪裡。
 
 ### 特效圖
 
