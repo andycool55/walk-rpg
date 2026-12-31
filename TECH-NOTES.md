@@ -1,4 +1,4 @@
-# 技術說明（對應版本 2027-01-01 i）
+# 技術說明（對應版本 2027-01-01 j）
 
 純網頁遊戲：Three.js 0.188.0＋ES modules，沒有打包步驟，不需要 `npm install`（Three.js 已放在 `vendor/`）。遊戲讀的 `vendor/three.min.js` 是原始檔壓縮成一個檔，內容全部保留；換 Three.js 版本時重做：`npx esbuild vendor/three.module.js --bundle --minify --format=esm --legal-comments=inline --target=safari15 --outfile=vendor/three.min.js`。新增 `js/` 檔案時，`index.html` 的 `modulepreload` 要補一行（`tools/preload.test.mjs` 會檢查）。
 下面的路徑以儲存庫最上層為準。開發電腦上，這些檔案放在 `public/` 底下，工具兩種排法都認得。
@@ -131,6 +131,12 @@
 已在乾淨的資料夾試跑過這整套流程。不同電腦的顯示卡算出來會有小差異：在另一台機器重跑時，圖的尺寸、動作和格數都相同，部分格位差 1 像素，PNG 顏色也略有不同，遊戲照樣能跑。所以第 3 步之後一定要做第 4 步，讓 `js/sprite-data.js` 跟新圖一致。
 
 要換成別人畫的圖：保持 `sprites/*.json` 的格位格式，或換掉圖檔但不動格位。
+
+### 介面外觀
+
+- 視窗、按鈕的顏色集中在 `index.html` 最上面的變數：`--win` 視窗底、`--btn` 藍白按鈕、`--gold` 金色按鈕、`--up` 按鈕立體感。新的視窗加 `class="win"`、標題用 `.tt`，就會有一樣的外框和標題小菱形。
+- 右邊的按鈕是兩欄四排（橫放手機是四欄兩排），圖示寫在 `<canvas data-i="圖名">`，由 `icons.js` 的 `drawAll()` 畫。改按鈕文字時改裡面的 `.t`，不要直接改整顆按鈕，圖示會不見。
+- 改完用 `tools/playtest/shots.cjs` 看小手機和橫放有沒有重疊。
 
 ### 光線和場景小東西
 
