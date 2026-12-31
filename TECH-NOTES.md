@@ -1,4 +1,4 @@
-# 技術說明（對應版本 2027-01-01 b）
+# 技術說明（對應版本 2027-01-01 c）
 
 純網頁遊戲：Three.js 0.188.0＋ES modules，沒有打包步驟，不需要 `npm install`（Three.js 已放在 `vendor/`）。遊戲讀的 `vendor/three.min.js` 是原始檔壓縮成一個檔，內容全部保留；換 Three.js 版本時重做：`npx esbuild vendor/three.module.js --bundle --minify --format=esm --legal-comments=inline --target=safari15 --outfile=vendor/three.min.js`。新增 `js/` 檔案時，`index.html` 的 `modulepreload` 要補一行（`tools/preload.test.mjs` 會檢查）。
 下面的路徑以儲存庫最上層為準。開發電腦上，這些檔案放在 `public/` 底下，工具兩種排法都認得。
@@ -29,7 +29,10 @@
 | `js/town.js` | 打王和副本用的草原，也提供房子、樹、路燈等零件 |
 | `js/places.js` | 定點和測試面板 |
 | `js/sprites.js`、`js/sprite-data.js` | 立牌角色；後者自動產生，不要手改 |
-| `js/fx.js`、`js/hud.js`、`js/audio.js`、`js/save.js` | 特效、介面、即時合成音效、存檔 |
+| `js/skill-fx.js` | **每種技能、擊中、倒下、掉寶、升級的特效長什麼樣子**。只管畫面，`main.js` 呼叫 `E.名稱()` |
+| `js/fx-sprites.js`、`js/fx-data.js` | 顯示手繪特效圖（`sprites/fx.webp`），全部只用兩次繪圖；位置表自動產生，不要手改 |
+| `js/fx.js` | 小粒子、刀光、紅圈、旋風、光刺（即時算的特效） |
+| `js/hud.js`、`js/audio.js`、`js/save.js` | 傷害數字和操作、即時合成音效、存檔 |
 
 ## 改設定（`js/config.js`）
 
@@ -126,6 +129,14 @@
 已在乾淨的資料夾試跑過這整套流程。不同電腦的顯示卡算出來會有小差異：在另一台機器重跑時，圖的尺寸、動作和格數都相同，部分格位差 1 像素，PNG 顏色也略有不同，遊戲照樣能跑。所以第 3 步之後一定要做第 4 步，讓 `js/sprite-data.js` 跟新圖一致。
 
 要換成別人畫的圖：保持 `sprites/*.json` 的格位格式，或換掉圖檔但不動格位。
+
+### 特效圖
+
+爆炸、火、冰柱、石柱、閃電、法陣、裂痕、煙、爪痕、掉落物等，全部由 `tools/bake-fx.py` 畫成一張 `sprites/fx.webp`，同時更新 `js/fx-data.js`。
+
+- 重畫：`python3 tools/bake-fx.py 預覽.png`，兩秒完成，需要 numpy 和 Pillow。亂數種子固定，重跑結果相同。
+- 加一種圖：寫一個回傳畫格的函式，放進 `SETS`。
+- 使用：在 `js/skill-fx.js` 用 `S.add({ id: '名稱', ... })`，參數說明在 `js/fx-sprites.js`。貼地的用 `FLAT`，站在地上的用 `STAND`，拉長的用 `LINE`。
 
 ### 穿在身上的裝備
 
