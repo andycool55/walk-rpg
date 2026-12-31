@@ -19,7 +19,7 @@ export function makeNative(Walk) {
     },
     stopSteps() { onStep = null; drip.clear(); clearInterval(timer); quiet(Walk.stopSteps()); },
     keepAwake(on) { quiet(Walk.keepAwake({ on })); },
-    save(json) { quiet(Walk.storeSave({ json })); },
+    save(json) { return quiet(Walk.storeSave({ json })); }, // 匯入進度後要等它存完才重新載入
   };
 }
 
