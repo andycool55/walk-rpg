@@ -1,0 +1,13 @@
+// 省電功能：走路時的格數、省電畫面有沒有照樣計步和打怪、滑動解鎖。node power.cjs [截圖檔]
+const { open } = require('./lib.cjs');
+(async () => {
+  const { b, p } = await open({ url: process.env.URL2, ctx: { viewport: { width: 390, height: 664 } } }), ok = (n, v, x = '') => console.log(v ? '✓' : '✗', n, x);
+  const rate = () => p.evaluate(() => new Promise(r => { const g = game, f = g.renderer.render; let n = 0; g.renderer.render = () => { n++; }; const t = performance.now(); setTimeout(() => { g.renderer.render = f; r(Math.round(n / (performance.now() - t) * 1000)); }, 2500); })), wait = ms => p.waitForTimeout(ms);
+  await p.evaluate(() => { game.renderer.render = () => { }; }); await p.click('#darkb'); ok('沒在走路時不能進省電畫面', !await p.evaluate(() => game.saver.isDark()));
+  await p.evaluate(() => { game.setSim({ name: '快走', kmh: 5.4, cadence: 120 }); game.input.auto = true; }); const a = await rate(); ok('剛碰過畫面是 60 格', a > 50, a); await wait(3500); const c = await rate(); ok('自動走路降到 30 格', c > 26 && c < 34, c);
+  await p.mouse.click(150, 300); const d = await rate(); ok('一碰畫面回到 60 格', d > 50, d);
+  await p.evaluate(() => { self.draws = 0; game.renderer.render = () => { self.draws++; }; }); await p.click('#darkb'); await wait(300); const s0 = await p.evaluate(() => ({ s: game.trip.steps, k: game.info().kills, d: self.draws, t: performance.now() })); await wait(12000);
+  const s1 = await p.evaluate(() => ({ s: game.trip.steps, k: game.info().kills, d: self.draws, t: performance.now(), txt: document.getElementById('dkin').innerText.replace(/\s+/g, ' ') })); const want = (s1.t - s0.t) / 1000 * 2; ok('省電畫面照樣計步', Math.abs(s1.s - s0.s - want) < 3, `${s1.s - s0.s} 步，應該約 ${want.toFixed(0)}`); ok('省電畫面照樣打怪', s1.k > s0.k, `${s1.k - s0.k} 隻`); ok('省電畫面不畫圖', s1.d === s0.d); console.log('  ', s1.txt); if (process.argv[2]) await p.screenshot({ path: process.argv[2] });
+  const nub = await p.locator('#dkl button').boundingBox(), x = nub.x + 25, y = nub.y + 25; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + 90, y); await p.mouse.up(); ok('滑一半不會解鎖', await p.evaluate(() => game.saver.isDark())); await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + 300, y, { steps: 4 }); await p.mouse.up(); await wait(300); ok('滑到底回到遊戲', !await p.evaluate(() => game.saver.isDark()) && await p.evaluate(() => self.draws) > s1.d);
+  await p.evaluate(() => { game.arrive(game.street.places?.[0] || { event: 'boss', name: '公園', label: '王', node: 'park' }); }); await wait(5600); const e = await rate(); ok('據點維持 60 格', e > 50, e); await p.click('#darkb', { timeout: 1000 }).catch(() => { }); ok('據點不能進省電畫面', !await p.evaluate(() => game.saver.isDark())); ok('沒有錯誤', !p.errs.length, p.errs.join()); await b.close();
+})();
