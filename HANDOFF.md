@@ -3,7 +3,7 @@
 這份文件讓任何人或 AI 不看之前的對話，也能接手開發。
 **每次改玩法、設定、檔案結構或發布方式，都要在同一次提交裡更新這份文件和最後的「更新紀錄」。**
 
-對應版本：`2026-12-31 s`（以 `js/config.js` 的 `VERSION` 為準）
+對應版本：`2027-01-01 a`（以 `js/config.js` 的 `VERSION` 為準）
 
 ## 1. 遊戲是什麼
 
@@ -177,14 +177,18 @@
 | `js/town.js` | 小鎮、城門、草原，模型和貼圖都由程式產生 |
 | `js/sprites.js` | 顯示 8 方向點陣圖；身體、鞋子、鎧甲、披風、頭、武器一層層疊成主角 |
 | `js/sprite-data.js` | 每一格圖的位置，自動產生，不要手改 |
-| `js/fx.js`、`js/hud.js`、`js/audio.js`、`js/save.js` | 特效、傷害數字與操作、合成音效、存檔 |
+| `js/skill-fx.js` | **每種技能、擊中、倒下、掉寶、升級的特效**，要改特效先看這裡 |
+| `js/fx-sprites.js`、`js/fx.js` | 顯示手繪特效圖；粒子、刀光、紅圈等即時算的特效 |
+| `js/hud.js`、`js/audio.js`、`js/save.js` | 傷害數字與操作、合成音效、存檔 |
+| `sprites/fx.webp`、`tools/bake-fx.py` | 特效圖和畫它的程式（原創，不是 RO 的圖） |
 | `sprites/`、`sprites/gear/` | 角色和怪物圖；穿在身上的裝備圖和裝備小圖 |
 | `tools/second-jobs/` | 二轉的數值草稿、技能試作和試打工具，遊戲不會載入 |
 | `tools/`、`assets-src/` | 產生點陣圖的工具和原始 3D 模型，遊戲執行時不會用到 |
 | `server.mjs` | 本機預覽用的小伺服器 |
 | `app/` | iPhone app 的外殼，把這個遊戲包進去；看 [app/README.md](app/README.md) |
 | `.github/workflows/iphone-app.yml` | 用雲端 Mac 編譯 app，並在模擬 iPhone 上試玩 |
-| `vendor/`、`licenses/` | Three.js（MIT）和 KayKit（CC0）授權 |
+| `js/ground-paint.js`、`js/ground-worker.js` | 地面和石頭的畫法；草原的大地面進遊戲後才在背景畫，開遊戲時不用等 |
+| `vendor/`、`licenses/` | Three.js（MIT；遊戲讀壓縮過的 `three.min.js`，產圖工具讀原始檔）和 KayKit（CC0）授權 |
 
 **換圖注意**：遊戲執行時讀的是 `sprites/*.webp` 和 `js/sprite-data.js`，不是 `sprites/*.json`；裝備圖讀的是 `sprites/gear/` 裡的 webp 和 json。換圖要連同 `js/sprite-data.js` 一起重新產生。
 
@@ -252,6 +256,7 @@ GitHub Pages 從 `claude/project-thread-39oxac` 分支的根目錄發布，**不
 
 | 版本 | 內容 |
 |---|---|
+| 2027-01-01 a | 開遊戲快很多：草原的大地面改成進遊戲後才在背景畫，王的圖要打王時才下載，程式檔壓縮並一次下載；遇不到的怪會從記憶體收掉。畫面沒有改變。加入 `tools/playtest/perf.cjs` 量測工具 |
 | 2026-12-31 s | 依擁有者要求：路上的怪一離開戰鬥圈，馬上瞬移到角色旁邊，不會再被甩掉（以前跑步時約一成的怪會這樣消失）。坐車、王和副本不套用 |
 | 2026-12-31 r | 修正走在離馬路較遠的地方（公園、校園草地）不出怪、步數白走：附近沒有路面時，怪物改站在草地上；真的沒地方站（例如定位飄進建築）就把步數存著，之後補出 |
 | 2026-12-31 q | 依擁有者要求放慢升級：每天走 1 萬步約 5 天一轉、再 30 天二轉。每日目標、任務、王和副本也給經驗；加上 5,000 和 10,000 步的加碼、5 個新手任務、等級成就；路上的掉落機率跟著調低；舊存檔的等級不變、經驗條照比例換算；二轉任務的規劃改成同樣的步調 |

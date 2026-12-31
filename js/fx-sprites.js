@@ -17,7 +17,7 @@ const VS = `
     else { mv.z += .35 + iV.x; vec4 d = projectionMatrix * mv; clip.z = d.z / d.w * clip.w; } gl_Position = clip; }`;
 const FS = `varying vec2 vT; varying vec4 vC; varying float vA; uniform sampler2D uMap; void main(){ vec4 c = texture2D(uMap, vT); float a = c.a * vC.a; if (a < .01) discard; gl_FragColor = vec4(c.rgb * vC.rgb * vC.a, a * (1. - vA)); }`;
 
-export async function loadFx() { const im = new Image(); im.src = './sprites/fx.webp'; await im.decode(); return im; }
+export async function loadFx() { const im = new Image(); im.src = './sprites/fx.webp'; try { await im.decode(); return im; } catch { const c = document.createElement('canvas'); c.width = c.height = 1; return c; } } // 載不到就沒有這些特效，遊戲照常玩
 export class FxSprites {
   constructor(scene, im, shared, max = 260) {
     const t = this.tex = new THREE.Texture(im); t.flipY = false; t.premultiplyAlpha = true; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
