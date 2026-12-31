@@ -29,11 +29,7 @@
 | 參照 RO 的初心者、一轉、二轉；技能有等級，由玩家自己點 | 初心者和三種一轉已做；二轉規劃好了，還沒做。見 [docs/JOB2-PLAN.md](docs/JOB2-PLAN.md) |
 | 先做初心者、盜賊、劍士、法師（弓手之後再說） | 已做，未在真的 iPhone 驗證 |
 | 裝備、裝備強化、裝備卡片，參照 RO | 規劃好了，還沒做。見 [docs/EQUIPMENT-PLAN.md](docs/EQUIPMENT-PLAN.md) |
-<<<<<<< HEAD
-| 之後要像 MMORPG 一樣有組隊、公會等多人功能（2026-12-31） | 之後的方向，現在不做。要先有帳號和伺服器，見 [PLATFORM-PLAN.md](PLATFORM-PLAN.md) 的「之後的多人功能」 |
-=======
-| 組隊、公會等多人系統，像 MMORPG 一樣（2026-12-31 提出） | 之後要做，還沒規劃細節。建議順序見 [docs/REVIEW-RESEARCH.md](docs/REVIEW-RESEARCH.md) |
->>>>>>> 571dc5b81d0bca07ffa8e3b077ae0336c0ce82dc
+| 之後要像 MMORPG 一樣有組隊、公會等多人功能（2026-12-31） | 之後要做，現在不做。需要的帳號、伺服器和現在要留的路見 [PLATFORM-PLAN.md](PLATFORM-PLAN.md) 的「之後的多人功能」，建議順序見 [docs/REVIEW-RESEARCH.md](docs/REVIEW-RESEARCH.md) |
 | 保留以後替換人物、場景、數值的彈性 | 已做，集中在 `js/config.js` |
 
 規劃文件：[走路 RPG 職業與技能規劃](https://claude.ai/artifact/Xt3UcMvCcAKFKqXf8BkEZB)（只有擁有者能開）。
