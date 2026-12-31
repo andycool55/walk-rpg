@@ -12,7 +12,7 @@ export function dropSprites(names) { for (const k of names) if (atlas[k]) { atla
 // 8 方向：0 = 面向鏡頭
 export const dirOf = (yaw, camYaw) => ((Math.round((yaw - camYaw) / (Math.PI / 4)) % 8) + 8) % 8;
 
-export const shared = { uCos: { value: .8 }, uToCam: { value: new THREE.Vector3(0, 0, 1) } };
+export const shared = { uCos: { value: .8 }, uToCam: { value: new THREE.Vector3(0, 0, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) } }; // uTint = 光線的顏色（daylight.js）
 const VS = `
   attribute vec4 iPos, iRect, iOff, iFx; attribute vec3 iTint; varying vec2 vP; varying vec4 vR, vFx; varying vec3 vTint;
   uniform float uPPU, uCos; uniform vec3 uToCam;
@@ -23,11 +23,11 @@ const VS = `
     vec4 d = projectionMatrix * viewMatrix * vec4(iPos.xyz + vec3(0., q.y / uCos, 0.) + uToCam * (iOff.z + .42), 1.);
     clip.z = d.z / d.w * clip.w; gl_Position = clip; }`;
 const FS = `
-  varying vec2 vP; varying vec4 vR, vFx; varying vec3 vTint; uniform sampler2D uMap; uniform vec2 uSize;
+  varying vec2 vP; varying vec4 vR, vFx; varying vec3 vTint; uniform sampler2D uMap; uniform vec2 uSize; uniform vec3 uTint;
   float bayer(vec2 p){ p = floor(mod(p, 4.)); float a = mod(p.x, 2.), b = mod(p.y, 2.), c = floor(p.x / 2.), d = floor(p.y / 2.); return (4. * (2. * mod(a + b, 2.) + b) + 2. * mod(c + d, 2.) + d + .5) / 16.; }
   void main(){
     vec2 w = max(fwidth(vP), vec2(1e-4)), f = fract(vP) - .5, p = floor(vP) + .5 + sign(f) * smoothstep(.5 - min(w, vec2(1.)) * .5, vec2(.5), abs(f)) * .5; // 銳利的像素邊緣，縮放也不會抖
-    p = clamp(p, vR.xy + .01, vR.xy + vR.zw - .01); vec4 c = texture2D(uMap, p / uSize); if (c.a < .5) discard; c.rgb /= c.a;
+    p = clamp(p, vR.xy + .01, vR.xy + vR.zw - .01); vec4 c = texture2D(uMap, p / uSize); if (c.a < .5) discard; c.rgb *= uTint / c.a;
     if (vFx.y < .99 && bayer(gl_FragCoord.xy / 2.) > vFx.y) discard;
     c.rgb = mix(c.rgb, vTint, vFx.z); c.rgb = mix(c.rgb, vec3(1.), vFx.x); gl_FragColor = vec4(c.rgb, 1.); }`;
 
