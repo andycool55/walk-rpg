@@ -92,12 +92,12 @@ const newTrial2 = (to, t) => ({ to, steps: t?.steps || 0, boss: t?.boss || 0, du
 export const opened = t => t.steps >= TRIAL2.steps && t.boss >= TRIAL2.boss && t.dungeon >= TRIAL2.dungeon; // 前兩關做完，可以做專屬試煉
 export { TRIAL2 };
 
-/* ========== 進度 ==========  h = { job, prog: { 職業: { lv, exp } }, sk: { 技能: 等級 }, pass 可以轉職了, trial 轉職任務, load 帶的三個主動技能, ult 帶的大招（load、ult 二轉才有） }
+/* ========== 進度 ==========  h = { job, prog: { 職業: { lv, exp } }, sk: { 技能: 等級 }, pass 可以轉職了, trial 轉職任務, load 帶的三個主動技能, ult 帶的大招（load、ult 二轉才有）, copy 浪跡客「偷師」選的招式 }
    一轉的 trial = { to 職業, n 做了多少, at 到過特殊事件 }；二轉的看 newTrial2 */
-export const fresh = () => ({ job: 'novice', prog: { novice: { lv: 1, exp: 0 } }, sk: {}, pass: false, trial: null, load: null, ult: null });
+export const fresh = () => ({ job: 'novice', prog: { novice: { lv: 1, exp: 0 } }, sk: {}, pass: false, trial: null, load: null, ult: null, copy: null });
 const int = (v, a, b) => Math.min(b, Math.max(a, Math.floor(+v) || 0));
 export function restore(old) { // 讀存檔；怪怪的資料一律修正，點數不夠的技能清掉
-  const h = fresh(); if (!old || !Object.hasOwn(JOBS, old.job)) return h; h.job = old.job; h.pass = !!old.pass;
+  const h = fresh(); if (!old || !Object.hasOwn(JOBS, old.job)) return h; h.job = old.job; h.copy = COPY.includes(old.copy) ? old.copy : null; h.pass = !!old.pass;
   for (const j in JOBS) if (old.prog?.[j]) h.prog[j] = { lv: int(old.prog[j].lv, 1, JOBS[j].max), exp: Math.max(0, +old.prog[j].exp || 0) };
   for (const j of active(h)) if (j !== h.job) h.prog[j] = { lv: JOBS[j].max, exp: 0 }; h.prog[h.job] ??= { lv: 1, exp: 0 };
   for (const id in SKILLS) if (old.sk?.[id]) h.sk[id] = int(old.sk[id], 0, SKILLS[id].max);
@@ -108,7 +108,11 @@ export function restore(old) { // 讀存檔；怪怪的資料一律修正，點�
 }
 export const level = (h, id) => h.sk[id] || 0;
 export const active = h => h.job === 'novice' ? ['novice'] : isSecond(h.job) ? ['novice', root(h.job), h.job] : ['novice', h.job]; // 目前有效的職業（旅人和一轉的技能轉職後還在）
-export const value = (h, id, k) => active(h).some(j => JOBS[j].skills.includes(id)) ? valueAt(id, level(h, id), k) : 0;
+export const COPY = ['sword', 'mage'].flatMap(j => JOBS[j].skills.filter(id => SKILLS[id].type === 'active')); // 「偷師」可以選的招式
+export const copied = h => h.job === 'drifter' && level(h, 'r_copy') ? h.copy || COPY[0] : null; // 現在偷學的是哪一招
+export const rank = (h, id) => active(h).some(j => JOBS[j].skills.includes(id)) ? level(h, id) : id === copied(h) ? valueAt('r_copy', level(h, 'r_copy')) : 0; // 這招現在有幾級的威力
+export const value = (h, id, k) => valueAt(id, rank(h, id), k);
+export function copy(h, id) { if (!copied(h) || !COPY.includes(id)) return false; const i = h.load.indexOf(copied(h)); h.copy = id; if (i >= 0) h.load[i] = id; else pack(h); return true; } // 換一招偷學，原本帶著的那格直接換掉
 export const left = (h, j) => (h.prog[j]?.lv ?? 1) - 1 - JOBS[j].skills.reduce((n, id) => n + level(h, id), 0); // 還沒用的點數，各職業分開算
 export const points = h => active(h).reduce((n, j) => n + left(h, j), 0);
 export function lack(h, id) { // 還缺什麼先決技能；空字串表示可以學
@@ -117,11 +121,11 @@ export function lack(h, id) { // 還缺什麼先決技能；空字串表示可�
 }
 export const jobOf = id => Object.keys(JOBS).find(j => JOBS[j].skills.includes(id));
 export const canLearn = (h, id) => active(h).includes(jobOf(id)) && left(h, jobOf(id)) > 0 && level(h, id) < SKILLS[id].max && !lack(h, id);
-export function learn(h, id) { if (!canLearn(h, id)) return false; h.sk[id] = level(h, id) + 1; if (h.load && h.sk[id] === 1) { const i = h.load.indexOf(null); if (SKILLS[id].type === 'active' && i >= 0) h.load[i] = id; if (SKILLS[id].type === 'ult' && (!h.ult || isSecond(jobOf(id)))) h.ult = id; } return true; }
+export function learn(h, id) { if (!canLearn(h, id)) return false; h.sk[id] = level(h, id) + 1; if (id === 'r_copy') pack(h); if (h.load && h.sk[id] === 1) { const i = h.load.indexOf(null); if (SKILLS[id].type === 'active' && i >= 0) h.load[i] = id; if (SKILLS[id].type === 'ult' && (!h.ult || isSecond(jobOf(id)))) h.ult = id; } return true; }
 export function reset(h, j) { for (const k of [j, ...Object.keys(JOBS2).filter(k => JOBS2[k].from === j)]) for (const id of JOBS[k].skills) delete h.sk[id]; if (h.load) pack(h, h.load, h.ult); } // 重置一轉時，二轉也一起，不然會留下不符合先決條件的技能
 
 /* ---------- 二轉：帶哪三招、哪個大招 ---------- */
-const own = (h, type) => active(h).flatMap(j => JOBS[j].skills).filter(id => SKILLS[id].type === type && level(h, id) > 0);
+export const own = (h, type) => [...active(h).flatMap(j => JOBS[j].skills), ...(copied(h) ? [copied(h)] : [])].filter(id => SKILLS[id].type === type && rank(h, id) > 0); // 可以帶的技能
 export function pack(h, load = h.load, ult = h.ult) { // 整理帶的技能：沒學的拿掉，有空格就補上學過的（二轉的先）
   if (!isSecond(h.job)) { h.load = h.ult = null; return; } const a = own(h, 'active'), u = own(h, 'ult'), l = Array.isArray(load) ? [0, 1, 2].map(i => a.includes(load[i]) && load.indexOf(load[i]) === i ? load[i] : null) : [null, null, null]; for (const id of a.reverse()) { const i = l.indexOf(null); if (i >= 0 && !l.includes(id)) l[i] = id; } h.load = l; h.ult = u.includes(ult) ? ult : u.at(-1) || null;
 }
