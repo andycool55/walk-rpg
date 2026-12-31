@@ -1,0 +1,42 @@
+// 目標頁（任務、每日、附近的定點、成就）和走路結算。規則都在 goals.js
+import * as F from './goals.js';
+import { GPS } from './config.js';
+const $ = id => document.getElementById(id), { num } = F;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const btn = (text, f, cls) => { const b = el('button', cls, text); b.addEventListener('click', f); return b; };
+const meter = (now, need) => { const m = el('div', 'meter'), i = el('i'); i.style.transform = `scaleX(${Math.min(1, now / need)})`; m.append(i); return m; };
+const head = (a, b = '', c = '') => { const h = el('div', 'jobhd'); h.append(el('b', '', a), el('span', '', b), el('strong', '', c)); return h; };
+const own = p => { for (const t of ['touchmove', 'contextmenu', 'dblclick']) p.addEventListener(t, e => e.stopPropagation(), { passive: true }); };
+
+// state() = goals.js 的 s；spots() = 附近的定點；onOpen(頁)、onGo(定點)、onTitle(稱號) 由 main.js 處理
+export function initGoals({ state, spots, onOpen, onGo, onTitle }) {
+  const panel = $('goals'), body = $('goalrows'), box = $('quest'), [tag, name, bar, day] = box.children; let feats = false; own(panel);
+  const open = v => { panel.hidden = !v; feats = false; if (v) { draw(); body.scrollTop = 0; } };
+  const row = (title, now, need, gift, done, extra) => { const r = el('div', 'item goal' + (done ? ' done' : '')), t = el('div', 'txt'); t.append(el('b', '', (done ? '✓ ' : '') + title)); if (!done) { t.append(el('small', '', `${num(Math.min(now, need))} / ${num(need)}`), meter(now, need)); if (gift) t.append(el('small', 'gift', '獎勵：' + F.giftText(gift))); } r.append(t); if (extra) r.append(extra); return r; };
+  function drawFeats(s) {
+    const n = F.FEATS.reduce((a, x) => a + (s.f.got[x.id] || 0), 0), all = F.FEATS.reduce((a, x) => a + x.at.length, 0); body.append(head('成就', '', `${n} / ${all}`), el('p', 'tipbox', '每完成一階就送材料和一個稱號。點稱號可以換上，會顯示在左上角。'));
+    for (const x of F.FEATS) { const i = s.f.got[x.id] || 0, full = i >= x.at.length, r = full ? row(x.name + ' 全部完成', 1, 1, null, true) : row(`${x.name} ${F.featAt(x, i)}`, x.now(s), x.at[i], F.featGift(i)), l = el('div', 'titles'); for (let k = 0; k < i; k++) { const t = `${x.id}:${k}`, b = btn(x.title[k], () => { onTitle(s.f.title === t ? '' : t); draw(); }, s.f.title === t ? 'go' : ''); b.setAttribute('aria-pressed', s.f.title === t); l.append(b); } if (i) r.append(l); body.append(r); }
+  }
+  function draw() {
+    if (panel.hidden) return; const s = state(), f = s.f, y = body.scrollTop, tabs = el('div', 'tabs'); for (const [t, v] of [['目標', false], ['成就和稱號', true]]) tabs.append(btn(t, () => { feats = v; draw(); body.scrollTop = 0; }, feats === v ? 'on' : '')); body.replaceChildren(tabs); if (feats) { drawFeats(s); body.scrollTop = y; return; }
+    const T = F.TASKS[f.task], q = F.next(s); if (T) { const b = q.open ? btn(q.open === 'spot' ? '看地點' : '去做', () => { if (q.open === 'spot') { body.querySelector('.spots')?.scrollIntoView({ block: 'start' }); return; } open(false); onOpen(q.open); }, 'go') : null, r = row(T.name, q.now, q.need, q.gift, false, b); r.firstChild.children[0].after(el('small', '', T.how)); body.append(head('新手任務', '', `${f.task} / ${F.TASKS.length}`), r); const later = F.TASKS.slice(f.task + 1, f.task + 3).map(t => t.name).join('、'); if (later) body.append(el('p', 'soon', '接下來：' + later)); }
+    body.append(head('今天的目標', '每天重新開始，漏掉沒關係', `${f.day.done.length} / ${F.DAILY.length}`)); for (const D of F.DAILY) body.append(row(D.name, f.day[D.id], D.need, D.gift, f.day.done.includes(D.id))); body.append(el('p', 'soon', f.day.all ? '今天全部完成了，明天見！' : '三個都完成，再送：' + F.giftText(F.ALL)));
+    const have = f.stamp % F.STAMP.of, st = el('div', 'stamps'); for (let i = 0; i < F.STAMP.of; i++) st.append(el('i', i < have ? 'on' : '', i < have ? '✓' : String(i + 1))); body.append(head('走路印章', '一天走滿 2,000 步蓋一個', `${have} / ${F.STAMP.of}`), st, el('p', 'soon', `集滿 ${F.STAMP.of} 個送：${F.giftText(F.STAMP.gift)}。不用連續。`));
+    const l = spots(); if (l.length) { const h = head('附近的定點', '小地圖上的黃點'); h.classList.add('spots'); body.append(h); } for (const p of l) { const r = el('div', 'item'), t = el('div', 'txt'), b = p.go ? btn(p.on ? '前往中' : '前往', () => { open(false); onGo(p.p); }, 'go') : null; t.append(el('b', '', `${p.p.name}：${p.p.label}`), el('small', '', p.wait > 0 ? `剛來過，${Math.ceil(p.wait / 60)} 分鐘後可以再來` : `直線約 ${num(p.m)} 公尺${p.go ? '' : `，走到 ${GPS.reach} 公尺內`}`)); if (b) b.disabled = p.on; r.append(t); if (b) r.append(b); body.append(r); } body.scrollTop = y;
+  }
+  box.addEventListener('click', () => open(panel.hidden)); $('goalx').addEventListener('click', () => open(false));
+  const set = (e, t) => { if (e._t !== t) e.textContent = e._t = t; };
+  return { open, draw, mark() { const s = state(), q = F.next(s), D = F.DAILY.find(d => d.id === 'steps'), st = s.f.day; if (!q) { box.hidden = true; return; } box.hidden = false; set(tag, q.tag); set(name, q.need > 1 ? `${q.name}（${num(Math.min(q.now, q.need))}）` : q.name); bar.firstElementChild.style.transform = `scaleX(${Math.min(1, q.now / q.need)})`; set(day, st.steps >= D.need ? `今天 ${num(st.steps)} 步 ✓` : `今天 ${num(st.steps)} / ${num(D.need)} 步`); } };
+}
+
+/* ---------- 走路結算 ----------  r = { sim, steps, meters, sec, kills, combo, lv [前, 後], job [前, 後], loot { 名稱: 數量 }, done [完成的目標], next 下一個目標, day 今天步數 } */
+export function initResult() {
+  const panel = $('result'), body = $('resultrows'); own(panel); $('resultx').addEventListener('click', () => panel.hidden = true); $('resultok').addEventListener('click', () => panel.hidden = true);
+  return r => {
+    const big = el('div', 'big'), grid = el('div', 'stats'), add = (k, v) => { const d = el('div'); d.append(el('b', '', v), el('small', '', k)); grid.append(d); }; big.append(el('b', '', num(r.steps)), el('span', '', '步')); body.replaceChildren(big);
+    if (r.sim) body.append(el('p', 'soon', '這是模擬走路，不算進累計步數')); const min = Math.max(1, Math.round(r.sec / 60)); add('走了多久', `${min} 分`); add('大約距離', r.meters >= 1000 ? `${(r.meters / 1000).toFixed(1)} 公里` : `${Math.round(r.meters / 10) * 10} 公尺`); add('打倒', `${num(r.kills)} 隻`); add('最高連擊', `${num(r.combo)} 下`); body.append(grid);
+    const list = (t, l) => { if (!l.length) return; body.append(head(t)); const u = el('ul'); for (const x of l) u.append(el('li', '', x)); body.append(u); }, up = []; if (r.lv[1] > r.lv[0]) up.push(`角色 Lv ${r.lv[0]} → Lv ${r.lv[1]}`); if (r.job[1] > r.job[0]) up.push(`職業 ${r.job[0]} 級 → ${r.job[1]} 級`);
+    list('升級', up); list('完成的目標', r.done); list('撿到', Object.entries(r.loot).map(([k, n]) => `${k}${n > 1 ? ` ×${n}` : ''}`)); const D = F.DAILY.find(d => d.id === 'steps'); body.append(head('今天', '', `${num(r.day)} / ${num(D.need)} 步`), meter(r.day, D.need));
+    if (r.next) body.append(head('下一個目標', r.next.tag), el('p', 'soon', `${r.next.name}（${num(Math.min(r.next.now, r.next.need))} / ${num(r.next.need)}）。獎勵：${F.giftText(r.next.gift)}`)); panel.hidden = false; body.scrollTop = 0;
+  };
+}
