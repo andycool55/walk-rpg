@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.andycool55.walkrpg",
+  "appName": "行走 RPG",
+  "webDir": "www",
+  "backgroundColor": "#a9d6ea",
+  "zoomEnabled": false,
+  "ios": { "contentInset": "never", "scrollEnabled": false, "allowsLinkPreview": false }
+}
