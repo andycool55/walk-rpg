@@ -31,6 +31,6 @@ export class GroundBake {
     while (n-- > 0 && this.todo.length) { const [, i, j, s, id] = this.todo.pop(), px = s % N * PX, py = (s / N | 0) * PX; cam.position.set((i + .5) * S, 20, -(j + .5) * S); cam.lookAt((i + .5) * S, 0, -(j + .5) * S); rt.viewport.set(px, py, PX, PX); rt.scissor.set(px, py, PX, PX); r.setRenderTarget(rt); r.render(scene, cam); this.has[s] = id; this.ok[s] = 255; }
     ground.material = show; scene.background = bg; r.autoClear = clear; r.setRenderTarget(old); this.map.needsUpdate = true;
   }
-  reset() { if (!this.at) return; const old = this.ok.slice(); this.has.fill(''); this.move(...this.at); this.ok.set(old); } // 光線或地面改了，全部重畫；重畫好之前先用舊的
+  reset(lost) { if (!this.at) return; const old = lost ? new Uint8Array(N * N) : this.ok.slice(); this.has.fill(''); this.move(...this.at); this.ok.set(old); } // 光線或地面改了，全部重畫；重畫好之前先用舊的；lost = 舊的已經不見了
   dispose() { this.rt.dispose(); this.map.dispose(); this.bakeMat.dispose(); }
 }
