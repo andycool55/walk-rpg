@@ -1,0 +1,44 @@
+# 用 GitHub 的免費雲端 Mac 編譯 iPhone app，並在模擬 iPhone 上試玩。沒有簽章金鑰，不會上架，也不會動到網站
+name: iPhone app
+on:
+  push:
+    paths: ['app/**', 'js/**', 'sprites/*.png', 'vendor/**', 'index.html', '.github/workflows/iphone-app.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iphone-app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run sync
+      - name: 編譯給模擬器
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim -quiet CODE_SIGNING_ALLOWED=NO build
+      - name: 在模擬 iPhone 上試玩
+        run: bash test/simulator.sh build/sim/Build/Products/Debug-iphonesimulator/App.app build/out
+      - name: 編譯給真的 iPhone（未簽章）
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/dev -quiet CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build
+          mkdir -p build/ipa/Payload && cp -R build/dev/Build/Products/Release-iphoneos/App.app build/ipa/Payload/
+          (cd build/ipa && zip -qry ../out/walk-rpg-unsigned.ipa Payload) && ls -la build/out
+      - name: 截圖縮小後印在記錄裡（方便遠端檢查）
+        if: always()
+        run: for f in build/out/*.png; do [ -f "$f" ] || continue; sips -s format jpeg -s formatOptions 60 --resampleWidth 390 "$f" --out /tmp/s.jpg >/dev/null; echo "SHOT-BEGIN $(basename "$f")"; base64 -i /tmp/s.jpg | fold -w 200; echo SHOT-END; done
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: iphone-app
+          path: app/build/out
+          retention-days: 30

@@ -1,0 +1,22 @@
+{
+  "name": "walk-rpg-app",
+  "private": true,
+  "version": "0.1.0",
+  "description": "行走 RPG 的手機 app 外殼，遊戲本體在上一層資料夾",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node build-www.mjs",
+    "sync": "node build-www.mjs && cap sync ios",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

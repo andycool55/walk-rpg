@@ -20,7 +20,7 @@ export class Pace {
 }
 
 // GPS：只在按下「走路」後才開，位置只留在記憶體裡，不存檔也不上傳
-export const HAS_GPS = !self.claude && isSecureContext && 'geolocation' in navigator;
+export const HAS_GPS = !self.claude && (isSecureContext || !!self.appNative) && 'geolocation' in navigator;
 export class Gps {
   constructor(onFix, onError) { this.id = null; this.onFix = onFix; this.onError = onError; this.last = null; }
   start() { if (!HAS_GPS || this.id !== null) return; this.last = null; this.id = navigator.geolocation.watchPosition(p => this.fix(p.coords, p.timestamp), e => this.onError(e), { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 }); }
