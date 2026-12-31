@@ -10,7 +10,7 @@
 拿著手機在現實中走路，才會出現怪物的 RPG。畫面走早期《仙境傳說》（RO）那種 2.5D 風格。
 
 - 線上版：https://andycool55.github.io/walk-rpg/
-- 平台：先做 iPhone，目前是用 Safari 開的網頁版。
+- 平台：先做 iPhone。能玩的是用 Safari 開的網頁版；iPhone app 能編譯，還沒裝到真的手機。
 - 溝通：擁有者不是工程師，請用繁體中文、白話說明，步驟要能在 iPhone 上照著做。
 
 ## 2. 擁有者確定的需求
@@ -91,7 +91,7 @@
 
 **戰鬥**：普通攻擊、三個技能按鈕、大招（SP 集滿 100% 才能放）。沒學的技能不顯示按鈕。自動戰鬥會用學過的技能；按「走路」時會自動開啟。
 
-**存檔**：把等級、經驗、步數、職業和技能存在瀏覽器的 localStorage，沒有伺服器和帳號。換網址、換瀏覽器或清除網站資料，進度就不見。
+**存檔**：把等級、經驗、步數、職業和技能存在瀏覽器的 localStorage，沒有伺服器和帳號。換網址、換瀏覽器或清除網站資料，進度就不見。app 會另外存一份在自己的儲存空間；網頁和 app 的進度不互通。
 
 ## 4. 不能違反的規則
 
@@ -126,6 +126,8 @@
 | `tools/second-jobs/` | 二轉的數值草稿、技能試作和試打工具，遊戲不會載入 |
 | `tools/`、`assets-src/` | 產生點陣圖的工具和原始 3D 模型，遊戲執行時不會用到 |
 | `server.mjs` | 本機預覽用的小伺服器 |
+| `app/` | iPhone app 的外殼，把這個遊戲包進去；看 [app/README.md](app/README.md) |
+| `.github/workflows/iphone-app.yml` | 用雲端 Mac 編譯 app，並在模擬 iPhone 上試玩 |
 | `vendor/`、`licenses/` | Three.js（MIT）和 KayKit（CC0）授權 |
 
 **換圖注意**：遊戲執行時讀的是 `sprites/*.png` 和 `js/sprite-data.js`，不是 `sprites/*.json`。換圖要連同 `js/sprite-data.js` 一起重新產生。
@@ -170,7 +172,8 @@ GitHub Pages 從 `claude/project-thread-39oxac` 分支的根目錄發布，**不
 - 難度只用自動戰鬥模擬調過：1 到 40 級快走 80 到 90 秒都不會倒下（55 級法師倒 1 次），副本全自動約 0 到 2 次，打王多半 1 到 2 次。要等擁有者在手機上玩過再微調，數值在 `js/config.js` 的 `TUNE.foe` 和 `KINDS`。
 - 四個職業的圖在 2026-12-31 e 重畫過（擁有者要求角色至少要有怪物的精細度），等擁有者看過。如果還不夠，討論過的方向有請點陣圖畫師，或用 AI 畫圖（例如 PixelLab），還沒決定。
 - 紙娃娃換裝：圖層已分開，功能還沒做。
-- 手機 app：已決定先做，從 iPhone 開始，還沒動工。要先在真的 iPhone 上走過網頁版；付 Apple 每年 99 美元前要擁有者同意。做法見 [PLATFORM-PLAN.md](PLATFORM-PLAN.md)。
+- 手機 app：iPhone 專案已建好，在模擬 iPhone 上試玩過，還沒在真的 iPhone 上驗證。付 Apple 每年 99 美元前要擁有者同意。現況、安裝方法和送審前要做的事見 [app/README.md](app/README.md)。
+- 鎖螢幕或放口袋時的步數要不要補算成遇怪：新玩法，擁有者還沒決定，目前不算。
 
 ## 9. 已做的決定
 

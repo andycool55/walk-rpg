@@ -10,7 +10,7 @@
   "scripts": {
     "build": "node build-www.mjs",
     "sync": "node build-www.mjs && cap sync ios",
-    "test": "node --test"
+    "test": "node --test test/native.test.mjs"
   },
   "dependencies": {
     "@capacitor/core": "9.2.1",
