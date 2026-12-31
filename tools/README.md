@@ -4,7 +4,7 @@
 
 1. `node tools/strip-glb.mjs`
 2. `node tools/bake-server.mjs`
-3. 開 http://localhost:5174/tools/bake2.html ，等到顯示「完成」（會覆蓋 `sprites/`，手修過的圖先備份）
+3. 開 http://localhost:5174/tools/bake2.html ，等到顯示「完成」（會覆蓋 `sprites/`，手修過的圖先備份）。這頁是怪物；四個職業開 http://localhost:5174/tools/bake-hero.html
 4. `node tools/pack-sprites.mjs`
 5. 檢查：http://localhost:5174/tools/sheet.html?who=hero&anims=idle,atk1
 

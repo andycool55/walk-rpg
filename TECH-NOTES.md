@@ -1,4 +1,4 @@
-# 技術說明（對應版本 2026-12-31 d）
+# 技術說明（對應版本 2026-12-31 e）
 
 純網頁遊戲：Three.js 0.188.0＋ES modules，沒有打包步驟，不需要 `npm install`（Three.js 已放在 `vendor/`）。
 下面的路徑以儲存庫最上層為準。開發電腦上，這些檔案放在 `public/` 底下，工具兩種排法都認得。
@@ -47,7 +47,7 @@
 1. 在 `js/jobs.js` 的 `SKILLS` 加技能，並放進 `JOBS` 的 `skills`。前三個 `active` 對應三個按鈕。
 2. 主動技能和大招的動作寫在 `js/main.js` 的 `DO`，自動戰鬥的使用時機寫在 `autoPlay()`。
 3. 被動技能用 `sk('技能代號')` 取得目前數值，在需要的地方套用。
-4. 新職業的圖在 `tools/bake2.js` 的 `JOBS` 加服裝、武器和動作。旅人和劍行者共用 `hero_head`。遊戲只載入目前職業的圖，選職業時才載入其他職業。
+4. 新職業的圖在 `tools/bake-hero.js` 的 `JOBS` 加服裝、頭飾、武器和動作。每個職業有自己的 `_body`、`_head`、`_weapon` 三張圖。遊戲只載入目前職業的圖，選職業時才載入其他職業。
 
 二轉的規劃和要改哪些地方，看 [docs/JOB2-PLAN.md](docs/JOB2-PLAN.md)。`tools/second-jobs/sim.cjs` 會把試作的技能臨時接進遊戲，用自動戰鬥試打，需要 Playwright。
 
@@ -89,11 +89,12 @@
 
 ## 點陣圖怎麼產生
 
-程式把 3D 骨架的動作拍成 8 方向小圖，再縮小、限色、描邊、點五官。角色外型寫在 `tools/bake2.js`，動作取自 KayKit 模型。主角分成身體、頭、武器三層，方便換裝。
+程式把 3D 骨架的動作拍成 8 方向小圖，再縮小、限色、描邊、點五官。怪物寫在 `tools/bake2.js`（每公尺 54 像素），四個職業寫在 `tools/bake-hero.js`（每公尺 81 像素，手機直拿時約等於螢幕的 1 個實體像素），動作取自 KayKit 模型。主角分成身體、頭、武器三層，方便換裝。
 
 1. 在儲存庫最上層執行 `node tools/strip-glb.mjs`，從 `assets-src/` 產生 `assets-src/stripped/`（只需一次）。
 2. 執行 `node tools/bake-server.mjs`。
-3. 用瀏覽器開 http://localhost:5174/tools/bake2.html ，等到顯示「完成」，約一分鐘，分頁要保持在前景。只做一部分可加 `?only=hero,novice,thief,mage,slime,shroom,skel,captain`，或 `tools/monsters.js` 裡的名字（例如 `bee,wolf`）。**會直接覆蓋 `sprites/`，手修過的圖要先備份。**
+3. 用瀏覽器開 http://localhost:5174/tools/bake2.html ，等到顯示「完成」，約一分鐘，分頁要保持在前景。只做一部分可加 `?only=slime,shroom,skel,captain`，或 `tools/monsters.js` 裡的名字（例如 `bee,wolf`）。**會直接覆蓋 `sprites/`，手修過的圖要先備份。**
+   四個職業是另一頁 http://localhost:5174/tools/bake-hero.html ，約兩分半鐘，可加 `?only=hero,novice,thief,mage`。改造型時先用 `?quick=idle,atk1` 預覽，不會存檔。
 4. 執行 `node tools/pack-sprites.mjs`，更新 `js/sprite-data.js`。
 5. 檢查：http://localhost:5174/tools/sheet.html?who=hero&anims=idle,atk1
 
@@ -133,6 +134,5 @@
 ## 未完成
 
 - 依 iPhone 實測結果調整計步、GPS 和定點距離。
-- 主角圖是否換成更精細的版本，尚未決定。
 - 正式 iPhone App：需要 Apple 開發者帳號（每年 99 美元），尚未決定。
 - 二轉、弓手、裝備、換裝、商店、任務等系統都還沒做；目前有四個職業、15 種怪和一個王。

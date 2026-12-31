@@ -11,7 +11,7 @@ export function initSkills({ hero, onLearn, onReset, onChange, portrait }) {
   // 整頁只有這裡可以上下捲，其他地方的拖曳都給遊戲用
   for (const p of [panel, $('test')]) p.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });
   function jobCard(j) {
-    const J = JOBS[j], c = el('button', 'job'), cv = el('canvas'), s = el('div'); cv.width = 76; cv.height = 84; s.append(el('b', '', `${J.name}（${J.tag}）`), el('small', '', J.about)); c.append(cv, s, el('i', '', picked === j ? '確定轉職' : '選擇')); if (picked === j) c.classList.add('on');
+    const J = JOBS[j], c = el('button', 'job'), cv = el('canvas'), s = el('div'); cv.width = 228; cv.height = 252; s.append(el('b', '', `${J.name}（${J.tag}）`), el('small', '', J.about)); c.append(cv, s, el('i', '', picked === j ? '確定轉職' : '選擇')); if (picked === j) c.classList.add('on');
     c.addEventListener('click', () => { if (picked !== j) { picked = j; draw(); return; } picked = null; onChange(j); }); portrait(j, cv); return c;
   }
   function skillRow(h, id) {
