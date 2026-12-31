@@ -12,7 +12,7 @@ S = 96
 sheet = Image.new('RGBA', (S * len(kinds), S))
 for i, k in enumerate(kinds):
     x, y, w, h, *_ = data[k]['frames']['idle/7/0']
-    im = Image.open(root / f'sprites/{k}.png').convert('RGBA').crop((x, y, x + w, y + h))
+    im = Image.open(root / f'sprites/{k}.webp').convert('RGBA').crop((x, y, x + w, y + h))
     q = min(1, (S - 4) / max(w, h))
     if q < 1: im = im.resize((round(w * q), round(h * q)), Image.LANCZOS)
     sheet.alpha_composite(im, (i * S + (S - im.width) // 2, S - 2 - im.height))

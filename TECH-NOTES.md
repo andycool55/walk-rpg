@@ -1,4 +1,4 @@
-# 技術說明（對應版本 2026-12-31 k）
+# 技術說明（對應版本 2026-12-31 l）
 
 純網頁遊戲：Three.js 0.188.0＋ES modules，沒有打包步驟，不需要 `npm install`（Three.js 已放在 `vendor/`）。
 下面的路徑以儲存庫最上層為準。開發電腦上，這些檔案放在 `public/` 底下，工具兩種排法都認得。
@@ -19,7 +19,7 @@
 | `js/gear-ui.js` | 裝備頁和進度備份頁 |
 | `js/goals.js` | 新手任務、每日目標、印章、成就、稱號、存檔修正。純資料和規則，可以在 Node.js 裡直接測：`node --test tools/goals.test.mjs` |
 | `js/goal-ui.js` | 左邊的目標框、目標頁、走路結算 |
-| `js/skill-ui.js`、`js/icons.js` | 技能頁；16×16 圖示（裝備圖用 1、2、3 代表套裝的亮、中、暗色） |
+| `js/skill-ui.js`、`js/icons.js` | 技能頁；16×16 圖示；裝備圖用 `sprites/gear/icons.webp`，還沒載好時先用 16×16 的（1、2、3 代表套裝的亮、中、暗色） |
 | `js/main.js` | 主迴圈、戰鬥、生怪、王和副本、GPS 接線、測試地圖切換 |
 | `js/walk.js` | `Pace`（速度、坐車判斷）、`Gps`（定位） |
 | `js/steps.js` | 計步、權限詢問、螢幕保持亮著 |
@@ -104,18 +104,29 @@
 
 ## 點陣圖怎麼產生
 
-程式把 3D 骨架的動作拍成 8 方向小圖，再縮小、限色、描邊、點五官。怪物寫在 `tools/bake2.js`（每公尺 54 像素），四個職業寫在 `tools/bake-hero.js`（每公尺 81 像素，手機直拿時約等於螢幕的 1 個實體像素），動作取自 KayKit 模型。主角分成身體、頭、武器三層，方便換裝。角色的身長在 `DIM`、壯度在 `GIRTH`、在遊戲裡的放大倍數在 `GROW`（寫進圖檔的 `ppu`，所以是 75.7）。
+程式把 3D 骨架的動作拍成 8 方向小圖，再縮小、限色、描邊、點五官。怪物寫在 `tools/bake2.js`（每公尺 54 像素），四個職業寫在 `tools/bake-hero.js`（每公尺 81 像素，手機直拿時約等於螢幕的 1 個實體像素），動作取自 KayKit 模型。主角分成身體、頭、武器三層，裝備另外疊上去。角色的身長在 `DIM`、壯度在 `GIRTH`、在遊戲裡的放大倍數在 `GROW`（寫進圖檔的 `ppu`，所以是 75.7）。
 
 1. 在儲存庫最上層執行 `node tools/strip-glb.mjs`，從 `assets-src/` 產生 `assets-src/stripped/`（只需一次）。
 2. 執行 `node tools/bake-server.mjs`。
 3. 用瀏覽器開 http://localhost:5174/tools/bake2.html ，等到顯示「完成」，約一分鐘，分頁要保持在前景。只做一部分可加 `?only=slime,shroom,skel,captain`，或 `tools/monsters.js` 裡的名字（例如 `bee,wolf`）。**會直接覆蓋 `sprites/`，手修過的圖要先備份。**
    四個職業是另一頁 http://localhost:5174/tools/bake-hero.html ，約兩分半鐘，可加 `?only=hero,novice,thief,mage`。改造型時先用 `?quick=idle,atk1` 預覽，不會存檔。
 4. 執行 `node tools/pack-sprites.mjs`，更新 `js/sprite-data.js`。
+   再執行 `python3 tools/pack-webp.py`（需要 Pillow），把新的 PNG 壓成無損 webp 並刪掉 PNG。遊戲只讀 webp。
 5. 檢查：http://localhost:5174/tools/sheet.html?who=hero&anims=idle,atk1
 
 已在乾淨的資料夾試跑過這整套流程。不同電腦的顯示卡算出來會有小差異：在另一台機器重跑時，圖的尺寸、動作和格數都相同，部分格位差 1 像素，PNG 顏色也略有不同，遊戲照樣能跑。所以第 3 步之後一定要做第 4 步，讓 `js/sprite-data.js` 跟新圖一致。
 
-要換成別人畫的圖：保持 `sprites/*.json` 的格位格式，或換掉 PNG 但不動格位。
+要換成別人畫的圖：保持 `sprites/*.json` 的格位格式，或換掉圖檔但不動格位。
+
+### 穿在身上的裝備
+
+- 造型寫在 `tools/gear-art.js`：每一套的材質顏色在 `P`，`cloak`、`armor`、`shoes`、`head`、`weapon`、`charm` 各畫一種部位，職業不同畫法也不同。
+- 產圖：`bake-hero.html?only=hero&gear=stone,wolf`，存到 `sprites/gear/部位_套裝_職業.webp` 和同名 json（四個職業五套約 7 分鐘）。頭飾檔名最後是款式 `war`、`thief`、`mage`。加 `&quick=idle,run` 只預覽不存檔。裝備小圖是 `?icons=1`。之後跑 `python3 tools/pack-webp.py`，全部約 5 分鐘。
+- 每一格都先挖掉被身體擋住的部分，所以遊戲裡直接疊在身體上。改了身體造型或動作，裝備圖也要重產。
+- json 的 `f` 是位置表，每 6 個數字一格 `[x, y, 寬, 高, 位移 x, 位移 y]`，順序是動作 → 第幾格 → 方向；披風的 `top` 記錄哪幾格武器比披風更靠近鏡頭。
+- 疊的順序在 `js/sprites.js` 的 `FRONT`、`BACK`、`BACKTOP`；穿什麼對應哪張圖在 `js/gear.js` 的 `DRESS` 和 `outfit()`；載圖和換上在 `js/main.js` 的 `suit()`。沒穿的圖會從記憶體收掉。
+- 加新套裝：`SETS` 加一套 → `GEAR_SETS` 和 `gear-art.js` 加造型 → 產圖和小圖。加新職業：`DRESS`、`ROWS`（小圖的列）和 `bake-hero.js` 的 `STYLE`、`ICON_ROWS` 都要加。
+- 一套穿齊約 0.6 到 1.5 MB，只下載穿著的。
 
 ## 素材來源和授權
 
@@ -132,7 +143,7 @@
 
 ## 手機 app 和網頁共用一份遊戲
 
-`app/build-www.mjs` 把 `index.html`、`js/`、`sprites/*.png`、`vendor/` 複製進 app。改 `index.html` 裡載入 `js/main.js` 或 `manifest.json` 的那兩行時，要一起改 `build-www.mjs`，否則測試會失敗。
+`app/build-www.mjs` 把 `index.html`、`js/`、`sprites/`、`vendor/` 複製進 app。改 `index.html` 裡載入 `js/main.js` 或 `manifest.json` 的那兩行時，要一起改 `build-www.mjs`，否則測試會失敗。
 
 app 會先設好 `self.appNative`（計步、螢幕、存檔）並換掉 `navigator.geolocation`，再載入遊戲。網頁版沒有 `self.appNative`，走原本的做法。
 
@@ -157,4 +168,4 @@ app 會先設好 `self.appNative`（計步、螢幕、存檔）並換掉 `naviga
 
 - 依 iPhone 實測結果調整計步、GPS 和定點距離。
 - 正式 iPhone App：專案在 `app/`，看 [app/README.md](app/README.md)。上架需要 Apple 開發者帳號（每年 99 美元），尚未付費。
-- 二轉、弓手、裝備、換裝、商店、任務等系統都還沒做；目前有四個職業、15 種怪和一個王。
+- 二轉、弓手、商店、任務等系統都還沒做；目前有四個職業、15 種怪和一個王。

@@ -3,12 +3,13 @@ import * as G from './gear.js';
 import * as C from './cards.js';
 import { JOBS } from './jobs.js';
 import { KINDS } from './config.js';
-import { drawIcon } from './icons.js';
+import { drawIcon, drawGear } from './icons.js';
 import { load, toCode, fromCode, replace, undo, hasOld } from './save.js';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const btn = (text, f, cls) => { const b = el('button', cls, text); b.addEventListener('click', f); return b; };
 const icon = (name, col, cls = 'ic') => { const c = el('canvas', cls); drawIcon(c, name, col); return c; };
+const art = (p, job) => { const c = el('canvas', 'ic'); drawGear(c, G.lookOf(p, job), G.ICON); return c; }; // 裝備的圖
 export const holes = p => '◆'.repeat(p.c.length) + '◇'.repeat(p.n - p.c.length); // 實心是插了卡
 const pic = k => { const d = el('div', 'pic'), i = KINDS.findIndex(K => K.img === k); d.style.backgroundPosition = `${i / (KINDS.length - 1) * 100}% 0`; return d; }; // 怪物小圖（sprites/dex.png，由 tools/make-dex.py 產生）
 const LEFT = ['head', 'armor', 'cloak'], RIGHT = ['weapon', 'shoes', 'charm'];
@@ -20,11 +21,11 @@ export function initGear({ state, portrait, onWear, onBest, onSalvage, onLock, o
   const open = v => { panel.hidden = !v; b0.setAttribute('aria-pressed', v); slot = picked = forge = sock = null; dex = false; sure = false; said = ''; if (v) { draw(); body.scrollTop = 0; } }; own(panel);
   function tile(s, S) {
     const p = G.wornOf(S.g, s), bad = p && !G.canWear(p, S.job, S.lv), t = btn('', () => { slot = slot === s ? null : s; picked = slot && p ? p.id : null; sure = false; draw(); body.querySelector('.item.on')?.scrollIntoView({ block: 'nearest' }); }, 'slot' + (slot === s ? ' on' : '')), d = el('div'); t.setAttribute('aria-label', G.SLOTS[s].name);
-    if (p) { const L = G.lookOf(p); t.append(icon(L.icon, L.col)); d.append(el('b', '', G.nameOf(p)), el('small', bad ? 'lack' : '', bad ? '不能用' : G.textOf(p).replace(/^(物理|法術)/, ''))); if (p.n) d.append(el('i', '', holes(p))); } else d.append(el('b', '', G.SLOTS[s].name), el('small', '', '沒有裝備'));
+    if (p) { t.append(art(p, S.job)); d.append(el('b', '', G.nameOf(p)), el('small', bad ? 'lack' : '', bad ? '不能用' : G.textOf(p).replace(/^(物理|法術)/, ''))); if (p.n) d.append(el('i', '', holes(p))); } else d.append(el('b', '', G.SLOTS[s].name), el('small', '', '沒有裝備'));
     t.append(d); if (S.g.bag.some(q => q.slot === s && G.better(S.g, q, S.job, S.lv))) t.append(el('em', '', '↑')); else if (p && !bad && G.canSlot(S.g, p)) t.append(el('em', '', '卡')); return t;
   }
   function row(p, S) {
-    const on = G.isWorn(S.g, p), can = G.canWear(p, S.job, S.lv), w = G.wornOf(S.g, p.slot), r = el('div', 'item' + (picked === p.id ? ' on' : '')), t = el('button', 'who'), d = el('div'), L = G.lookOf(p); t.append(icon(L.icon, L.col), d); const n = el('b', '', G.nameOf(p)); if (p.n) n.append(el('i', '', holes(p))); if (p.lock) n.append(el('em', '', '已上鎖')); d.append(n);
+    const on = G.isWorn(S.g, p), can = G.canWear(p, S.job, S.lv), w = G.wornOf(S.g, p.slot), r = el('div', 'item' + (picked === p.id ? ' on' : '')), t = el('button', 'who'), d = el('div'); t.append(art(p, S.job), d); const n = el('b', '', G.nameOf(p)); if (p.n) n.append(el('i', '', holes(p))); if (p.lock) n.append(el('em', '', '已上鎖')); d.append(n);
     const s = el('small', '', G.textOf(p)); if (!on && can && w && G.canWear(w, S.job, S.lv) && (p.slot !== 'charm' || p.kind === w.kind)) { const k = G.valueOf(p) - G.valueOf(w), pct = p.slot === 'charm'; if (k) s.append(el('span', k > 0 ? 'up' : 'dn', ` ${k > 0 ? '▲' : '▼'}${pct ? Math.round(Math.abs(k) * 1000) / 10 + '%' : Math.abs(k)}`)); } d.append(s); for (const k of p.c) d.append(el('small', 'card', `◆ ${C.effectOf(k)}`)); if (!can) d.append(el('small', 'lack', p.slot === 'weapon' && p.job !== S.job ? `${JOBS[p.job].name}用的` : `${G.levelOf(p)} 級才能穿`));
     t.addEventListener('click', () => { picked = picked === p.id ? null : p.id; sure = false; draw(); }); r.append(t, on ? el('span', 'worn', '穿著') : can ? btn('穿上', () => { onWear(p); draw(); }, 'go') : el('span'));
     if (picked === p.id) { // 點一下展開：上鎖、分解
@@ -39,7 +40,7 @@ export function initGear({ state, portrait, onWear, onBest, onSalvage, onLock, o
     busy = false; said = ok ? `成功！ +${p.r}` : p.r < r0 ? `失敗，退回 +${p.r}` : `失敗，還是 +${p.r}`; if (ok) sfx.ready(); else sfx.fail(); draw(); const n = body.querySelector('.forge canvas'); if (n && !calm) n.animate(ok ? [{ filter: 'brightness(3)', transform: 'scale(1.3)' }, { filter: 'none', transform: 'none' }] : [{ filter: 'grayscale(1) brightness(.6)' }, { filter: 'none' }], { duration: 450 });
   }
   function drawForge(p, S) {
-    const L = G.lookOf(p), cv = icon(L.icon, L.col), box = el('div', 'forge'), m = G.matOf(p), M = G.MATS[m], have = S.g.mats[m], safe = G.safeOf(p), best = p.r >= G.MAX, c = G.chance(p), tools = el('div', 'tools');
+    const cv = art(p, S.job), box = el('div', 'forge'), m = G.matOf(p), M = G.MATS[m], have = S.g.mats[m], safe = G.safeOf(p), best = p.r >= G.MAX, c = G.chance(p), tools = el('div', 'tools');
     box.append(cv, el('b', '', G.nameOf(p)), el('p', said.startsWith('失敗') ? 'say bad' : 'say', said)); const t = el('p', 'to', G.textOf(p)); if (!best) t.append(el('span', '', ' → '), el('strong', '', '+' + G.valueOf(G.next(p)))); box.append(t);
     if (best) box.append(el('p', '', '已經是最高的 +10')); else { box.append(el('p', 'rate', `成功率 ${Math.round(c * 100)}%`), el('p', c < 1 ? 'lack' : '', c < 1 ? (p.r > safe ? `失敗會退到 +${p.r - 1}，裝備不會壞。` : `失敗還是 +${p.r}，只會用掉材料。`) : `+${safe} 以前一定成功。`)); const n = el('p', have ? '' : 'lack', `${M.name}：有 ${have} 顆，每次用 1 顆`); n.prepend(icon(M.icon)); box.append(n); }
     const one = btn(best ? '已滿級' : have ? '強化' : '材料不夠', () => hit(p, cv, 1), 'go'); one.disabled = best || !have; tools.append(one); const k = Math.min(safe - p.r, have); if (k > 1) tools.append(btn(`直接到 +${p.r + k}（${k} 顆）`, () => hit(p, cv, k)));
@@ -48,7 +49,7 @@ export function initGear({ state, portrait, onWear, onBest, onSalvage, onLock, o
   const tabs = () => { const t = el('div', 'tabs'); for (const [n, v] of [['裝備', false], ['卡片圖鑑', true]]) t.append(btn(n, () => { dex = v; sure = false; draw(); body.scrollTop = 0; }, dex === v ? 'on' : '')); return t; };
   function cardRow(k, sub, b) { const r = el('div', 'item'), d = el('div', 'txt'), job = JOBS[state().job], bad = C.CARDS[k][job.magic ? 'phys' : 'magic']; d.append(el('b', '', C.cardName(k)), el('small', '', C.effectOf(k)), ...(bad ? [el('small', 'lack', `${job.name}的傷害全是${job.magic ? '法術' : '物理'}，沒有效果`)] : []), ...sub.map(t => el('small', 'dim', t))); r.append(pic(k), d); if (b) r.append(b); return r; }
   function drawSock(p, S) { // 插卡和拆卡
-    const L = G.lookOf(p), box = el('div', 'forge'), g = S.g, can = C.canPull(g), full = p.c.length >= p.n, list = Object.keys(C.CARDS).filter(k => C.fits(p, k)).sort((a, b) => (g.cards[b] > 0) - (g.cards[a] > 0)); box.append(icon(L.icon, L.col), el('b', '', G.nameOf(p)), el('p', '', G.textOf(p)));
+    const box = el('div', 'forge'), g = S.g, can = C.canPull(g), full = p.c.length >= p.n, list = Object.keys(C.CARDS).filter(k => C.fits(p, k)).sort((a, b) => (g.cards[b] > 0) - (g.cards[a] > 0)); box.append(art(p, S.job), el('b', '', G.nameOf(p)), el('p', '', G.textOf(p)));
     const hd = (a, b) => { const h = el('div', 'jobhd'); h.append(el('b', '', a), el('span', '', b)); return h; };
     body.replaceChildren(btn('← 回背包', () => { sock = null; draw(); }, 'back'), box, hd('卡片格', can ? '現在可以免費拆卡' : '走到「特殊事件」定點可以免費拆卡'), ...Array.from({ length: p.n }, (_, i) => { const k = p.c[i]; if (!k) return el('div', 'item empty', '◇ 空的'); const b = btn('拆下', () => { onPull([p, i]); draw(); }); b.disabled = !can; return cardRow(k, [], b); }),
       hd(`能插在${G.SLOTS[p.slot].name}的卡`, full ? '卡片格滿了' : '同樣的卡可以重複插'), ...list.map(k => { const n = g.cards[k] || 0, b = btn(n ? '插上' : '沒有', () => { onInsert([p, k]); draw(); }, n && !full ? 'go' : ''); b.disabled = !n || full; const r = cardRow(k, n ? [`有 ${n} 張`] : [`最多再打 ${C.leftOf(g, k)} 隻一定拿到`], b); if (!n) r.classList.add('none'); return r; }));
@@ -62,7 +63,7 @@ export function initGear({ state, portrait, onWear, onBest, onSalvage, onLock, o
   }
   function draw() {
     if (panel.hidden || busy) return; const S = state(), { g, job, lv } = S, F = forge && g.bag.find(p => p.id === forge); if (F) return drawForge(F, S); const Q = sock && g.bag.find(p => p.id === sock); if (Q) return drawSock(Q, S); if (dex) return drawDex(S); const top = body.scrollTop, T = G.total(g, job); body.replaceChildren();
-    const doll = el('div', 'doll'), cv = el('canvas'), a = el('div'), b = el('div'); cv.width = 228; cv.height = 252; portrait(job, cv); a.append(...LEFT.map(s => tile(s, S))); b.append(...RIGHT.map(s => tile(s, S))); doll.append(a, cv, b);
+    const doll = el('div', 'doll'), cv = el('canvas'), a = el('div'), b = el('div'); cv.width = 246; cv.height = 408; portrait(job, cv, 1.62); a.append(...LEFT.map(s => tile(s, S))); b.append(...RIGHT.map(s => tile(s, S))); doll.append(a, cv, b);
     const sums = el('div', 'sums'), add = (k, v) => { const x = el('span', '', k + ' '); x.append(el('b', '', v)); sums.append(x); }; add(JOBS[job].magic ? '法術攻擊' : '物理攻擊', '+' + T.atk); add('防禦', `${T.def}（受傷 −${Math.round((1 - G.taken(T.def)) * 100)}%）`); add('體力', '+' + T.hp); for (const k in C.EFFECTS) if (k !== 'atk' && T[k]) sums.append(el('span', '', C.EFFECTS[k](T[k])));
     const mats = el('div', 'mats'); for (const k in G.MATS) { const x = el('span', '', `${G.MATS[k].name} `); x.prepend(icon(G.MATS[k].icon)); x.append(el('b', '', g.mats[k])); mats.append(x); }
     const ups = Object.keys(G.SLOTS).filter(s => g.bag.some(p => p.slot === s && G.better(g, p, job, lv))).length, junk = G.junk(g, job, lv), tools = el('div', 'tools'), best = btn(ups ? `換上較好的 ${ups} 件` : '已經是最好的', () => { onBest(); draw(); }, ups ? 'go' : ''), clear = btn(sure === 'all' ? `確定分解 ${junk.length} 件` : junk.length ? `分解用不到的 ${junk.length} 件` : '沒有可分解的', () => { if (sure !== 'all') { sure = 'all'; return draw(); } sure = false; picked = null; onSalvage(junk); draw(); }, sure === 'all' ? 'warn' : ''); best.disabled = !ups; clear.disabled = !junk.length; tools.append(best, clear);

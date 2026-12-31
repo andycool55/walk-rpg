@@ -2,7 +2,7 @@
 name: iPhone app
 on:
   push:
-    paths: ['app/**', 'js/**', 'sprites/*.png', 'vendor/**', 'index.html', '.github/workflows/iphone-app.yml']
+    paths: ['app/**', 'js/**', 'sprites/**', 'vendor/**', 'index.html', '.github/workflows/iphone-app.yml']
   workflow_dispatch:
 permissions:
   contents: read
