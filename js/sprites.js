@@ -8,6 +8,7 @@ export async function loadSprites(names, onProgress) { // 只載入用得到的�
   let n = 0;
   await Promise.all(names.map(async k => { if (atlas[k]) { onProgress?.(++n / names.length); return; } const im = new Image(); im.src = `./sprites/${k}.webp`; await im.decode(); const t = new THREE.Texture(im); t.flipY = false; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; atlas[k] = { ...DATA[k], tex: t, im }; onProgress?.(++n / names.length); }));
 }
+export function dropSprites(names) { for (const k of names) if (atlas[k]) { atlas[k].tex.dispose(); delete atlas[k]; } } // 用不到的收掉，要用時再載
 // 8 方向：0 = 面向鏡頭
 export const dirOf = (yaw, camYaw) => ((Math.round((yaw - camYaw) / (Math.PI / 4)) % 8) + 8) % 8;
 
@@ -44,7 +45,7 @@ export class SpriteBatch {
     this.P.setXYZW(i, x, y, z, o.s ?? 1); this.R.setXYZW(i, f[0], f[1], f[2], f[3]); this.O.setXYZW(i, f[4] + (o.dx || 0), f[5] + (o.dy || 0), o.bias || 0, o.sq || 0); this.F.setXYZW(i, o.flash || 0, o.alpha ?? 1, o.tk || 0, 0); const t = o.tint; if (t) this.T.setXYZ(i, t[0], t[1], t[2]);
   }
   dispose() { this.mesh.removeFromParent(); this.g.dispose(); this.mesh.material.dispose(); }
-  end() { this.g.instanceCount = this.n; for (const a of [this.P, this.R, this.O, this.F, this.T]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; } }
+  end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; if (this.n) for (const a of [this.P, this.R, this.O, this.F, this.T]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; } }
 }
 
 /* ---------- 裝備圖層 ----------  sprites/gear/ 底下的圖和位置表，穿上才下載。位置表是一串數字，順序：動作 → 第幾格 → 方向 */
