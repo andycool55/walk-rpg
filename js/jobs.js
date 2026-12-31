@@ -4,6 +4,7 @@ const C = TUNE.combo;
 
 /* ========== 職業 ==========
    max = 職業等級上限；need(L) = 從 L 級升下一級要多少職業經驗；layers = 三層圖；combo = 普通攻擊
+   magic = 全部傷害都算法術（沒寫就是物理）
    skills 的前三個主動技能依序放在三個按鈕上，自動戰鬥也會用。keep = 自動戰鬥時和怪保持的距離 */
 export const JOBS = {
   novice: { name: '旅人', tag: '初心者', max: 10, need: l => 8 + 3 * l, layers: { body: 'novice_body', head: 'novice_head', weapon: 'novice_weapon' }, keep: 1.8, about: '剛出門的新手，先把基本功練好。',
@@ -17,7 +18,7 @@ export const JOBS = {
       { anim: 'atk3', ms: [36, 32, 30, 40, 40, 45, 90], range: 2.5, arc: 1.2, dmg: .85, knock: 3, pop: 0, stop: .04, shake: .16, tilt: 0, dir: 1, end: .1 },
       { anim: 'atk4', ms: [45, 40, 38, 36, 45, 50, 60, 110], range: 2.6, arc: 1.8, dmg: 1.5, knock: 6, pop: 3, stop: .08, shake: .3, tilt: .4, dir: -1, end: .2 }],
     skills: ['t_blink', 't_poison', 't_knife', 't_double', 't_dodge', 't_light', 't_ult'] },
-  mage: { name: '術行者', tag: '法師', max: 40, need: l => 20 + 8 * l, layers: { body: 'mage_body', head: 'mage_head', weapon: 'mage_weapon' }, keep: 5.6, about: '遠遠地放魔法，打一群最快，但體力少。', hp: .8,
+  mage: { name: '術行者', tag: '法師', magic: true, max: 40, need: l => 20 + 8 * l, layers: { body: 'mage_body', head: 'mage_head', weapon: 'mage_weapon' }, keep: 5.6, about: '遠遠地放魔法，打一群最快，但體力少。', hp: .8,
     combo: [{ anim: 'atk1', ms: [55, 55, 55, 60, 60, 70, 100], bolt: true, range: 7.5, dmg: 1.1, end: .2 }], skills: ['m_fire', 'm_ice', 'm_bolt', 'm_master', 'm_guard', 'm_calm', 'm_ult'] },
 };
 export const FIRST = ['sword', 'thief', 'mage']; // 旅人可以轉的職業
