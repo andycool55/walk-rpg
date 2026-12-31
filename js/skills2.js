@@ -2,6 +2,7 @@
 // c = main.js 交進來的東西：P 主角、enemies、sk(id, k) 技能數值、area() 打一圈、hurtEnemy() 打一隻、startAttack/startSpin/startCast() 出招…
 import * as THREE from 'three';
 import { GLOW, STAR, SMOKE, STREAK, BURST, CHIP, RING, SLASH, CIRCLE, CRACK, SWIRL } from './fx.js';
+import { LINE } from './fx-sprites.js';
 import { sfx } from './audio.js';
 import { drawIcon } from './icons.js';
 const R = (a, b) => a + Math.random() * (b - a), PI2 = 6.283, angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -9,7 +10,7 @@ const BOSS_HALF = .5; // 削弱類的效果，王只受幾成
 const NO_BOOST = ['b_quick', 'e_endow', 'w_mire']; // 不打傷害的招，不會用掉走路存的加成
 
 export function initSecond(c) {
-  const { enemies, later, sk, hurtEnemy, area, nearest, want, startAttack, startSpin, startCast, zap, shake, dust, endWarn, scene, CAST, THROW, COMBO } = c, zones = [], flying = [];
+  const { enemies, later, sk, hurtEnemy, area, nearest, want, startAttack, startSpin, startCast, E, shake, dust, endWarn, scene, CAST, THROW, COMBO } = c, zones = [], flying = [];
   const P = c.P, fx = c.fx, now = () => c.time(), me = () => P.pos, blowAt = (v, o) => ({ dmg: v, knock: 5, stop: .06, shake: .3, heavy: true, ...o });
   const buff = P.buff = {}, on = k => (buff[k] || 0) > now(), start = (k, t) => { buff[k] = now() + t; }; // 限時加成：重放只會重新計時
   const near = (x, z, r) => enemies.filter(e => e.st !== 'dead' && e.alpha >= .5 && Math.hypot(e.pos.x - x, e.pos.z - z) < r + e.r);
@@ -26,6 +27,7 @@ export function initSecond(c) {
     fx.p.add({ x: x + s * len, z: z + k * len, y: 1, s0: .4, s1: 1.2, life: .12, type: BURST, r: rgb[0], gr: rgb[1], b: rgb[2] });
   };
   const slash = (x, z, yaw, size, color, roll = 0, o) => fx.pl.add({ mode: SLASH, x, z, y: .95, size, life: .26, color, gain: 1, sweep: 2, yaw, roll, dir: roll < 0 ? -1 : 1, ...o });
+  const zap = (x0, z0, x1, z1) => { E.S.add({ id: 'cut', mode: LINE, x: x0, y: 1, z: z0, to: [x1 - x0, 0, z1 - z0], h: .42, life: .16, add: .7, col: [.75, .8, 1] }); E.S.add({ id: 'hitcold', x: x1, y: .9, z: z1, w: 1.7, life: .2, add: .4, near: .6, rot: R(0, PI2) }); }; // 兩點之間的電弧
   const swirl = (n, x, z, r, rgb, up = 3, type = GLOW) => { for (let i = 0; i < n; i++) { const a = i / n * PI2, q = r * R(.8, 1.1); fx.p.add({ x: x + Math.cos(a) * q, z: z + Math.sin(a) * q, y: R(.1, .6), vx: -Math.sin(a) * 4, vz: Math.cos(a) * 4, vy: R(up * .5, up), drag: 2, s0: .14, s1: .04, life: R(.4, .8), type: i % 5 ? type : STAR, r: rgb[0], gr: rgb[1], b: rgb[2] }); } };
   const pop = (x, y, z, rgb, s = 1) => { fx.p.add({ x, y, z, s0: .3 * s, s1: 1.3 * s, life: .15, type: BURST, r: rgb[0], gr: rgb[1], b: rgb[2] }); fx.p.add({ x, y, z, s0: 1.2 * s, s1: .2, life: .2, type: STAR, r: 1, gr: 1, b: 1 }); };
   function cast(reach, fire, { anim = 'atk4', ms = CAST, end } = {}) { startCast({ anim, ms, reach, end, fire }); }
@@ -76,7 +78,7 @@ export function initSecond(c) {
     e_ult: v => { P.inv = 1.4; sfx.charge(); cast(9, t => { const [x, z] = ahead(t); start('e_ult', 8); fx.pl.add({ mode: CIRCLE, x, z, size: 5.2, life: 8, color: 0xffe9b0, gain: 1 }); ring(x, z, 7, 0xffe9b0, .6); sfx.boom(); shake(.5); zone('e_ult', x, z, 5, 8, .5, (l, q) => { spikes(Object.values(HUE)[q.k % 3], x, z, .5, 4.5, 8, 1.5); l.forEach(e => { e.slow = 1; hurtEnemy(e, v / 16, { x, z, knock: 0, stop: 0, shake: .04, gain: .2, quiet: true }); }); }); }, { ms: [120, 110, 100, 90, 90, 90, 90, 120], end: .4 }); },
   };
   const HUE = { m_fire: [1, .55, .2], m_ice: [.4, .85, 1], m_bolt: [.75, .65, 1] }, best = () => ['m_fire', 'm_ice', 'm_bolt'].reduce((a, b) => sk(b) && c.level(b) > c.level(a) ? b : a); // 你點最高的那一系魔法
-  function bolt(x, z) { let y = 8, px = x + R(-1, 1), pz = z; for (let i = 0; i < 7; i++) { const nx = i === 6 ? x : x + R(-.5, .5), ny = y - 1.25, d = Math.hypot(nx - px, 1.25); for (const w of [.2, .08]) fx.p.add({ x: (px + nx) / 2, y: (y + ny) / 2, z: pz, vx: (nx - px) / d * .01, vy: -1.25 / d * .01, vz: 0, s0: w, s1: w * .5, len: d * .75, life: .22, type: STREAK, r: w > .1 ? .65 : 1, gr: w > .1 ? .6 : 1, b: 1 }); px = nx; y = ny; } pop(x, .3, z, [.75, .7, 1], 1.7); ring(x, z, 1.8, 0xb8a8ff, .25); }
+  const bolt = (x, z) => E.thunder(x, z);
 
   /* ---------- 飛盾和地上範圍，每幀更新 ---------- */
   function tick(dt) {
