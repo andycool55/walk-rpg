@@ -1,7 +1,7 @@
 // 想改遊戲，先看這個檔案：版本、人物圖、鏡頭、手感、怪物都在這裡
 // 改完存檔，重新整理就看得到；進度存檔不會因為改數值而壞掉
 
-export const VERSION = '2026-12-31 b'; // 顯示在開始畫面，用來確認手機上是不是最新版
+export const VERSION = '2026-12-31 c'; // 顯示在開始畫面，用來確認手機上是不是最新版
 
 /* 職業、技能、主角的圖：看 js/jobs.js */
 
@@ -47,14 +47,22 @@ export const TUNE = {
   spin: { time: 1.5, hits: 10, range: 3.1 }, dash: { dist: 6, time: .22 }, ult: { range: 6.5 },
   // 角色等級：need = 升下一級要多少經驗，atk = 每級多起始攻擊的幾成，hpUp = 每級多幾點體力
   need: lv => 150 * lv, atk: .1, hpUp: 50,
-  // 難度：hpUp / dmgUp = 角色每升一級，怪物體力和傷害多起始值的幾成；grit = 被輕攻擊打斷後幾秒內不會再被打斷（bossGrit 是王，重擊也算）
-  // rest = 出手後休息幾秒（最短、最長），heal = 附近沒有怪在追你時，每秒回復體力的幾成，packAt = 角色幾級開始一次出 2 隻、3 隻
-  foe: { hpUp: .32, dmgUp: .16, grit: 2, bossGrit: 6, rest: [.7, 1.6], heal: .02, packAt: [10, 25] },
+  // 難度。road = 路上的怪：[角色等級, 體力倍數, 傷害倍數]，中間的等級自動平均；形狀參考 RO（前面很弱，後面越來越快變強），整體壓低，因為還沒有裝備
+  // spot = 副本的怪；王只用 bossUp。做裝備、強化、卡片時，把後段的倍數往上調就好
+  foe: {
+    road: [[1, 1, 1], [5, 1.7, 1.6], [10, 3.2, 2.9], [20, 8.5, 6.5], [31, 15, 10], [45, 24, 15], [60, 36, 21]],
+    spot: { hp: 1.8, dmg: 2.4, hpUp: .32, dmgUp: .16 }, bossUp: { hpUp: .32, dmgUp: .16 },
+    // grit = 被輕攻擊打斷後幾秒內不會再被打斷（bossGrit 是王，重擊也算）；restCd = 出手後休息幾秒（最短、最長）
+    grit: 2, bossGrit: 6, restCd: [.7, 1.6],
+    heal: .02, // 附近沒有怪在追你時，每秒回復體力的幾成
+    tired: { start: .1, heal: .03, until: .5 }, // 在路上倒下：剩幾成體力起來、每秒回幾成、回到幾成才再出怪
+    packAt: [10, 25], // 角色幾級開始一次出 2 隻、3 隻（平均每步怪量不變）
+  },
   run: 75, idle: 120, // 走路 / 站立每格毫秒
 };
-export const KINDS = [ // 怪物
-  { img: 'slime', name: '芽芽凍', hp: 340, speed: 2.2, dmg: 26, exp: 7, r: .5, hop: true, col: [.35, .95, .85], w: 5, sight: 6 },
-  { img: 'shroom', name: '金帽菇', hp: 480, speed: 1.9, dmg: 34, exp: 10, r: .5, col: [1, .65, .25], w: 4, sight: 6 },
-  { img: 'skeleton', name: '小骷髏', hp: 600, speed: 2.6, dmg: 42, exp: 15, r: .48, col: [.95, .9, .78], w: 3, sight: 9, bone: true },
+export const KINDS = [ // 怪物：w = 出現比重，from = 角色幾級開始在路上出現
+  { img: 'slime', name: '芽芽凍', hp: 230, speed: 2, dmg: 16, exp: 7, r: .5, hop: true, col: [.35, .95, .85], w: 5, from: 1, sight: 6 },
+  { img: 'shroom', name: '金帽菇', hp: 330, speed: 1.8, dmg: 22, exp: 10, r: .5, col: [1, .65, .25], w: 4, from: 3, sight: 6 },
+  { img: 'skeleton', name: '小骷髏', hp: 420, speed: 2.5, dmg: 28, exp: 15, r: .48, col: [.95, .9, .78], w: 3, from: 7, sight: 9, bone: true },
   { img: 'captain', name: '骷髏隊長', hp: 7500, speed: 2.5, dmg: 95, exp: 90, r: .8, col: [.95, .9, .78], w: 0, sight: 12, bone: true, boss: true },
 ];
