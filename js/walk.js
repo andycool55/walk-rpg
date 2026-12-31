@@ -20,6 +20,18 @@ export class Pace {
   }
 }
 
+// 手機拿得很穩時感應不到腳步，用 GPS 的移動距離補回漏算的步數。數值在 config.js 的 PACE.missed
+export class Missed {
+  constructor(c = PACE.missed) { this.c = c; this.reset(); }
+  reset() { this.short = 0; this.foot = 0; } // short = 少算了幾步，foot = 連續用走路的速度移動了幾秒
+  steps(n) { this.short = Math.max(0, this.short - n); }
+  fix(kmh, dt, acc, pace, t) { // 每收到一次定位呼叫一次，回傳要補幾步
+    const c = this.c; if (kmh < c.from || kmh > c.to || acc > c.acc) { this.foot = 0; return 0; } this.foot += dt;
+    if (pace.state(t).mode === 'car') { this.short = 0; if (this.foot >= c.offCar) pace.car = false; return 0; }
+    this.short += kmh / 3.6 * dt / c.stride; return this.foot < c.after ? 0 : Math.max(0, Math.floor(this.short - c.lag));
+  }
+}
+
 // GPS：只在按下「走路」後才開，位置只留在記憶體裡，不存檔也不上傳
 export const HAS_GPS = !self.claude && (isSecureContext || !!self.appNative) && 'geolocation' in navigator;
 export class Gps {

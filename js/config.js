@@ -1,7 +1,7 @@
 // 想改遊戲，先看這個檔案：版本、人物圖、鏡頭、手感、怪物都在這裡
 // 改完存檔，重新整理就看得到；進度存檔不會因為改數值而壞掉
 
-export const VERSION = '2027-01-01 d'; // 顯示在開始畫面，用來確認手機上是不是最新版
+export const VERSION = '2027-01-01 f'; // 顯示在開始畫面，用來確認手機上是不是最新版
 
 /* 職業、技能、主角的圖：看 js/jobs.js */
 
@@ -16,6 +16,7 @@ export const STEPS = { threshold: 1.0, minGap: 280, maxGap: 1500, warmup: 4 };
 export const PACE = {
   window: 6, carKmh: 18, carNoStepKmh: 7, carCadence: 60, carHold: 5, carSteps: 8,
   levels: [{ id: 'slow', name: '慢走', under: 4, perEnemy: 9 }, { id: 'walk', name: '快走', under: 7, perEnemy: 6 }, { id: 'run', name: '跑步', under: 1e9, perEnemy: 4 }],
+  missed: { from: 2, to: 7, acc: 30, after: 15, lag: 20, stride: .85, offCar: 60 }, // 手機拿太穩會漏算步數：GPS 連續 after 秒都是走路的速度（時速 from 到 to，誤差 acc 公尺內），腳步卻少了 lag 步以上，就用移動距離補（一步算 stride 公尺，寧可少補）；這樣走滿 offCar 秒也算下車
   stride: c => c < 105 ? .6 : c < 140 ? .75 : .95, // 每分鐘步數 → 一步幾公尺（沒有 GPS 時用來估距離）
 };
 /* ========== 測試面板的模擬走法：kmh = 時速，cadence = 每分鐘幾步 ========== */
