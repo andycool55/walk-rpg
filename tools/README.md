@@ -21,6 +21,7 @@
 - `node career.cjs sword normal 10000 41 6`：職業、玩法、每天步數、最高等級、天數。看升級速度、倒下次數和材料
 - `node manual.cjs sword 8`：用新手、普通、熟練三種反應手動打副本和王
 - `node road.cjs sword 11:4,18:21`（角色等級:職業等級）：路上每 1,000 步倒下幾次
+- `node second.cjs boss 45 6 blade,guard`：二轉試打，也可以用 `dungeon`、`road`，或 `all` 檢查每一招都放得出來
 - `node offroad.cjs`：在公開地點用假的定位走過校園草地和馬路，兩邊都要出怪（要能連到地圖伺服器）
 - `node recall.cjs`：離開戰鬥圈的怪要馬上回到角色旁邊；坐車和副本不套用
 - `node mech.cjs`：卡片和被動技能的實際效果是否等於說明
