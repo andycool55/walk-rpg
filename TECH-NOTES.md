@@ -57,7 +57,7 @@
 
 轉職任務的規則都在 `js/jobs.js`（`TRIALS`、`accept`、`march`、`visit`、`trialView`），測試是 `node --test tools/trial.test.mjs`。`main.js` 在 `walked()` 算步數，在 `places.js` 的 `onReach` 和 GPS 模式的 `nearTrial()` 算定點；`onReach` 不管 10 分鐘的冷卻，所以剛來過的定點也算。
 
-加新職業時，`gear.js` 的 `WEAPONS` 也要有那個職業，不然讀檔時武器會被當成壞資料丟掉。
+加新職業時，`gear.js` 的 `WEAPONS` 也要有那個職業，不然讀檔時武器會被當成壞資料丟掉。二轉職業要在 `jobs.js` 寫 `stage: 2`，掉落才會照階段走（`stageOf`、`setFor`）；規則測試是 `node tools/drop.test.mjs`。
 
 ## 加技能或職業
 

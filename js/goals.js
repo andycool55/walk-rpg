@@ -25,7 +25,7 @@ export const TASKS = [
   { id: 'boss', name: '打倒 1 次王', how: '走到「王出現」定點，站好再按「挑戰」。', need: 1, now: bosses, open: 'spot', gift: { xp: 60, mats: { blade: 4, plate: 4 } } },
   { id: 'job5', name: '旅人職業升到 5 級', how: '打怪、每日目標、副本和王都會給職業經驗。', need: 5, now: novice, gift: { xp: 60, mats: { blade: 3, plate: 3 } } },
   { id: 'daily', name: '完成 3 次今天的全部目標', how: '每天三個小目標都做完算一次，不用連續。', need: 3, now: s => s.f.n.full, gift: { xp: 120, gear: { slot: 'cloak', n: 1 } } },
-  { id: 'lv10', name: '角色升到 10 級', how: '10 級可以穿石殼裝備，比行旅強很多。', need: 10, now: s => s.lv, gift: { xp: 80, gear: { slot: 'weapon', n: 1 } } },
+  { id: 'lv10', name: '角色升到 10 級', how: '等級越高，攻擊和體力越高，也會遇到新的怪。', need: 10, now: s => s.lv, gift: { xp: 80, gear: { slot: 'shoes', n: 1 } } },
   { id: 'job10', name: '旅人職業升到 10 級', how: '滿 10 級就能接轉職任務。每日目標、副本和王給的經驗很多。', need: 10, now: novice, gift: { mats: { blade: 3, plate: 3 } } },
   { id: 'change', name: '轉職', how: '做完轉職任務，再到「技能」轉職。', need: 1, now: s => s.hero.job === 'novice' ? 0 : 1, open: 'skill', gift: { xp: 100, gear: { slot: 'weapon', n: 1 } } },
   { id: 'active', name: '學會 1 個主動技能', how: '新職業有自己的技能點，到「技能」按 ＋。', need: 1, now: s => knows(s, 'active'), open: 'skill', gift: { xp: 100, mats: { blade: 4, plate: 4 } } },

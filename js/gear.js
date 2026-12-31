@@ -11,23 +11,25 @@ export const SLOTS = {
 export const WEAPONS = { novice: { name: '短刀', icon: 'knife1' }, sword: { name: '長劍', icon: 'blade1' }, thief: { name: '雙匕', icon: 'twin' }, mage: { name: '法杖', icon: 'staff', boost: 1.5 } };
 
 /* ========== 套裝 ==========
-   lv = 幾級開始掉、開始能穿；safe = 強化的安全等級，到這一級前一定成功；rate = 之後每一級的成功率；下面都是 [+0 的數值, 每強化 1 級加多少]
+   stage = 哪個階段的職業才會掉：0 初心者、1 一轉、2 二轉（還沒做，先預留）；lv = 同一階段裡幾級開始掉、開始能穿（每階段的第一套，一轉職就能穿）；safe = 強化的安全等級，到這一級前一定成功；rate = 之後每一級的成功率；下面都是 [+0 的數值, 每強化 1 級加多少]
    exp、mat、heal = 飾品的加成：打怪經驗、材料掉落、每走 10 步回復幾成體力。col = 圖示的 [亮, 中, 暗] 三色 */
 export const SETS = [
-  { id: 'travel', name: '行旅', lv: 1, safe: 7, rate: { 8: .85, 9: .65, 10: .35 }, weapon: [10, 2], armor: [3, 1], head: [1, 1], cloak: [1, 1], shoes: [40, 5], exp: .05, mat: .1, heal: .002, col: ['#d9b27c', '#a8743f', '#6b4526'] },
-  { id: 'stone', name: '石殼', lv: 10, safe: 6, rate: { 7: .85, 8: .65, 9: .35, 10: .35 }, weapon: [30, 4], armor: [6, 1], head: [3, 1], cloak: [3, 1], shoes: [90, 10], exp: .06, mat: .12, heal: .0025, col: ['#d6d2c4', '#918c80', '#57534d'] },
-  { id: 'wolf', name: '灰狼', lv: 20, safe: 5, rate: { 6: .85, 7: .75, 8: .35, 9: .35, 10: .35 }, weapon: [70, 7], armor: [10, 1], head: [5, 1], cloak: [5, 1], shoes: [180, 15], exp: .07, mat: .14, heal: .003, col: ['#c3d3ea', '#6f87ad', '#3f4f70'] },
-  { id: 'rock', name: '岩魂', lv: 30, safe: 4, rate: { 5: .85, 6: .65, 7: .65, 8: .35, 9: .35, 10: .2 }, weapon: [120, 11], armor: [15, 1], head: [8, 1], cloak: [8, 1], shoes: [300, 25], exp: .08, mat: .16, heal: .0035, col: ['#f0b49a', '#b8583f', '#6e2c27'] },
-  { id: 'dragon', name: '龍鱗', lv: 40, safe: 4, rate: { 5: .85, 6: .65, 7: .65, 8: .35, 9: .35, 10: .2 }, weapon: [190, 16], armor: [22, 1], head: [11, 1], cloak: [11, 1], shoes: [450, 35], exp: .09, mat: .18, heal: .004, col: ['#a5ecc6', '#2f9c78', '#17594f'] },
+  { id: 'travel', name: '行旅', stage: 0, lv: 1, safe: 7, rate: { 8: .85, 9: .65, 10: .35 }, weapon: [10, 2], armor: [3, 1], head: [1, 1], cloak: [1, 1], shoes: [40, 5], exp: .05, mat: .1, heal: .002, col: ['#d9b27c', '#a8743f', '#6b4526'] },
+  { id: 'stone', name: '石殼', stage: 1, lv: 10, safe: 6, rate: { 7: .85, 8: .65, 9: .35, 10: .35 }, weapon: [30, 4], armor: [6, 1], head: [3, 1], cloak: [3, 1], shoes: [90, 10], exp: .06, mat: .12, heal: .0025, col: ['#d6d2c4', '#918c80', '#57534d'] },
+  { id: 'wolf', name: '灰狼', stage: 1, lv: 20, safe: 5, rate: { 6: .85, 7: .75, 8: .35, 9: .35, 10: .35 }, weapon: [70, 7], armor: [10, 1], head: [5, 1], cloak: [5, 1], shoes: [180, 15], exp: .07, mat: .14, heal: .003, col: ['#c3d3ea', '#6f87ad', '#3f4f70'] },
+  { id: 'rock', name: '岩魂', stage: 1, lv: 30, safe: 4, rate: { 5: .85, 6: .65, 7: .65, 8: .35, 9: .35, 10: .2 }, weapon: [120, 11], armor: [15, 1], head: [8, 1], cloak: [8, 1], shoes: [300, 25], exp: .08, mat: .16, heal: .0035, col: ['#f0b49a', '#b8583f', '#6e2c27'] },
+  { id: 'dragon', name: '龍鱗', stage: 1, lv: 40, safe: 4, rate: { 5: .85, 6: .65, 7: .65, 8: .35, 9: .35, 10: .2 }, weapon: [190, 16], armor: [22, 1], head: [11, 1], cloak: [11, 1], shoes: [450, 35], exp: .09, mat: .18, heal: .004, col: ['#a5ecc6', '#2f9c78', '#17594f'] },
 ];
 const pc = v => Math.round(v * 1000) / 10 + '%';
 export const CHARMS = { exp: { name: '學徒', text: v => `打怪經驗 +${pc(v)}` }, mat: { name: '拾荒', text: v => `材料掉落 +${pc(v)}` }, heal: { name: '健步', text: v => `每走 10 步回復 ${pc(v)} 體力` } };
 export const MATS = { blade: { name: '煉刃石', about: '強化武器用', icon: 'blade' }, plate: { name: '煉甲石', about: '強化防具用', icon: 'plate' } };
 
 /* ========== 掉落 ==========
+   other = 掉武器時，有幾成是同階段別的職業的（只有路上，副本和王必得的一定是自己的）
    road = 路上每隻怪的機率，再乘 early：[角色幾級為止, 幾倍]，剛開始掉得多；dungeon、boss = 完成時必得，每天各 perDay 次。mats 是必得的材料數量
    cards = 卡片格的機率：[0 格, 1 格, 2 格, 3 格]，武器和其他部位分開算 */
 export const DROP = {
+  other: .3,
   road: { gear: .01, blade: .01, plate: .02, early: [[3, 1], [9, .35], [1e9, .15]], cards: { weapon: [.8, .15, .05, 0], other: [.85, .15] } },
   dungeon: { mats: { blade: 1, plate: 2 }, cards: { weapon: [0, .7, .3, 0], other: [0, 1] } },
   boss: { mats: { blade: 2, plate: 3 }, cards: { weapon: [0, 0, .7, .3], other: [0, 1] } },
@@ -38,7 +40,11 @@ export const BAG = 80; // 背包最多放幾件（穿著的也算）
 /* ========== 一件裝備 ==========
    { id, slot, set, n 卡片格, r 強化, used 強化用掉的材料, job 武器的職業, kind 飾品的加成, c 插的卡, lock 上鎖 } 只存編號和等級，不存算好的數值 */
 const setOf = p => SETS.find(s => s.id === p.set), tier = p => SETS.findIndex(s => s.id === p.set);
-export const setAt = lv => SETS.findLast(s => s.lv <= lv) || SETS[0];
+export const setAt = lv => SETS.findLast(s => s.lv <= lv) || SETS[0]; // 只看等級：第一次送的整套、試玩等級
+export const stageOf = job => JOBS[job]?.stage ?? (job === 'novice' ? 0 : 1); // 加二轉職業時，在 jobs.js 寫 stage: 2
+const setsFor = job => { for (let n = stageOf(job); n > 0; n--) { const l = SETS.filter(s => s.stage === n); if (l.length) return l; } return SETS.filter(s => !s.stage); };
+export const setFor = (job, lv) => { const l = setsFor(job); return l.findLast(s => s.lv <= lv) || l[0]; }; // 這個職業、這個等級會掉的那一套
+const peers = job => Object.keys(WEAPONS).filter(j => j !== job && stageOf(j) === stageOf(job)); // 同階段的別的職業
 export const nameOf = p => (p.c.length ? CARDS[p.c[0]].title + '的' : '') + setOf(p).name + (p.slot === 'weapon' ? WEAPONS[p.job].name : p.slot === 'charm' ? CHARMS[p.kind].name + '墜飾' : p.slot === 'shoes' ? '鞋' : SLOTS[p.slot].name) + (p.r ? ` +${p.r}` : '');
 export const lookOf = (p, job) => ({ icon: p.slot === 'weapon' ? WEAPONS[p.job].icon : SLOTS[p.slot].icon, col: setOf(p).col, at: [tier(p), ROWS.indexOf(p.slot === 'charm' ? `charm/${p.kind}` : p.slot + '/' + (p.slot === 'cloak' || p.slot === 'shoes' ? 'hero' : p.slot === 'armor' ? DRESS[job]?.armor : DRESS[p.job || job]?.id))] }); // icon、col = 圖還沒載好時的 16×16 小圖；at = 在 sprites/gear/icons.webp 的 [第幾欄, 第幾列]
 
@@ -49,7 +55,7 @@ export const ICON = { url: './sprites/gear/icons.webp', size: 72, cols: SETS.len
 export function outfit(g, job) { // 目前穿著要疊的圖：{ 圖層: 圖名 }。行旅套就是職業原本的衣服，只有披風和劍行者的頭帶另外有圖
   const D = DRESS[job], o = {}; if (!D) return o; for (const s of ['weapon', 'head', 'armor', 'cloak', 'shoes']) { const p = wornOf(g, s); if (!p || (s === 'weapon' && p.job !== job) || (p.set === 'travel' && s !== 'cloak' && !(s === 'head' && job === 'sword'))) continue; o[s] = `${s}_${p.set}_${s === 'head' ? D.head : D.id}`; } return o;
 }
-export const levelOf = p => setOf(p).lv;
+export const levelOf = (p, job) => { const s = setOf(p); return s.stage && s.stage <= stageOf(job) && SETS.find(x => x.stage === s.stage) === s ? 1 : s.lv; }; // 這個職業幾級能穿
 export const matOf = p => p.slot === 'weapon' ? 'blade' : 'plate';
 export function valueOf(p) { // 這件的主要數值
   const s = setOf(p); if (p.slot === 'charm') return s[p.kind]; const [a, b] = s[p.slot]; return Math.round((a + b * (p.r + Math.max(0, p.r - s.safe) * .5)) * (WEAPONS[p.job]?.boost || 1));
@@ -59,7 +65,7 @@ export const textOf = p => p.slot === 'charm' ? CHARMS[p.kind].text(valueOf(p)) 
 /* ========== 背包 ==========  g = { bag: [裝備], worn: { 部位: 編號 }, mats: { blade, plate }, day: { d, dungeon, boss }, gift 送過幾次材料, cards 還沒插的卡, dex 圖鑑, hunt 副本要打的怪, pull 可以拆卡到什麼時候, next } */
 export const wornOf = (g, slot) => g.bag.find(p => p.id === g.worn[slot]);
 export const isWorn = (g, p) => g.worn[p.slot] === p.id;
-export const canWear = (p, job, lv) => levelOf(p) <= lv && (p.slot !== 'weapon' || p.job === job);
+export const canWear = (p, job, lv) => levelOf(p, job) <= lv && (p.slot !== 'weapon' || p.job === job);
 export const NONE = { atk: 0, def: 0, hp: 0, exp: 0, mat: 0, heal: 0, crit: 0, critDmg: 0, phys: 0, magic: 0, all: 0, foe: 0, sp: 0, cool: 0, hpUp: 0, guard: 0, foeGuard: 0, dodge: 0 };
 export function total(g, job) { // 穿著的加起來；別的職業的武器不算
   const t = { ...NONE }; for (const s in SLOTS) { const p = wornOf(g, s); if (!p || (s === 'weapon' && p.job !== job)) continue; t[s === 'charm' ? p.kind : SLOTS[s].stat] += valueOf(p); addTo(t, p.c); } return t;
@@ -92,18 +98,21 @@ export const next = p => ({ ...p, r: p.r + 1 }); // 下一級的樣子，用來�
 export const worth = p => ({ [matOf(p)]: 1 + Math.floor(p.used / 2) }); // 1 顆材料，加上強化用掉的一半
 export function addMats(g, m) { for (const k in m) g.mats[k] = (g.mats[k] || 0) + m[k]; }
 export function salvage(g, p) { if (!g.bag.includes(p) || isWorn(g, p) || p.lock) return null; g.bag.splice(g.bag.indexOf(p), 1); const m = worth(p); addMats(g, m); toBag(g, p); return m; }
-// 可以放心一次分解的：沒穿、沒鎖、沒強化過、沒插卡，數值和卡片格都沒有比穿著的好，也不是別的職業的武器
+// 可以放心一次分解的：沒穿、沒鎖、沒強化過、沒插卡，數值和卡片格都沒有比穿著的好，別的職業的武器只算比較舊的那幾套
 export function junk(g, job, lv) {
   const keep = new Set(); for (const s in SLOTS) { const l = g.bag.filter(p => p.slot === s && promising(g, p, job, lv)).sort((a, b) => tier(b) - tier(a) || b.n - a.n); if (l[0]) keep.add(l[0]); } // 強化後會更好的，每個部位留一件
-  return g.bag.filter(p => { if (keep.has(p)) return false; if (isWorn(g, p) || p.lock || p.r || p.c.length) return false; if (p.slot === 'weapon' && p.job !== job) return p.job === 'novice'; const w = wornOf(g, p.slot); if (!w || !canWear(w, job, lv) || !canWear(p, job, lv)) return false; return (p.slot !== 'charm' || p.kind === w.kind) && valueOf(p) <= valueOf(w) && p.n <= w.n; });
+  return g.bag.filter(p => { if (keep.has(p)) return false; if (isWorn(g, p) || p.lock || p.r || p.c.length) return false; if (p.slot === 'weapon' && p.job !== job) return stageOf(p.job) < stageOf(job) || tier(p) < SETS.indexOf(setFor(job, lv)); const w = wornOf(g, p.slot); if (!w || !canWear(w, job, lv) || !canWear(p, job, lv)) return false; return (p.slot !== 'charm' || p.kind === w.kind) && valueOf(p) <= valueOf(w) && p.n <= w.n; });
 }
 
 /* ---------- 掉落 ---------- */
 const roll = (w, rnd) => { let r = rnd(), i = 0; while (i < w.length - 1 && (r -= w[i]) >= 0) i++; return i; }, pick = (l, rnd) => l[Math.floor(rnd() * l.length)];
-function put(g, p) { // 放進背包；滿了就分解最差的一件。回傳 { got, broke }
-  g.bag.push(p); if (g.bag.length <= BAG) return { got: p }; const free = g.bag.filter(q => !isWorn(g, q) && !q.lock && !q.r && !q.c.length).sort((a, b) => tier(a) - tier(b) || a.n - b.n || a.id - b.id)[0] || p; const m = worth(free); g.bag.splice(g.bag.indexOf(free), 1); addMats(g, m); return { got: free === p ? null : p, broke: free };
+function put(g, p, job) { // 放進背包；滿了就分解最差的一件，先挑別的職業的武器。回傳 { got, broke }
+  g.bag.push(p); if (g.bag.length <= BAG) return { got: p }; const off = q => q.slot === 'weapon' && q.job !== job, free = g.bag.filter(q => !isWorn(g, q) && !q.lock && !q.r && !q.c.length).sort((a, b) => off(b) - off(a) || tier(a) - tier(b) || a.n - b.n || a.id - b.id)[0] || p; const m = worth(free); g.bag.splice(g.bag.indexOf(free), 1); addMats(g, m); return { got: free === p ? null : p, broke: free };
 }
-function dropGear(g, D, job, lv, rnd) { const slot = pick(Object.keys(SLOTS), rnd); return put(g, make(g, slot, setAt(lv).id, job, roll(slot === 'weapon' ? D.cards.weapon : D.cards.other, rnd), pick(Object.keys(CHARMS), rnd))); }
+function dropGear(g, D, job, lv, rnd) {
+  const slot = pick(Object.keys(SLOTS), rnd), others = D === DROP.road && slot === 'weapon' ? peers(job) : [], who = others.length && rnd() < DROP.other ? pick(others, rnd) : job;
+  return put(g, make(g, slot, setFor(job, lv).id, who, roll(slot === 'weapon' ? D.cards.weapon : D.cards.other, rnd), pick(Object.keys(CHARMS), rnd)), job);
+}
 // 路上打倒一隻：回傳 null 或 { got, broke, mats }
 export function roadDrop(g, job, lv, rnd = Math.random) {
   const D = DROP.road, f = D.early.find(e => lv <= e[0])[1], up = (1 + total(g, job).mat) * f, mats = {}; for (const k in MATS) if (rnd() < D[k] * up) mats[k] = 1; const gear = rnd() < D.gear * f ? dropGear(g, D, job, lv, rnd) : null;
@@ -117,7 +126,7 @@ export const left = (g, kind, d = today()) => DROP.perDay - (g.day.d === d ? g.d
 export function prize(g, kind, job, lv, rnd = Math.random, d = today()) {
   if (g.day.d !== d) g.day = { d, dungeon: 0, boss: 0 }; if (g.day[kind] >= DROP.perDay) return null; g.day[kind]++; const D = DROP[kind], mats = { ...D.mats }; addMats(g, mats); return { ...dropGear(g, D, job, lv, rnd), mats };
 }
-export const give = (g, { slot, n = 0 }, job, lv) => put(g, make(g, slot, setAt(lv).id, job, n, 'exp')); // 目標的獎勵：指定部位和卡片格
+export const give = (g, { slot, n = 0 }, job, lv) => put(g, make(g, slot, setFor(job, lv).id, job, n, 'exp'), job); // 目標的獎勵：指定部位和卡片格
 export const sample = (g, kind, job, lv) => { const mats = { ...DROP[kind].mats }; addMats(g, mats); return { ...dropGear(g, DROP[kind], job, lv, Math.random), mats }; }; // 測試面板用，不算每天的次數
 
 /* ---------- 送裝備、讀存檔 ---------- */
@@ -127,7 +136,7 @@ export function fresh(job, lv, ready) { // ready：試玩等級用，直接強�
 // 換職業後手上的武器不能用：先找背包裡能用的，都沒有就送一把。回傳送的那把
 export function fitWeapon(g, job, lv) {
   const w = wornOf(g, 'weapon'); if (w && canWear(w, job, lv)) return null; const own = g.bag.filter(p => p.slot === 'weapon' && canWear(p, job, lv)).sort((a, b) => valueOf(b) - valueOf(a) || b.n - a.n)[0]; if (own) { g.worn.weapon = own.id; return null; }
-  const p = make(g, 'weapon', setAt(lv).id, job, 0); g.bag.push(p); g.worn.weapon = p.id; return p;
+  const p = make(g, 'weapon', setFor(job, lv).id, job, 0); g.bag.push(p); g.worn.weapon = p.id; return p;
 }
 const int = (v, a, b) => Math.min(b, Math.max(a, Math.floor(+v) || 0));
 export function restore(old, job, lv) { // 讀存檔；沒有裝備的舊存檔送一套，怪怪的資料修正或丟掉

@@ -109,7 +109,7 @@ function got(d) { // 撿到東西：旁邊跳一行小字，不擋畫面
   if (!d) return; for (const s of namesOf(d)) keep(...s); if (d.card) { loot('card', C.colorOf(d.card), C.cardName(d.card)); toast(`拿到${C.cardName(d.card)}！`); sfx.level(); } lines(d); saveHero(); bagPage?.mark(); bagPage?.draw();
 }
 const namesOf = d => [...(d.card ? [[C.cardName(d.card), 1]] : []), ...(d.got ? [[G.nameOf(d.got) + holes(d.got), 1]] : []), ...Object.entries(d.mats || {}).map(([k, n]) => [G.MATS[k].name, n])], keep = (s, n) => { if (trip) trip.loot[s] = (trip.loot[s] || 0) + n; }, listOf = d => namesOf(d).map(([s, n]) => n > 1 ? `${s} ×${n}` : s).join('、');
-function lines(d) { const line = (p, a, z = '') => { loot('', null, a + G.nameOf(p) + holes(p) + z, p); }; if (d.got) line(d.got, ''); for (const k in d.mats) loot(G.MATS[k].icon, null, `${G.MATS[k].name} +${d.mats[k]}`); if (d.broke) line(d.broke, '背包滿了，', ' 已分解'); }
+function lines(d) { const line = (p, a, z = '') => { loot('', null, a + G.nameOf(p) + holes(p) + (p.slot === 'weapon' && p.job !== hero.job ? `（${JOBS[p.job].name}用）` : '') + z, p); }; if (d.got) line(d.got, ''); for (const k in d.mats) loot(G.MATS[k].icon, null, `${G.MATS[k].name} +${d.mats[k]}`); if (d.broke) line(d.broke, '背包滿了，', ' 已分解'); }
 const fit = () => { const p = G.fitWeapon(gear, hero.job, P.lv); if (p) toast(`送你一把${G.nameOf(p)}`); };
 let real = null; // 試玩別的角色等級時，記住原本的等級、經驗和裝備；存檔只存原本的
 const saveHero = () => save({ rate: RATE, lv: (real || P).lv, exp: (real || P).exp, ...hero, ...G.pack(real?.gear || gear) });
@@ -132,7 +132,7 @@ let dressing = false;
 async function wear(j, effect) { // 先把圖載好再換，避免閃爍
   if (dressing) return false; dressing = true; try { await loadSprites(Object.values(JOBS[j].layers)); if (!effect()) return false; dress(); fit(); refresh(true); saveHero(); page?.draw(); bagPage?.draw(); return true; } catch (e) { console.warn(e); toast('角色圖載入失敗，請檢查網路'); return false; } finally { dressing = false; }
 }
-const changeJob = async j => { if (await wear(j, () => J.change(hero, j))) { page.open(false); levelFx(); toast(`轉職成功！你是${job().name}了`, '職業升級拿技能點，學主動技能和大招'); } };
+const changeJob = async j => { if (await wear(j, () => J.change(hero, j))) { page.open(false); levelFx(); toast(`轉職成功！你是${job().name}了`, `開始掉${G.setFor(j, P.lv).name}裝備。職業升級拿技能點，學主動技能和大招`); } };
 const testJob = j => wear(j, () => { hero.trial = null; hero.pass = false; if (j !== 'novice') hero.prog.novice = { lv: JOBS.novice.max, exp: 0 }; hero.job = j; hero.prog[j] ??= { lv: 1, exp: 0 }; return true; }).then(ok => ok && toast('換成' + job().name));
 function testLevel(n) { const p = hero.prog[hero.job]; if (p.lv >= job().max) return toast('職業等級已滿'); p.lv = Math.min(job().max, p.lv + n); p.exp = 0; saveHero(); page.mark(); buttons(); toast(`${job().name} 職業 ${p.lv} 級，剩 ${J.points(hero)} 點`); }
 async function portrait(j, cv, big = 1) { // 技能頁的職業預覽
@@ -148,7 +148,7 @@ function gainExp(n) {
   P.exp += n; if (P.lv >= TUNE.maxLv) P.exp = Math.min(P.exp, need(P.lv) - 1); if (P.exp < need(P.lv)) return saveHero(); const lv0 = P.lv; while (P.lv < TUNE.maxLv && P.exp >= need(P.lv)) { P.exp -= need(P.lv); P.lv++; } loadKinds(); refresh(true); saveHero(); toast(`升級了！ Lv ${P.lv}`, news(lv0)); levelFx();
 }
 function news(lv0) { // 升級帶來什麼：數值、新裝備、新怪
-  const n = P.lv - lv0, s = G.setAt(P.lv), a = odds(lv0), k = ROAD.filter((K, i) => a[i] < .06 && odds()[i] >= .06); return [`攻擊 +${Math.round(TUNE.atk * 100 * n)}、體力 +${TUNE.hpUp * n}`, s.lv > lv0 ? `可以穿${s.name}裝備了` : '', k.length ? `開始遇到${k.map(K => K.name).join('、')}` : ''].filter(Boolean).join('，');
+  const n = P.lv - lv0, s = G.setFor(hero.job, P.lv), a = odds(lv0), k = ROAD.filter((K, i) => a[i] < .06 && odds()[i] >= .06); return [`攻擊 +${Math.round(TUNE.atk * 100 * n)}、體力 +${TUNE.hpUp * n}`, s !== G.setFor(hero.job, lv0) ? `開始掉${s.name}裝備` : '', k.length ? `開始遇到${k.map(K => K.name).join('、')}` : ''].filter(Boolean).join('，');
 }
 function levelFx() {
   sfx.level();
