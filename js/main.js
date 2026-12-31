@@ -17,6 +17,7 @@ import * as J from './jobs.js';
 import { drawIcon } from './icons.js';
 import { initSkills } from './skill-ui.js';
 import * as G from './gear.js';
+import * as C from './cards.js';
 import { initGear, initBackup, holes } from './gear-ui.js';
 const { JOBS, SKILLS, JOB_EXP } = J;
 
@@ -57,7 +58,7 @@ function tough(K, lv) {
   const F = TUNE.foe, H = F.harder, up = P.lv - 1, [h] = along(H.hp, P.lv), [d] = along(H.dmg, P.lv); if (K.boss) return [K.hp * h * (1 + up * F.bossUp.hpUp), K.dmg * d * (1 + up * F.bossUp.dmgUp)]; if (quest) return [K.hp * F.spot.hp * h * (1 + up * F.spot.hpUp), K.dmg * F.spot.dmg * d * (1 + up * F.spot.dmgUp)];
   const [hp, dmg] = along(F.road, lv), [k] = along(H.road, lv); return [K.hp * hp * k, K.dmg * dmg * k];
 }
-function pickKind() { const w = odds().map((x, i) => batches[ROAD[i].img] ? x : 0), n = w.reduce((a, b) => a + b, 0); let r = Math.random() * n, i = 0; while (i < w.length - 1 && (r -= w[i]) > 0) i++; return n ? ROAD[i] : null; }
+function pickKind() { if (quest?.hunt) return batches[quest.hunt.img] ? quest.hunt : null; const w = odds().map((x, i) => batches[ROAD[i].img] ? x : 0), n = w.reduce((a, b) => a + b, 0); let r = Math.random() * n, i = 0; while (i < w.length - 1 && (r -= w[i]) > 0) i++; return n ? ROAD[i] : null; }
 function spawnEnemy(boss = false) { // 王不會隨機出現，留給「走到定點」觸發
   const st = world === street, px = st ? P.pos.x : clamp(P.pos.x, -9, 9), pz = st ? P.pos.z : Math.max(P.pos.z, 12), K = boss ? BOSS : pickKind(); let x, z, t = 0; if (!K) return null;
   do { const a = R(0, 6.283), r = st ? R(3.5, 8.5) : R(5, 11); x = px + Math.cos(a) * r; z = pz + Math.sin(a) * r; } while (++t < 40 && !world.canSpawn(x, z, K.r + .2));
@@ -72,36 +73,37 @@ function hitFx(x, y, z, dx, dz, heavy, crit, col = [1, .95, .7]) {
 }
 const endWarn = e => { if (e.warn) { e.warn.on = false; e.warn.o.visible = false; e.warn = null; } };
 function hurtEnemy(e, mul, o) {
-  if (e.st === 'dead' || e.alpha < .5) return false; const crit = Math.random() < (o.crit ?? .2) + critUp(), dmg = Math.round(R(88, 124) * mul * power(o) * (crit ? 1.9 : 1)); e.hp -= dmg; e.aggro = true; e.seen = 4;
+  if (e.st === 'dead' || e.alpha < .5) return false; const crit = Math.random() < (o.crit ?? .2) + critUp(), dmg = Math.round(R(88, 124) * mul * power(o) * cardUp(e) * (crit ? 1.9 + worn.critDmg : 1)); e.hp -= dmg; e.aggro = true; e.seen = 4;
   let dx = e.pos.x - o.x, dz = e.pos.z - o.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; if (o.dir !== undefined) { dx = dx * .5 + Math.sin(o.dir) * .5; dz = dz * .5 + Math.cos(o.dir) * .5; }
   const h = (e.K.boss ? 1.3 : .7) + e.y; hitFx(e.pos.x - dx * .2, h, e.pos.z - dz * .2, dx, dz, o.heavy, crit, e.K.col); nums.add(e.pos.x, h + (e.K.boss ? 1.2 : .7), e.pos.z, dmg, crit ? 'crit' : 'hit');
   const firm = e.grit > 0 && (e.K.boss || !o.heavy), w = e.K.boss ? .2 : (e.st === 'atk' || firm) && !o.heavy ? .3 : 1; e.vel.x = dx * o.knock * w; e.vel.z = dz * o.knock * w; if (o.pop && w === 1) e.vy = o.pop * R(.85, 1.15);
-  e.flash = 1; e.sq = 1; combo++; comboT = 2.4; P.sp = Math.min(100, P.sp + (o.gain ?? 2.2)); stop(o.stop * (crit ? 1.35 : 1)); shake(o.shake * (crit ? 1.25 : 1)); sfx.hit(o.heavy); if (crit) sfx.crit();
+  e.flash = 1; e.sq = 1; combo++; comboT = 2.4; P.sp = Math.min(100, P.sp + (o.gain ?? 2.2) * (1 + worn.sp)); stop(o.stop * (crit ? 1.35 : 1)); shake(o.shake * (crit ? 1.25 : 1)); sfx.hit(o.heavy); if (crit) sfx.crit();
   const cb = $('combo'); cb.style.opacity = 1; cb.firstElementChild.textContent = combo; if (!CALM) cb.firstElementChild.animate([{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 150, easing: 'steps(3)' });
   if (e.hp <= 0) killEnemy(e, dx, dz, o); else if (!firm && ((!e.K.boss && e.st !== 'atk') || o.heavy)) { /* 怪物出手時只有重擊能打斷；剛被打斷過的會撐住 */ endWarn(e); e.grit = e.K.boss ? TUNE.foe.bossGrit : TUNE.foe.grit; e.st = 'hurt'; e.t = 0; e.stun = o.heavy ? .7 : .38; e.yaw = Math.atan2(-dx, -dz); }
   if (e.st !== 'dead') { if (o.slow) e.slow = o.slow; if (o.poison) e.poison = { v: o.poison, t: 5, n: .5 }; if (o.normal && Math.random() < sk('t_double')) hurtEnemy(e, mul, { ...o, normal: false, stop: 0, shake: 0, x: o.x, z: o.z }); } return true;
 }
 // 中毒：每半秒扣一次血，不會打斷動作
-function poisonTick(e, dt) { const p = e.poison; p.t -= dt; if ((p.n -= dt) <= 0) { p.n += .5; const dmg = Math.round(106 * p.v * .5 * power({})); e.hp -= dmg; e.seen = 4; nums.add(e.pos.x, 1.2 + e.y, e.pos.z, dmg, 'poison'); for (let i = 0; i < 3; i++) fx.p.add({ x: e.pos.x + R(-.3, .3), y: R(.3, .9), z: e.pos.z + R(-.3, .3), vy: R(.6, 1.4), s0: .1, s1: .04, life: .5, type: GLOW, r: .5, gr: 1, b: .3 }); if (e.hp <= 0) return killEnemy(e, 0, 1, { knock: 1 }); } if (p.t <= 0) e.poison = null; }
+function poisonTick(e, dt) { const p = e.poison; p.t -= dt; if ((p.n -= dt) <= 0) { p.n += .5; const dmg = Math.round(106 * p.v * .5 * power({}) * cardUp(e)); e.hp -= dmg; e.seen = 4; nums.add(e.pos.x, 1.2 + e.y, e.pos.z, dmg, 'poison'); for (let i = 0; i < 3; i++) fx.p.add({ x: e.pos.x + R(-.3, .3), y: R(.3, .9), z: e.pos.z + R(-.3, .3), vy: R(.6, 1.4), s0: .1, s1: .04, life: .5, type: GLOW, r: .5, gr: 1, b: .3 }); if (e.hp <= 0) return killEnemy(e, 0, 1, { knock: 1 }); } if (p.t <= 0) e.poison = null; }
 function killEnemy(e, dx, dz, o) {
   endWarn(e); e.st = 'dead'; e.t = 0; kills++; if (e.K.bone) sfx.bone(); else sfx.pop(); const w = e.K.boss ? .4 : 1; e.vel.x = dx * Math.max(o.knock * 1.3, 6) * w; e.vel.z = dz * Math.max(o.knock * 1.3, 6) * w; e.vy = Math.max(o.pop || 0, 3.5) * w; e.yaw = Math.atan2(-dx, -dz);
   for (let i = 0; i < 6; i++) fx.p.add({ x: e.pos.x, y: .6, z: e.pos.z, vx: R(-2, 2), vz: R(-2, 2), vy: R(1, 4), drag: 2, g: -1.5, s0: .13, s1: .05, t: -R(.2, .5), life: R(.5, 1), type: GLOW, r: 1, gr: .95, b: .6 });
-  if (e.K.boss) { stop(.2); slowT = .5; shake(.8); P.sp = 100; } gainExp(expOf(e) * (1 + worn.exp)); gainJob(JOB_EXP.kill + (e.K.boss ? JOB_EXP.boss : 0)); if (e.quest) questKill(e); else if (!e.K.boss) got(G.roadDrop(gear, hero.job, P.lv));
+  if (e.K.boss) { stop(.2); slowT = .5; shake(.8); P.sp = 100; } const card = C.cardDrop(gear, e.K.img, !!e.quest); gainExp(expOf(e) * (1 + worn.exp)); gainJob(JOB_EXP.kill + (e.K.boss ? JOB_EXP.boss : 0)); if (e.quest) questKill(e); else if (!e.K.boss) got(G.roadDrop(gear, hero.job, P.lv)); if (card) got({ card: e.K.img });
 }
 const need = TUNE.need, expOf = e => { const [k, a, b] = TUNE.foe.expDiff; return e.K.boss ? e.K.exp : Math.round(e.K.exp * clamp(1 + k * (e.lv - P.lv), a, b)); };
 /* ---------- 職業和技能（規則在 jobs.js） ---------- */
 let hero = J.fresh(), page = null; const sk = id => J.value(hero, id), job = () => JOBS[hero.job];
 const MASTER = { sword: 's_master', thief: null, mage: 'm_master' }, BODY = { sword: 's_body' };
 const power = o => P.atk * (1 + (MASTER[hero.job] ? sk(MASTER[hero.job]) : 0) + (o.normal ? sk('n_combo') : 0));
-const critUp = () => hero.job === 'thief' && ['walk', 'run'].includes(pace.state(time).level?.id) ? sk('t_light') : 0;
+const critUp = () => (hero.job === 'thief' && ['walk', 'run'].includes(pace.state(time).level?.id) ? sk('t_light') : 0) + worn.crit;
+const cardUp = e => 1 + worn.all + (job().magic ? worn.magic : worn.phys) + (e.quest || e.K.boss ? worn.foe : 0); // 卡片讓傷害乘幾倍
 function refresh(full) { // 等級、職業或被動技能改變後，重算攻擊和體力
-  const old = P.maxHp; worn = G.total(gear, hero.job); P.atk = 1 + TUNE.atk * (P.lv - 1) + worn.atk / 100; P.maxHp = Math.round((TUNE.hp + TUNE.hpUp * (P.lv - 1) + worn.hp) * (job().hp || 1) * (1 + sk('n_body') + (BODY[hero.job] ? sk(BODY[hero.job]) : 0))); if (full) P.hp = P.maxHp; else P.hp = clamp(P.hp / old * P.maxHp, P.st === 'dead' ? 0 : 1, P.maxHp); bagPage?.mark();
+  const old = P.maxHp; worn = G.total(gear, hero.job); P.atk = 1 + TUNE.atk * (P.lv - 1) + worn.atk / 100; P.maxHp = Math.round((TUNE.hp + TUNE.hpUp * (P.lv - 1) + worn.hp) * (job().hp || 1) * (1 + sk('n_body') + (BODY[hero.job] ? sk(BODY[hero.job]) : 0) + worn.hpUp)); if (full) P.hp = P.maxHp; else P.hp = clamp(P.hp / old * P.maxHp, P.st === 'dead' ? 0 : 1, P.maxHp); bagPage?.mark();
 }
 /* ---------- 裝備（規則在 gear.js） ---------- */
-let gear = null, worn = { atk: 0, def: 0, hp: 0, exp: 0, mat: 0, heal: 0 }, bagPage = null; // worn = 穿著的加起來
+let gear = null, worn = G.NONE, bagPage = null; // worn = 穿著的裝備和卡片加起來
 function loot(icon, col, s) { const b = $('loot'), d = document.createElement('div'), c = document.createElement('canvas'); drawIcon(c, icon, col); d.append(c, s); b.append(d); while (b.children.length > 4) b.firstChild.remove(); d.animate([{ opacity: 0 }, { opacity: 1, offset: .06 }, { opacity: 1, offset: .85 }, { opacity: 0 }], { duration: 3200 }).onfinish = () => d.remove(); }
 function got(d) { // 撿到東西：旁邊跳一行小字，不擋畫面
-  if (!d) return; const line = (p, a, z = '') => { const L = G.lookOf(p); loot(L.icon, L.col, a + G.nameOf(p) + holes(p) + z); }; if (d.got) line(d.got, ''); for (const k in d.mats) loot(G.MATS[k].icon, null, `${G.MATS[k].name} +${d.mats[k]}`); if (d.broke) line(d.broke, '背包滿了，', ' 已分解'); saveHero(); bagPage?.mark(); bagPage?.draw();
+  if (!d) return; if (d.card) { loot('card', C.colorOf(d.card), C.cardName(d.card)); toast(`拿到${C.cardName(d.card)}！`); sfx.level(); } const line = (p, a, z = '') => { const L = G.lookOf(p); loot(L.icon, L.col, a + G.nameOf(p) + holes(p) + z); }; if (d.got) line(d.got, ''); for (const k in d.mats) loot(G.MATS[k].icon, null, `${G.MATS[k].name} +${d.mats[k]}`); if (d.broke) line(d.broke, '背包滿了，', ' 已分解'); saveHero(); bagPage?.mark(); bagPage?.draw();
 }
 const fit = () => { const p = G.fitWeapon(gear, hero.job, P.lv); if (p) toast(`送你一把${G.nameOf(p)}`); };
 let real = null; // 試玩別的角色等級時，記住原本的等級、經驗和裝備；存檔只存原本的
@@ -179,9 +181,11 @@ const MAPS = [
 /* ---------- 走到定點 → 王、副本、特殊事件 ---------- */
 let quest = null, places = null, homeT = 0;
 function arrive(p) {
-  if (p.event === 'treasure') { P.hp = P.maxHp; P.sp = 100; const { x, z } = P.pos; fx.pl.add({ mode: CIRCLE, x, z, size: 3, life: 1.6, color: 0xffe27a, gain: 1, follow: P.pos }); for (let i = 0; i < 30; i++) fx.p.add({ x: x + R(-1.2, 1.2), z: z + R(-1.2, 1.2), y: .1, vy: R(2, 4), s0: .13, s1: .06, t: -i * .02, life: .9, type: i % 4 ? GLOW : STAR, r: 1, gr: .92, b: .5 }); sfx.level(); toast(`體力全滿，經驗 +${p.exp}`); gainExp(p.exp); gainJob(JOB_EXP.treasure); if (J.ready(hero) && !hero.pass) { hero.pass = true; saveHero(); page.mark(); page.draw(); toast('可以轉職了！按「技能」選職業'); } return; }
+  if (p.event === 'treasure') { P.hp = P.maxHp; P.sp = 100; const { x, z } = P.pos; fx.pl.add({ mode: CIRCLE, x, z, size: 3, life: 1.6, color: 0xffe27a, gain: 1, follow: P.pos }); for (let i = 0; i < 30; i++) fx.p.add({ x: x + R(-1.2, 1.2), z: z + R(-1.2, 1.2), y: .1, vy: R(2, 4), s0: .13, s1: .06, t: -i * .02, life: .9, type: i % 4 ? GLOW : STAR, r: 1, gr: .92, b: .5 }); sfx.level(); toast(`體力全滿，經驗 +${p.exp}`); gear.pull = Date.now() + C.PULL * 1000; if (gear.bag.some(q => q.c.length)) toast('10 分鐘內可以到「裝備」拆卡片'); bagPage.draw(); gainExp(p.exp); gainJob(JOB_EXP.treasure); if (J.ready(hero) && !hero.pass) { hero.pass = true; saveHero(); page.mark(); page.draw(); toast('可以轉職了！按「技能」選職業'); } return; }
   enterWorld(town, 0, 10); input.auto = true; $('auto').setAttribute('aria-pressed', true);
-  quest = { p, left: p.event === 'boss' ? 1 : p.count, kills: 0, total: p.event === 'boss' ? 1 : p.count, t: 1.2 };
+  const hunt = p.event === 'dungeon' ? C.huntOf(gear, P.lv) : null;
+  quest = { p, hunt, left: p.event === 'boss' ? 1 : p.count, kills: 0, total: p.event === 'boss' ? 1 : p.count, t: 1.2 };
+  if (hunt && !batches[hunt.img]) { const q = quest; loadSprites([hunt.img]).then(() => addBatch(hunt.img)).catch(() => { q.hunt = null; }); } // 選的怪太低等時圖還沒載入，載不到就打平常的怪
 }
 function updateQuest(dt) { // 一次放幾隻，打完再補，直到全部打倒
   if (homeT > 0 && (homeT -= dt) <= 0) goHome(); if (!quest) return; quest.t -= dt; const boss = quest.p.event === 'boss', up = enemies.filter(e => e.quest && e.st !== 'dead').length;
@@ -249,7 +253,7 @@ function blast(x, z, dmg) { // 大招落地：劍行者和術行者共用
   stop(.17); slowT = .3; shake(1); area(x, z, TUNE.ult.range, { dmg, knock: 12, pop: 9, stop: .17, shake: 1, heavy: true, crit: .6, gain: .4 });
 }
 function updatePlayer(dt) {
-  P.auto = input.auto && P.st !== 'dead'; if (P.auto) autoPlay(); P.t += dt; P.inv -= dt; P.aid -= dt; const cool = dt * (1 + (sk('m_calm') && !['still', 'car'].includes(pace.state(time).mode) ? sk('m_calm') : 0)); for (const k in P.cd) P.cd[k] -= cool; if (P.chain > 0) P.chain -= dt; const st = P.st, w = want(), press = input.press; let mx = 0, mz = 0;
+  P.auto = input.auto && P.st !== 'dead'; if (P.auto) autoPlay(); P.t += dt; P.inv -= dt; P.aid -= dt; const cool = dt * (1 + (sk('m_calm') && !['still', 'car'].includes(pace.state(time).mode) ? sk('m_calm') : 0) + worn.cool); for (const k in P.cd) P.cd[k] -= cool; if (P.chain > 0) P.chain -= dt; const st = P.st, w = want(), press = input.press; let mx = 0, mz = 0;
   if (P.st !== 'dead' && !enemies.some(e => e.aggro)) P.hp = Math.min(P.maxHp, P.hp + P.maxHp * (P.tired ? TUNE.foe.tired.heal : TUNE.foe.heal) * dt); if (P.tired && P.hp >= P.maxHp * TUNE.foe.tired.until) { P.tired = false; toast('體力恢復了，繼續走吧'); }
   const act = can => { // 大招和位移技能可以打斷普通攻擊，其他的要等這一下打完
     if (P.st === 'dead') return true; const busy = st === 'ult' || (st === 'spin' && P.spin.flurry) || (st === 'cast' && P.cast.reach === 9); if (press.ult > 0 && ultId && !busy) { if (useSkill(ultId)) { press.ult = 0; return true; } }
@@ -286,7 +290,7 @@ function pickFrame() { // 目前該顯示哪個動作、第幾格
   else if (s === 'dash') set('dash', Math.min(3, P.t / .08 | 0)); else if (s === 'ult') { const k = P.t / P.hitAt, h = A.atk4.hit; set('atk4', k < 1 ? k < .75 ? 0 : Math.min(h - 1, 1 + ((k - .75) / .25 * (h - 1) | 0)) : Math.min(7, h + ((P.t - P.hitAt) / .07 | 0))); } else if (s === 'hurt') set('hurt', Math.min(2, P.t / .11 | 0)); else set('dead', Math.min(5, P.t / .1 | 0));
 }
 function hurtPlayer(dmg, x, z) {
-  if (P.inv > 0 || P.st === 'dead') return; if (Math.random() < sk('t_dodge')) { P.inv = .35; ghosts.push({ x: P.pos.x, y: 0, z: P.pos.z, a: P.anim, i: P.f, yaw: P.yaw, t: 0 }); sfx.dash(); return; } dmg = Math.round(dmg * G.taken(worn.def) * (1 - sk('m_guard'))); P.hp -= dmg; if (P.hp > 0 && P.hp < P.maxHp * .3 && P.aid <= 0 && sk('n_aid')) { P.aid = 60; P.hp = Math.min(P.maxHp, P.hp + P.maxHp * sk('n_aid')); fx.pl.add({ mode: CIRCLE, x: P.pos.x, z: P.pos.z, size: 1.6, life: 1, color: 0x8cff9a, gain: 1, follow: P.pos }); toast('急救！'); } P.inv = .35; const l = Math.hypot(P.pos.x - x, P.pos.z - z) || 1; nums.add(P.pos.x, 2, P.pos.z, dmg, 'hurt'); P.flash = .8; shake(.32); sfx.hurt(); $('hurtv').animate([{ opacity: .8 }, { opacity: 0 }], { duration: 320 }); hitFx(P.pos.x, 1, P.pos.z, P.pos.x - x, P.pos.z - z, false, true, [1, .4, .35]); P.vel.set((P.pos.x - x) / l * 5, 0, (P.pos.z - z) / l * 5);
+  if (P.inv > 0 || P.st === 'dead') return; if (Math.random() < sk('t_dodge') + worn.dodge) { P.inv = .35; ghosts.push({ x: P.pos.x, y: 0, z: P.pos.z, a: P.anim, i: P.f, yaw: P.yaw, t: 0 }); sfx.dash(); return; } dmg = Math.round(dmg * G.taken(worn.def) * (1 - sk('m_guard')) * (1 - worn.guard - (world === street ? 0 : worn.foeGuard))); P.hp -= dmg; if (P.hp > 0 && P.hp < P.maxHp * .3 && P.aid <= 0 && sk('n_aid')) { P.aid = 60; P.hp = Math.min(P.maxHp, P.hp + P.maxHp * sk('n_aid')); fx.pl.add({ mode: CIRCLE, x: P.pos.x, z: P.pos.z, size: 1.6, life: 1, color: 0x8cff9a, gain: 1, follow: P.pos }); toast('急救！'); } P.inv = .35; const l = Math.hypot(P.pos.x - x, P.pos.z - z) || 1; nums.add(P.pos.x, 2, P.pos.z, dmg, 'hurt'); P.flash = .8; shake(.32); sfx.hurt(); $('hurtv').animate([{ opacity: .8 }, { opacity: 0 }], { duration: 320 }); hitFx(P.pos.x, 1, P.pos.z, P.pos.x - x, P.pos.z - z, false, true, [1, .4, .35]); P.vel.set((P.pos.x - x) / l * 5, 0, (P.pos.z - z) / l * 5);
   if (P.hp <= 0) { P.hp = 0; P.y = 0; endSpin(); setSt('dead'); txt($('dead'), world === street && !quest ? '沒體力了，先休息…' : '倒下了，馬上復活…'); $('dead').style.display = 'grid'; } else if (P.st === 'move') setSt('hurt');
 }
 function autoPlay() { // 自動：先走出城門，再找最近的怪
@@ -390,11 +394,12 @@ async function boot() {
   page = initSkills({ hero: () => hero, portrait, onChange: changeJob, onLearn: id => { if (!J.learn(hero, id)) return; refresh(); saveHero(); buttons(); page.mark(); sfx.ready(); }, onReset: () => { for (const j of J.active(hero)) J.reset(hero, j); refresh(); saveHero(); buttons(); page.mark(); } }); page.mark();
   const backup = initBackup({ toast, before: saveHero });
   bagPage = initGear({ sfx, calm: CALM, state: () => ({ g: gear, job: hero.job, lv: P.lv }), portrait, onBackup: () => { bagPage.open(false); backup.open(true); }, ...Object.fromEntries(Object.entries({
-    onWear: p => { G.wear(gear, p, hero.job, P.lv); sfx.ready(); }, onBest: () => { G.wearBest(gear, hero.job, P.lv); sfx.ready(); }, onLock: p => { p.lock = !p.lock; }, onRefine: p => G.refine(gear, p),
+    onWear: p => { G.wear(gear, p, hero.job, P.lv); sfx.ready(); }, onBest: () => { G.wearBest(gear, hero.job, P.lv); sfx.ready(); }, onLock: p => { p.lock = !p.lock; }, onRefine: p => G.refine(gear, p), onInsert: ([p, k]) => { if (C.insert(gear, p, k)) sfx.ready(); }, onPull: ([p, i]) => { if (C.pull(gear, p, i)) sfx.pop(); }, onHunt: k => { gear.hunt = gear.hunt === k ? '' : k; },
     onSalvage: l => { const n = { ...gear.mats }; l = l.filter(p => G.salvage(gear, p)); toast(`分解 ${l.length} 件：${Object.keys(G.MATS).filter(k => gear.mats[k] > n[k]).map(k => `${G.MATS[k].name} +${gear.mats[k] - n[k]}`).join('，')}`); },
   }).map(([k, f]) => [k, a => { const r = f(a); refresh(); saveHero(); return r; }])) }); bagPage.mark(); $('gearb').addEventListener('click', () => page.open(false)); $('skillb').addEventListener('click', () => bagPage.open(false));
   places.addTest('進度備份', '換手機、換瀏覽器或清除網站資料前，先存一份', [['匯出或匯入', () => backup.open(true)]]);
   places.addTest('裝備測試', '會直接改你的進度（試玩等級時不會）', [['掉一件（副本）', () => got(G.sample(gear, 'dungeon', hero.job, P.lv))], ['材料各 +20', () => { const m = { blade: 20, plate: 20 }; G.addMats(gear, m); got({ mats: m }); }], ['掉一件（王）', () => got(G.sample(gear, 'boss', hero.job, P.lv))]]);
+  places.addTest('卡片測試', '會直接改你的進度（試玩等級時不會）', [['每種卡 +1', () => { for (const k in C.CARDS) gear.cards[k] = (gear.cards[k] || 0) + 1; saveHero(); bagPage.mark(); toast('每種卡片 +1'); }], ['可以拆卡 10 分鐘', () => { gear.pull = Date.now() + C.PULL * 1000; saveHero(); toast('10 分鐘內可以拆卡片'); }]]);
   places.addTest('職業測試', '會直接改你的進度', [...Object.entries(JOBS).map(([j, o]) => [o.tag, () => testJob(j)]), ['職業 +1 級', () => testLevel(1)], ['職業滿級', () => testLevel(99)]]);
   places.addTest('角色等級試玩', '看不同等級會遇到什麼怪，不會存檔', [...[1, 10, 20, 25, 30, 40].map(n => [n + ' 級', () => testLv(n)]), ['回到原本', () => testLv(0)]]);
   // 先畫一次所有特效並產生陰影，避免第一次放招時卡頓；陰影是固定的，之後不再重算
@@ -402,6 +407,6 @@ async function boot() {
   const go = () => { if (running) return; initAudio(); running = true; const first = !gear.gift; if (first) { G.addMats(gear, G.STONES); gear.gift = 1; bagPage.draw(); } saveHero(); if (bag.gift) setTimeout(() => toast(`送你一套${G.setAt(P.lv).name}裝備，按「裝備」看看`), 2600); if (first) setTimeout(() => toast('送你強化材料，到「裝備」點一件來強化'), bag.gift ? 5200 : 2600); zoomT = 1; document.body.classList.remove('wait'); $('start').style.opacity = 0; $('start').style.pointerEvents = 'none'; setTimeout(() => $('start').remove(), 450); }; $('start').addEventListener('click', go);
   $('auto').addEventListener('click', () => { input.auto = !input.auto; $('auto').setAttribute('aria-pressed', input.auto); }); let snd = true; $('snd').addEventListener('click', () => { snd = !snd; setSound(snd); $('snd').setAttribute('aria-pressed', snd); }); $('north').addEventListener('click', () => { camT = Math.round(camYaw / 6.2832) * 6.2832; input.zoom = 1; });
   document.addEventListener('visibilitychange', () => suspend(document.hidden)); addEventListener('pointerdown', () => running && initAudio());
-  self.game = { J, G, get gear() { return gear; }, got, bagPage, save: { load, toCode, fromCode, replace, undo }, get hero() { return hero; }, testJob, testLevel, useSkill, changeJob, refresh, buttons, arrive, step, walked, setSim, pace, gps, loadMap, get street() { return street; }, where: () => world === street ? 'street' : 'town', quest: () => quest, spawnEnemy, odds, testLv, loadKinds, tough, ROAD, batches: () => Object.keys(batches), P, enemies, input, TUNE, renderer, world, go, turn: a => { camT = camYaw = a; }, info: () => ({ fps: Math.round(fps), quality, kills, combo, st: P.st, hp: P.hp, lv: P.lv, x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), n: enemies.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, town: world.tris, pace: pace.state(time).mode }) }; requestAnimationFrame(frame);
+  self.game = { J, G, C, get gear() { return gear; }, got, bagPage, save: { load, toCode, fromCode, replace, undo }, get hero() { return hero; }, testJob, testLevel, useSkill, changeJob, refresh, buttons, arrive, step, walked, setSim, pace, gps, loadMap, get street() { return street; }, where: () => world === street ? 'street' : 'town', quest: () => quest, spawnEnemy, odds, testLv, loadKinds, tough, ROAD, batches: () => Object.keys(batches), P, enemies, input, TUNE, renderer, world, go, turn: a => { camT = camYaw = a; }, info: () => ({ fps: Math.round(fps), quality, kills, combo, st: P.st, hp: P.hp, lv: P.lv, x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), n: enemies.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, town: world.tris, pace: pace.state(time).mode }) }; requestAnimationFrame(frame);
 }
 boot().catch(e => { console.error(e); $('go').lastElementChild.textContent = '載入失敗：' + e.message; });
