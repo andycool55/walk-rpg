@@ -1,40 +1,16 @@
 // 低多邊形小鎮：廣場、城門、城外草原。模型和像素貼圖全部用程式畫出來。
 import * as THREE from 'three';
+import { hash, vn, clamp01, ss, mix3, mul, stone, COB, RED, grain, grass, pixels, groundPixels, GROUND, GP, GX, GZ0, GZ1, roadX, POND, bedAt } from './ground-paint.js';
+export { stone, COB, RED, grain, grass, vn, clamp01, mix3 };
 
 export const BOUNDS = { x0: -15.5, x1: 15.5, z0: -16.5, z1: 34 }, GATE_Z = 4.6;
 let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), R = (a, b) => a + rnd() * (b - a);
-const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-export const vn = (x, y, p) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), w = a => ((a % p) + p) % p, h = (a, b) => hash(w(a), w(b)); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; };
-export const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v, ss = (a, b, v) => { v = clamp01((v - a) / (b - a)); return v * v * (3 - 2 * v); }, mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-export function paint(w, h, fn) { const c = canvas(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data; for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k += 4) { const p = fn(x, y); d[k] = p[0]; d[k + 1] = p[1]; d[k + 2] = p[2]; d[k + 3] = p[3] ?? 255; } g.putImageData(im, 0, 0); return c; }
+const put = (w, h, d) => { const c = canvas(w, h); c.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0); return c; };
+export const paint = (w, h, fn) => put(w, h, pixels(w, h, fn));
 export function tex(c, wrap = true) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 
 /* ---------- 貼圖（手繪感：細石、低彩度、帶髒污） ---------- */
-// 不規則石塊：n 有值時每 n 塊重複一次（無接縫）
-export function stone(x, y, size, lo, hi, n = 0) {
-  const gx = Math.floor(x / size), gy = Math.floor(y / size), w = v => n ? ((v % n) + n) % n : v; let a = 1e9, b = 1e9, id = 0, cx = 0, cy = 0;
-  for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const u = w(gx + i), v = w(gy + j), px = (gx + i + .5 + (hash(u, v) - .5) * .62 + (v & 1) * .3) * size, py = (gy + j + .5 + (hash(v + 99, u) - .5) * .45) * size, d = Math.hypot((x - px) * .86, y - py); if (d < a) { b = a; a = d; id = hash(u + 7, v + 3); cx = px; cy = py; } else if (d < b) b = d; }
-  const e = ss(0, size * .2, b - a), li = (cx - x + cy - y) / size, c = mix3(lo, hi, clamp01(.15 + id * .75 + li * .3 + (vn(x / 3, y / 3, n ? Math.round(n * size / 3) : 1e6) - .5) * .5)); c[0] += (id - .5) * 9; c[2] -= (id - .5) * 12; return mul(c, .5 + .5 * e + (e > .3 && e < .95 && li > .15 ? .1 : 0));
-}
-export const COB = [[150, 134, 113], [221, 207, 184]], RED = [[128, 101, 84], [186, 154, 130]], grain = (c, x, y, k) => { const v = (hash(x, y) - .5) * k; return [c[0] + v, c[1] + v, c[2] + v]; };
-export const grass = (x, y) => { const t = vn(x / 32, y / 32, 8) * .34 + vn(x / 8, y / 8, 32) * .26 + vn(x / 2, y / 4, 128) * .4, f = hash(x & 255, (y >> 1) & 127); let c = mix3([50, 74, 27], [130, 152, 60], ss(.22, .8, t)); if (f > .93) c = mix3(c, [176, 184, 96], .45); else if (f < .08) c = mul(c, .72); return c; }; // 每 256 像素重複
-const GP = 36, GX = 20, GZ0 = -24, GZ1 = 40; // 地面：每公尺 36 像素，一整張不重複
-const roadX = z => Math.sin((z - 6) * .2) * 2.6 * Math.min(1, Math.max(0, (z - 6) / 5));
-const POND = { x: 9.2, z: 21, r: 2.7 }, BED = { r0: 4.9, r1: 7, a: .4 }; // 廣場四個角的花圃
-const bedAt = (x, z) => { const r = Math.hypot(x, z + 8), a = Math.atan2(Math.abs(x), Math.abs(z + 8)) - Math.PI / 4; return Math.min(r - BED.r0, BED.r1 - r, (BED.a - Math.abs(a)) * r); }; // 花圃內為正
-function groundCanvas() {
-  const W = GX * 2 * GP, H = (GZ1 - GZ0) * GP, FL = [[236, 226, 208], [226, 178, 62], [205, 92, 78], [214, 140, 160], [150, 150, 206], [232, 150, 70]];
-  return paint(W, H, (x, y) => {
-    const wx = x / GP - GX, wz = y / GP + GZ0, n = vn(x / 13, y / 13, 1e6) - .5, n2 = vn(x / 60, y / 60, 1e6) - .5, n3 = vn(x / 150 + 9, y / 150, 1e6) - .5, r = Math.hypot(wx, wz + 8), e = n * .5 + n2 * .9;
-    const pv = wz < 6.4 ? Math.max(9.2 - r, 2.9 - Math.abs(wx) - (wz < -8 ? 9 : 0), 2.1 - Math.abs(wz + 8), wz < -14 ? 5.2 - Math.abs(wx) : -9) + e * .4 : -9;
-    let base; // 草和泥土柔和混在一起
-    { const g = mul(mix3(grass(x, y), [150, 142, 72], clamp01(n3 * 1.5 + .12)), 1 + n2 * .35), st = vn(x / 7, y / 2.2, 1e6), d = grain(mul(mix3([139, 113, 70], [201, 176, 124], clamp01(.5 + n * .7 + (st - .5) * .6)), 1 + n2 * .25), x, y, 12), dr = 1.45 - Math.abs(wx - roadX(wz)), dp = POND.r + .5 - Math.hypot(wx - POND.x, wz - POND.z), tw = wz < 4 ? vn(x / 40, y / 40, 1e6) * 2.6 - 1.75 : -9, dd = Math.max(wz > 5 ? dr : -9, dp, tw) + e * 1.3 + (hash(x >> 1, y >> 1) - .5) * .35; base = mix3(g, d, ss(-.05, .07, dd)); if (dd < -.02 && dd > -.34) base = mul(base, .74 + ss(-.02, -.34, dd) * .26); }
-    if (pv < 0) return base; const b = r < 8 ? bedAt(wx, wz) : -1;
-    if (b > .16) { const q = Math.floor(x / 4), v = Math.floor(y / 4), h = hash(q, v), k = Math.hypot(x % 4 - 1.5, y % 4 - 1.5); return h < .46 && k < 2.1 ? mul(FL[h * 13 | 0], k < 1 ? 1 : .8) : mul(grass(x, y), .72); } if (b > 0) { const q = (Math.atan2(wx, wz + 8) * 26) % 1, v = b < .025 || b > .135 || Math.abs(q) < .1; return grain(v ? [104, 92, 76] : [201, 190, 168], x, y, 16); }
-    let c = (r > 3.05 && r < 3.55) || (r > 7.65 && r < 8.2) ? stone(x, y, 9, RED[0], RED[1]) : stone(x, y, 10.5, COB[0], COB[1]); c = mul(grain(c, x, y, 13), 1 + n3 * .28 + n2 * .2 + (b > -.35 && b <= 0 ? b * .5 : 0)); return pv < .5 ? mix3(base, c, ss(.05, .32, pv + (hash(x >> 2, y >> 2) - .5) * .22)) : c;
-  });
-}
 function houseTex() { // 4 種樓上 + 4 種一樓，每格 2 公尺
   const K = 4, c = canvas(256 * K, 128 * K), g = c.getContext('2d'); g.scale(K, K); g.fillStyle = '#d8ccb0'; g.fillRect(0, 0, 256, 128);
   const rc = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); }, beam = (x, y, w, h) => { rc(x, y, w, h, '#5e4934'); if (w > h) { rc(x, y, w, .7, '#8a7050'); rc(x, y + h - .8, w, .8, '#33261a'); rc(x, y + h, w, 1.6, '#0003'); for (let i = 0; i < 5; i++) rc(x + R(0, w * .7), y + R(1, h - 1), R(4, 16), .35, '#33261a'); } else { rc(x, y, .7, h, '#8a7050'); rc(x + w - .8, y, .8, h, '#33261a'); rc(x + w, y, 1.4, h, '#0002'); for (let i = 0; i < 4; i++) rc(x + R(.8, w - 1), y + R(0, h * .6), .35, R(6, 20), '#33261a'); } };
@@ -149,11 +125,15 @@ export function buildTown(scene) {
   const mesh = (b, m) => { const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', b.p, 3], ['normal', b.n, 3], ['uv', b.u, 2], ['color', b.c, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); const o = new THREE.Mesh(g, m); o.castShadow = m !== mats.water; o.receiveShadow = m !== mats.leaf; return o; };
   let tris = 0; for (const k in B.b) { root.add(mesh(B.b[k], mats[k])); tris += B.b[k].p.length / 9; }
   { const S = new Builder(); for (let i = 0; i < 4; i++) { S.m.makeRotationZ(i * Math.PI / 2); S.box('wood', -.05, 0, -.05, .05, 2.9, .05, WHITE); S.box('plain', .05, .6, -.02, .72, 2.8, .02, [1, .96, .86]); } for (const k in S.b) sails.add(mesh(S.b[k], mats[k])); root.add(sails); }
-  const gc = groundCanvas(), gt = tex(gc, false), ground = new THREE.Mesh(new THREE.PlaneGeometry(GX * 2, GZ1 - GZ0).rotateX(-Math.PI / 2).translate(0, 0, (GZ0 + GZ1) / 2), new THREE.MeshLambertMaterial({ map: gt })); ground.receiveShadow = true; root.add(ground);
+  let ground = null; // 大地面進遊戲後才在背景畫（見 layGround），畫好前先看到下面那層草地
   const og = tex(paint(256, 256, (x, y) => grass(x, y))); og.repeat.set(160 * GP / 256, 160 * GP / 256); const outer = new THREE.Mesh(new THREE.PlaneGeometry(160, 160).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: og })); outer.position.y = -.05; root.add(outer);
   const sun = new THREE.DirectionalLight(0xffefd4, 2.9); sun.position.set(-20, 34, 26); sun.target.position.set(0, 0, 8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 30, bottom: -30, near: 5, far: 95 }); sun.shadow.bias = -.0012; sun.shadow.radius = 4; sun.shadow.normalBias = .04; scene.add(sun, sun.target, new THREE.HemisphereLight(0xdde4f2, 0x9c8f7a, 1.6));
   // 小地圖底圖：每公尺 4 像素
-  const mini = canvas(GX * 8, (GZ1 - GZ0) * 4), mg = mini.getContext('2d'); mg.drawImage(gc, 0, 0, mini.width, mini.height); for (const b of boxes) { mg.fillStyle = b.x1 - b.x0 > 15 ? '#d9cdb4' : (b.x1 - b.x0) * (b.z1 - b.z0) > 12 ? '#c4694a' : '#7a5433'; mg.fillRect((b.x0 + GX) * 4, (b.z0 - GZ0) * 4, Math.max(1, (b.x1 - b.x0) * 4), Math.max(1, (b.z1 - b.z0) * 4)); } mg.fillStyle = '#2f6a33'; for (const c of circles) if (c.r < .5 && c.r > .3 && c.z > 6) { mg.beginPath(); mg.arc((c.x + GX) * 4, (c.z - GZ0) * 4, 4, 0, 7); mg.fill(); } mg.fillStyle = '#4aa6d8'; for (const c of [[0, FZ, 2], [POND.x, POND.z, POND.r]]) { mg.beginPath(); mg.arc((c[0] + GX) * 4, (c[1] - GZ0) * 4, c[2] * 4, 0, 7); mg.fill(); }
+  const mini = canvas(GX * 8, (GZ1 - GZ0) * 4), mg = mini.getContext('2d'), own = [boxes, circles] /* 蓋街道時這兩個變數會換掉，先記住小鎮的 */, drawMini = gc => { if (gc) mg.drawImage(gc, 0, 0, mini.width, mini.height); else { mg.fillStyle = '#7d8a45'; mg.fillRect(0, 0, mini.width, mini.height); } for (const b of own[0]) { mg.fillStyle = b.x1 - b.x0 > 15 ? '#d9cdb4' : (b.x1 - b.x0) * (b.z1 - b.z0) > 12 ? '#c4694a' : '#7a5433'; mg.fillRect((b.x0 + GX) * 4, (b.z0 - GZ0) * 4, Math.max(1, (b.x1 - b.x0) * 4), Math.max(1, (b.z1 - b.z0) * 4)); } mg.fillStyle = '#2f6a33'; for (const c of own[1]) if (c.r < .5 && c.r > .3 && c.z > 6) { mg.beginPath(); mg.arc((c.x + GX) * 4, (c.z - GZ0) * 4, 4, 0, 7); mg.fill(); } mg.fillStyle = '#4aa6d8'; for (const c of [[0, FZ, 2], [POND.x, POND.z, POND.r]]) { mg.beginPath(); mg.arc((c[0] + GX) * 4, (c[1] - GZ0) * 4, c[2] * 4, 0, 7); mg.fill(); } }; drawMini(null);
+  const lay = d => { if (ground) return; const gc = put(...GROUND, d); ground = new THREE.Mesh(new THREE.PlaneGeometry(GX * 2, GZ1 - GZ0).rotateX(-Math.PI / 2).translate(0, 0, (GZ0 + GZ1) / 2), new THREE.MeshLambertMaterial({ map: tex(gc, false) })); ground.receiveShadow = true; root.add(ground); drawMini(gc); };
+  let laying = null; const layGround = () => laying ||= new Promise(ok => { // 在背景算地面，不卡畫面；不能用背景執行時就直接算
+    const here = () => { lay(groundPixels()); ok(); }; let w; try { w = new Worker(new URL('./ground-worker.js', import.meta.url), { type: 'module' }); } catch { return here(); } w.onmessage = e => { lay(new Uint8ClampedArray(e.data)); w.terminate(); ok(); }; w.onerror = () => { w.terminate(); here(); };
+  });
   const { collide, free } = solver(BOUNDS, circles, boxes), kit = { Builder, mats, mesh, R, house, tree, rock, lampAt, begin(b, c, x) { B = b; circles = c; boxes = x; } }; // kit 給 street.js 蓋街道用
-  return { root, kit, sun, water, waterC, canSpawn: (x, z, r) => x > BOUNDS.x0 + 1 && x < BOUNDS.x1 - 1 && z > GATE_Z + 4 && z < BOUNDS.z1 - 1 && free(x, z, r), enter() { U.uCut.value = 2.3; sun.position.set(-20, 34, 26); sun.target.position.set(0, 0, 8); sun.target.updateMatrixWorld(); }, U, collide, free, mini, miniOf: (x, z) => [(x + GX) * 4, (z - GZ0) * 4], tris, fountain: [0, FZ], update(t, dt) { water.offset.set(t * .06, t * .035); sails.rotateZ(dt * .5); } };
+  return { root, kit, sun, layGround, water, waterC, canSpawn: (x, z, r) => x > BOUNDS.x0 + 1 && x < BOUNDS.x1 - 1 && z > GATE_Z + 4 && z < BOUNDS.z1 - 1 && free(x, z, r), enter() { U.uCut.value = 2.3; sun.position.set(-20, 34, 26); sun.target.position.set(0, 0, 8); sun.target.updateMatrixWorld(); }, U, collide, free, mini, miniOf: (x, z) => [(x + GX) * 4, (z - GZ0) * 4], tris, fountain: [0, FZ], update(t, dt) { water.offset.set(t * .06, t * .035); sails.rotateZ(dt * .5); } };
 }
