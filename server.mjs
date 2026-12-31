@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 // 有 public/ 就用它（開發資料夾），沒有就用這一層（GitHub 儲存庫）
 const here = path.dirname(fileURLToPath(import.meta.url)), pub = path.join(here, 'public'), root = fs.existsSync(pub) ? pub : here;
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.glb': 'model/gltf-binary', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.json': 'application/json' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.glb': 'model/gltf-binary', '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json' };
 
 http.createServer((q, r) => {
   const p = path.normalize(path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname)));
