@@ -1,7 +1,7 @@
 // 想改遊戲，先看這個檔案：版本、人物圖、鏡頭、手感、怪物都在這裡
 // 改完存檔，重新整理就看得到；進度存檔不會因為改數值而壞掉
 
-export const VERSION = '2026-12-31 a'; // 顯示在開始畫面，用來確認手機上是不是最新版
+export const VERSION = '2026-12-31 b'; // 顯示在開始畫面，用來確認手機上是不是最新版
 
 /* 職業、技能、主角的圖：看 js/jobs.js */
 
@@ -29,7 +29,7 @@ export const DEMO = { name: '台北市區', lat: 25.0408, lon: 121.5215 };
 /* ========== 虛構街區的定點（真實地圖的定點由 osm.js 從附近的公園、車站、廟、超商自動挑）：node = map-data.js 裡的地點，event 可填 boss（王）、dungeon（副本）、treasure（特殊事件） ========== */
 export const PLACES = [
   { node: 'park', name: '公園', label: '王出現', where: '中央大道往西', event: 'boss' },
-  { node: 'station', name: '車站', label: '副本', where: '鐘樓街往北再往東', event: 'dungeon', count: 10, atOnce: 4 },
+  { node: 'station', name: '車站', label: '副本', where: '鐘樓街往北再往東', event: 'dungeon', count: 14, atOnce: 6 },
   { node: 'temple', name: '小廟', label: '特殊事件', where: '鐘樓街往南', event: 'treasure', exp: 60 },
 ];
 
@@ -47,11 +47,14 @@ export const TUNE = {
   spin: { time: 1.5, hits: 10, range: 3.1 }, dash: { dist: 6, time: .22 }, ult: { range: 6.5 },
   // 角色等級：need = 升下一級要多少經驗，atk = 每級多起始攻擊的幾成，hpUp = 每級多幾點體力
   need: lv => 150 * lv, atk: .1, hpUp: 50,
+  // 難度：hpUp / dmgUp = 角色每升一級，怪物體力和傷害多起始值的幾成；grit = 被輕攻擊打斷後幾秒內不會再被打斷（bossGrit 是王，重擊也算）
+  // rest = 出手後休息幾秒（最短、最長），heal = 附近沒有怪在追你時，每秒回復體力的幾成，packAt = 角色幾級開始一次出 2 隻、3 隻
+  foe: { hpUp: .32, dmgUp: .16, grit: 2, bossGrit: 6, rest: [.7, 1.6], heal: .02, packAt: [10, 25] },
   run: 75, idle: 120, // 走路 / 站立每格毫秒
 };
 export const KINDS = [ // 怪物
-  { img: 'slime', name: '芽芽凍', hp: 230, speed: 2, dmg: 14, exp: 7, r: .5, hop: true, col: [.35, .95, .85], w: 5, sight: 6 },
-  { img: 'shroom', name: '金帽菇', hp: 330, speed: 1.7, dmg: 19, exp: 10, r: .5, col: [1, .65, .25], w: 4, sight: 6 },
-  { img: 'skeleton', name: '小骷髏', hp: 420, speed: 2.4, dmg: 24, exp: 15, r: .48, col: [.95, .9, .78], w: 3, sight: 9, bone: true },
-  { img: 'captain', name: '骷髏隊長', hp: 2600, speed: 2, dmg: 46, exp: 90, r: .8, col: [.95, .9, .78], w: 0, sight: 12, bone: true, boss: true },
+  { img: 'slime', name: '芽芽凍', hp: 340, speed: 2.2, dmg: 26, exp: 7, r: .5, hop: true, col: [.35, .95, .85], w: 5, sight: 6 },
+  { img: 'shroom', name: '金帽菇', hp: 480, speed: 1.9, dmg: 34, exp: 10, r: .5, col: [1, .65, .25], w: 4, sight: 6 },
+  { img: 'skeleton', name: '小骷髏', hp: 600, speed: 2.6, dmg: 42, exp: 15, r: .48, col: [.95, .9, .78], w: 3, sight: 9, bone: true },
+  { img: 'captain', name: '骷髏隊長', hp: 7500, speed: 2.5, dmg: 95, exp: 90, r: .8, col: [.95, .9, .78], w: 0, sight: 12, bone: true, boss: true },
 ];
