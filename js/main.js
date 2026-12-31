@@ -4,7 +4,7 @@ import { loadSprites, dropSprites, loadGear, dropGear, stack, SpriteBatch, Paper
 import { buildTown, GATE_Z } from './town.js';
 import { Particles, Planes, Spikes, GLOW, STAR, SMOKE, STREAK, BURST, CHIP, RING, SLASH, CIRCLE, WARN, CRACK, SWIRL } from './fx.js';
 import { Numbers, input, initInput } from './hud.js';
-import { sfx, initAudio, setSound, suspend } from './audio.js';
+import { sfx, initAudio, setSound, suspend, hush } from './audio.js';
 import { VERSION, VIEW, TUNE, KINDS, PACE, GPS, DEMO } from './config.js';
 import { load, save, toCode, fromCode, replace, undo } from './save.js';
 import { initSteps } from './steps.js';
@@ -22,6 +22,7 @@ import { initGear, initBackup, holes } from './gear-ui.js';
 import * as F from './goals.js';
 import { RATE, upgrade } from './upgrade.js';
 import { initGoals, initResult } from './goal-ui.js';
+import { initPower } from './power.js';
 const { JOBS, SKILLS, JOB_EXP } = J;
 
 const $ = id => document.getElementById(id);
@@ -89,7 +90,7 @@ function hurtEnemy(e, mul, o) {
   const h = (e.K.boss ? 1.3 : .7) + e.y; hitFx(e.pos.x - dx * .2, h, e.pos.z - dz * .2, dx, dz, o.heavy, crit, e.K.col); nums.add(e.pos.x, h + (e.K.boss ? 1.2 : .7), e.pos.z, dmg, crit ? 'crit' : 'hit');
   const firm = e.grit > 0 && (e.K.boss || !o.heavy), w = e.K.boss ? .2 : (e.st === 'atk' || firm) && !o.heavy ? .3 : 1; e.vel.x = dx * o.knock * w; e.vel.z = dz * o.knock * w; if (o.pop && w === 1) e.vy = o.pop * R(.85, 1.15);
   e.flash = 1; e.sq = 1; combo++; comboT = 2.4; if (!real && combo > feat.n.combo) feat.n.combo = combo; if (trip && combo > trip.combo) trip.combo = combo; P.sp = Math.min(100, P.sp + (o.gain ?? 2.2) * (1 + worn.sp)); stop(o.stop * (crit ? 1.35 : 1)); shake(o.shake * (crit ? 1.25 : 1)); sfx.hit(o.heavy); if (crit) sfx.crit();
-  const cb = $('combo'); cb.style.opacity = 1; cb.firstElementChild.textContent = combo; if (!CALM) cb.firstElementChild.animate([{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 150, easing: 'steps(3)' });
+  const cb = $('combo'); cb.style.opacity = 1; cb.firstElementChild.textContent = combo; if (!CALM && !saver?.isDark()) cb.firstElementChild.animate([{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 150, easing: 'steps(3)' });
   if (e.hp <= 0) killEnemy(e, dx, dz, o); else if (!firm && ((!e.K.boss && e.st !== 'atk') || o.heavy)) { /* 怪物出手時只有重擊能打斷；剛被打斷過的會撐住 */ endWarn(e); e.grit = e.K.boss ? TUNE.foe.bossGrit : TUNE.foe.grit; e.st = 'hurt'; e.t = 0; e.stun = o.heavy ? .7 : .38; e.yaw = Math.atan2(-dx, -dz); }
   if (e.st !== 'dead') { if (o.slow) e.slow = o.slow; if (o.poison) e.poison = { v: o.poison, t: 5, n: .5 }; if (o.normal && Math.random() < sk('t_double')) hurtEnemy(e, mul, { ...o, normal: false, stop: 0, shake: 0, x: o.x, z: o.z }); } return true;
 }
@@ -112,7 +113,7 @@ function refresh(full) { // 等級、職業或被動技能改變後，重算攻�
 }
 /* ---------- 裝備（規則在 gear.js） ---------- */
 let gear = null, worn = G.NONE, bagPage = null; // worn = 穿著的裝備和卡片加起來
-function loot(icon, col, s, p) { const b = $('loot'), d = document.createElement('div'), c = document.createElement('canvas'); if (p) drawGear(c, G.lookOf(p, hero.job), G.ICON); else drawIcon(c, icon, col); d.append(c, s); b.append(d); while (b.children.length > 4) b.firstChild.remove(); d.animate([{ opacity: 0 }, { opacity: 1, offset: .06 }, { opacity: 1, offset: .85 }, { opacity: 0 }], { duration: 3200 }).onfinish = () => d.remove(); }
+function loot(icon, col, s, p) { if (saver?.isDark()) return; const b = $('loot'), d = document.createElement('div'), c = document.createElement('canvas'); if (p) drawGear(c, G.lookOf(p, hero.job), G.ICON); else drawIcon(c, icon, col); d.append(c, s); b.append(d); while (b.children.length > 4) b.firstChild.remove(); d.animate([{ opacity: 0 }, { opacity: 1, offset: .06 }, { opacity: 1, offset: .85 }, { opacity: 0 }], { duration: 3200 }).onfinish = () => d.remove(); }
 function got(d) { // 撿到東西：旁邊跳一行小字，不擋畫面
   if (!d) return; for (const s of namesOf(d)) keep(...s); if (d.card) { loot('card', C.colorOf(d.card), C.cardName(d.card)); toast(`拿到${C.cardName(d.card)}！`); sfx.level(); } lines(d); saveHero(); bagPage?.mark(); bagPage?.draw();
 }
@@ -394,12 +395,13 @@ function updateEnemies(dt) {
 }
 
 /* ---------- 介面 ---------- */
-let toastA, showing = false; const toastQ = []; function toast(s, sub) { // 訊息一則一則顯示，不會互相蓋掉。有 sub（第二行）的是大事，字比較大、停比較久，而且不會被丟掉
+let toastA, showing = false; const toastQ = []; function toast(s, sub) { if (saver?.isDark()) return saver.note(s, sub); // 訊息一則一則顯示，不會互相蓋掉。有 sub（第二行）的是大事，字比較大、停比較久，而且不會被丟掉
   if (showing) { if (toastQ.some(q => q[0] === s)) return; if (sub) { if (toastQ.filter(q => q[1]).length >= 6) return; const i = toastQ.findIndex(q => !q[1]); toastQ.splice(i < 0 ? toastQ.length : i, 0, [s, sub]); } else if (toastQ.filter(q => !q[1]).length < 3) toastQ.push([s]); return; } showing = true; setTimeout(() => { showing = false; if (toastQ.length) toast(...toastQ.shift()); }, sub ? 2500 : 1500);
   const t = $('toast'); t.textContent = s; t.classList.toggle('major', !!sub); if (sub) { const e = document.createElement('small'); e.textContent = sub; t.append(e); } toastA?.cancel(); toastA = t.animate([{ opacity: 0, transform: 'translate(-50%,8px)' }, { opacity: 1, transform: 'translate(-50%,0)', offset: .12 }, { opacity: 1, transform: 'translate(-50%,0)', offset: .8 }, { opacity: 0, transform: 'translate(-50%,0)' }], { duration: sub ? 3100 : 2300 });
 }
 const cdEl = ['sk0', 'sk1', 'sk2', 'ult'].map(k => [k, $(k).querySelector('.cd')]), txt = (el, v) => { if (el._t !== v) el.textContent = el._t = v; }, bar = (id, v, s) => { const e = $(id); e.firstElementChild.style.transform = `scaleX(${clamp(v, 0, 1)})`; txt(e.lastElementChild, s); }; let wasFull = false, mapT = 0;
 function hud(rdt) {
+  if (saver?.isDark()) { if ((checkT -= rdt) < 0) { checkT = .4; paceHud(); checkGoals(); } return; } // 省電畫面看不到這些，只做會影響玩法的
   bar('hp', P.hp / P.maxHp, `${Math.ceil(P.hp)} / ${P.maxHp}`); bar('sp', P.sp / 100, `${Math.floor(P.sp)} / 100`); bar('xp', P.exp / need(P.lv), `${Math.floor(P.exp / need(P.lv) * 100)}%`); txt($('lv'), 'Lv ' + P.lv); const jp = hero.prog[hero.job]; bar('jp', jp.lv >= job().max ? 1 : jp.exp / job().need(jp.lv), jp.lv >= job().max ? `${jp.lv} 滿級` : `${jp.lv} 級 ${Math.floor(jp.exp / job().need(jp.lv) * 100)}%`); $('hp').classList.toggle('low', P.hp / P.maxHp < .3);
   for (const [k, el] of cdEl) { const id = k === 'ult' ? ultId : skillIds[k[2]]; if (!id) continue; const cd = Math.max(0, P.cd[id] || 0), left = k === 'ult' ? 1 - P.sp / 100 : cd / SKILLS[id].cd, b = left > .001 ? `linear-gradient(#0c1430b8 ${left * 100}%,#0000 0)` : 'none'; if (el._b !== b) el.style.background = el._b = b; txt(el.firstElementChild, k === 'ult' ? (left > 0 ? Math.floor(P.sp) + '%' : '') : left > 0 ? String(Math.ceil(cd)) : ''); }
   const full = P.sp >= 100; if (full !== wasFull) { wasFull = full; $('ult').classList.toggle('full', full); if (full && ultId && sk(ultId)) sfx.ready(); }
@@ -429,13 +431,14 @@ function step(rdt) {
   updateEnemies(dt); const fk = Math.exp(-14 * rdt); if (P.st !== 'ult') P.flash *= fk; if (hitstop <= 0) for (const e of enemies) e.flash *= fk; for (let i = ghosts.length - 1; i >= 0; i--) if ((ghosts[i].t += fdt) > .26) ghosts.splice(i, 1);
   if (world.fountain && Math.random() < rdt * 40) { const [x, z] = world.fountain, a = R(0, 6.283), s = R(.6, 1.1); fx.p.add({ x, z, y: 2.7, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: R(2, 3), g: 9, s0: .07, s1: .05, life: .85, type: CHIP, r: .82, gr: .95, b: 1 }); }
   if (Math.random() < rdt * 3) fx.p.add({ x: look.x + R(-7, 7), z: look.z + R(-9, 7), y: R(2, 5), vx: R(.3, .9), vy: R(-.7, -.3), vz: R(-.2, .3), s0: .055, s1: .055, rot: R(0, 6), vr: R(-2, 2), life: 4, type: CHIP, r: 1, gr: .8, b: .87, a: .9 });
-  world.update(time, rdt, P.pos); updateCamera(rdt); drawSprites(); fx.p.update(fdt); fx.pl.update(fdt); fx.sp.update(fdt); renderer.render(scene, camera); nums.draw(rdt * (hitstop > 0 ? .5 : 1), camera, W, H, ndpr);
+  world.update(time, rdt, P.pos); if (saver?.isDark()) { fx.p.update(fdt); fx.pl.update(fdt); fx.sp.update(fdt); nums.list.length = 0; return; } /* 省電畫面：只算不畫 */ updateCamera(rdt); drawSprites(); fx.p.update(fdt); fx.pl.update(fdt); fx.sp.update(fdt); renderer.render(scene, camera); nums.draw(rdt * (hitstop > 0 ? .5 : 1), camera, W, H, ndpr);
 }
-let lastT = 0, slowN = 0, fps = 60, adapt = true, tried = 0;
+let lastT = 0, slowN = 0, fps = 60, adapt = true, tried = 0, saver = null, due = 0, was = true;
 function frame(t) {
-  requestAnimationFrame(frame); const raw = (t - lastT) / 1000; lastT = t; if (raw <= 0) return; if (raw < .25) fps += (1 / raw - fps) * .05;
+  if (saver.isDark()) return; requestAnimationFrame(frame); const full = !running || saver.rate(world !== street || !input.auto) > 30, gap = 1000 / (running && full ? 60 : 30); // 自動走路時每秒 30 格，碰畫面或在據點時 60 格（js/power.js）
+  if (t < due - 4) return; due = Math.max(due + gap, t + gap * .5); const raw = (t - lastT) / 1000; lastT = t; if (raw <= 0) return; if (full !== was) { was = full; fps = full ? 60 : 30; slowN = tried = 0; } if (raw < .25) fps += (1 / raw - fps) * .05;
   // 手機跑不動時自動降低解析度；降了也沒變快（例如低耗電模式鎖 30 幀）就恢復
-  if (running && raw < .25 && adapt) { slowN = clamp(slowN + (raw > .0225 ? 1 : -1.2), 0, 100); if (slowN >= 90) { slowN = 0; if (tried && 1 / fps > tried * .93) { adapt = false; quality = 1; resize(); } else { tried = 1 / fps; if (quality > .6) { quality -= .15; resize(); } else adapt = false; } } }
+  if (running && raw < .25 && adapt) { slowN = clamp(slowN + (raw > gap * .00135 ? 1 : -1.2), 0, 100); if (slowN >= 90) { slowN = 0; if (tried && 1 / fps > tried * .93) { adapt = false; quality = 1; resize(); } else { tried = 1 / fps; if (quality > .6) { quality -= .15; resize(); } else adapt = false; } } }
   if (!self.game.hold) step(Math.min(raw, .05));
 }
 
@@ -447,7 +450,7 @@ async function boot() {
   fx = { p: new Particles(scene), pl: new Planes(scene, 34), sp: new Spikes(scene) }; batches = {}; for (const n of nearKinds(clamp(old.lv | 0, 1, 99))) addBatch(n);
   P = { pos: new THREE.Vector3(street.nav.pos.x, 0, street.nav.pos.z), autoV: 1, follow: false, vel: new THREE.Vector3(), yaw: .45, y: 0, lv: 1, exp: 0, atk: 1, hp: TUNE.hp, maxHp: TUNE.hp, sp: 40, st: 'move', t: 0, step: 0, chain: 0, inv: 0, flash: 0, cd: {}, aid: 0, hits: new Set(), dust: 0, walk: 0, anim: 'idle', f: 0, lx: 0, lz: 0 };
   P.lv = clamp(old.lv | 0, 1, TUNE.maxLv); P.exp = clamp(+old.exp || 0, 0, need(P.lv) - 1); const bag = G.restore(old, hero.job, P.lv); gear = bag.gear; feat = F.restore(old); feated = JSON.stringify(old.feat); fit(); dress(); refresh(true);
-  $('ver').textContent = '版本 ' + VERSION; walk = initSteps(toast, input, n => { missed.steps(n); walked(n); }, () => { setSim(null); startTrip(false); gps.start(); }, () => { gps.stop(); pace.reset(); missed.reset(); endTrip(); }, HAS_GPS); places = initPlaces({ toast, getNav: () => street.nav, maps: MAPS, busy: () => !!quest || homeT > 0, onArrive: arrive, onReach: reached, onVisit: () => { if (!real) F.count(feat, 'spots'); }, prefer: () => !hero.trial || hero.pass ? '' : !hero.trial.at ? 'treasure' : J.TRIALS[hero.trial.to].kind === 'spot' ? 'dungeon' : '', isWalking: () => walk.isOn() || !!sim, setSim, getSim: () => sim, onJump: goHome }); look.set(P.pos.x, 1, P.pos.z); zoom = zoomT = .8;
+  $('ver').textContent = '版本 ' + VERSION; walk = initSteps(toast, input, n => { missed.steps(n); walked(n); }, () => { setSim(null); startTrip(false); gps.start(); setTimeout(() => walk.isOn() && saver.hint(), 9000); }, () => { gps.stop(); pace.reset(); missed.reset(); endTrip(); }, HAS_GPS); places = initPlaces({ toast, getNav: () => street.nav, maps: MAPS, busy: () => !!quest || homeT > 0, onArrive: arrive, onReach: reached, onVisit: () => { if (!real) F.count(feat, 'spots'); }, prefer: () => !hero.trial || hero.pass ? '' : !hero.trial.at ? 'treasure' : J.TRIALS[hero.trial.to].kind === 'spot' ? 'dungeon' : '', isWalking: () => walk.isOn() || !!sim, setSim, getSim: () => sim, onJump: goHome }); look.set(P.pos.x, 1, P.pos.z); zoom = zoomT = .8;
   page = initSkills({ hero: () => hero, portrait, onChange: changeJob, onAccept: takeTrial, onLearn: id => { if (!J.learn(hero, id)) return; refresh(); saveHero(); buttons(); page.mark(); sfx.ready(); }, onReset: () => { for (const j of J.active(hero)) J.reset(hero, j); refresh(); saveHero(); buttons(); page.mark(); } }); page.mark();
   showResult = initResult(); goalPage = initGoals({ state: goalState, spots: () => places.list(!live()), onTitle: t => { feat.title = t; saveFeat(); nameTag(); }, onOpen: k => { page.open(k === 'skill'); bagPage.open(k === 'gear'); }, onGo: p => places.go(p) });
   $('cta').addEventListener('click', () => { if ($('cta').classList.contains('fight')) places.accept(); else if (!walk.isOn()) $('walk').click(); cta(); /* 只做按鈕當下顯示的事，換地圖的瞬間按到也不會誤停 */ });
@@ -457,6 +460,10 @@ async function boot() {
     onSalvage: l => { const n = { ...gear.mats }; l = l.filter(p => G.salvage(gear, p)); toast(`分解 ${l.length} 件：${Object.keys(G.MATS).filter(k => gear.mats[k] > n[k]).map(k => `${G.MATS[k].name} +${gear.mats[k] - n[k]}`).join('，')}`); },
   }).map(([k, f]) => [k, a => { const r = f(a); refresh(); saveHero(); return r; }])) }); bagPage.mark(); $('gearb').addEventListener('click', () => { page.open(false); goalPage.open(false); }); $('skillb').addEventListener('click', () => { bagPage.open(false); goalPage.open(false); }); $('quest').addEventListener('click', () => { page.open(false); bagPage.open(false); });
   if (P.lv > 1 || old.steps > 0 || hero.job !== 'novice') { const q = F.next(goalState()), D = F.DAILY.find(d => d.id === 'steps'); $('hello').replaceChildren(...[`歡迎回來！Lv ${P.lv} ${job().name}`, `今天 ${F.num(feat.day.steps)} / ${F.num(D.need)} 步`, ...(q ? [`下一個目標：${q.name}`] : [])].map(t => { const e = document.createElement('p'); e.textContent = t; return e; })); }
+  saver = initPower({ toast, ring: () => sfx.ready(), tick: dt => self.game.hold || step(dt), ready: () => !running ? '先開始遊戲' : !walk.isOn() && !sim ? '開始走路後才能用省電畫面' : world !== street || quest ? '先打完現在這一場' : '',
+    info: () => { const p = places.face(), s = pace.state(time); return { steps: F.num(feat.day.steps), head: `Lv ${P.lv}　體力 ${Math.ceil(P.hp / P.maxHp * 100)}%`, walk: s.mode === 'car' ? '坐車中，不出怪' : s.mode === 'still' ? '停下來了' : `${s.level.name}，這趟打倒 ${trip ? kills - trip.kills : 0} 隻`, now: p ? `到${p.name}了！回到遊戲按「挑戰」` : '' }; },
+    onDark: v => { hush(v); for (const q of [page, bagPage, goalPage]) q.open(false); if (!v) { lastT = performance.now(); due = 0; look.x = P.pos.x; look.z = P.pos.z; requestAnimationFrame(frame); } } });
+  places.addTest('畫面更新', '自動走路時每秒 30 格比較省電；手動操作和據點都是 60 格', [['自動（省電）', () => { saver.setSmooth(false); toast('走路時會自動省電'); }], ['一直 60 格', () => { saver.setSmooth(true); toast('畫面固定每秒 60 格，比較耗電'); }]]);
   places.addTest('進度備份', '換手機、換瀏覽器或清除網站資料前，先存一份', [['匯出或匯入', () => backup.open(true)]]);
   places.addTest('裝備測試', '會直接改你的進度（試玩等級時不會）', [['掉一件（副本）', () => got(G.sample(gear, 'dungeon', hero.job, P.lv))], ['材料各 +20', () => { const m = { blade: 20, plate: 20 }; G.addMats(gear, m); got({ mats: m }); }], ['掉一件（王）', () => got(G.sample(gear, 'boss', hero.job, P.lv))]]);
   places.addTest('卡片測試', '會直接改你的進度（試玩等級時不會）', [['每種卡 +1', () => { for (const k in C.CARDS) gear.cards[k] = (gear.cards[k] || 0) + 1; saveHero(); bagPage.mark(); toast('每種卡片 +1'); }], ['可以拆卡 10 分鐘', () => { gear.pull = Date.now() + C.PULL * 1000; saveHero(); toast('10 分鐘內可以拆卡片'); }]]);
@@ -467,6 +474,6 @@ async function boot() {
   const go = () => { if (running) return; initAudio(); running = true; setTimeout(town.layGround, 2500); const first = !gear.gift; if (first) { G.addMats(gear, G.STONES); gear.gift = 1; bagPage.draw(); } saveHero(); const back = !!old.job; /* 全新玩家不用提示，跟著新手任務就會用到 */ if (back && bag.gift) setTimeout(() => toast(`送你一套${G.setAt(P.lv).name}裝備，按「裝備」看看`), 2600); if (back && first) setTimeout(() => toast('送你強化材料，到「裝備」點一件來強化'), bag.gift ? 5200 : 2600); zoomT = 1; document.body.classList.remove('wait'); $('start').style.opacity = 0; $('start').style.pointerEvents = 'none'; setTimeout(() => $('start').remove(), 450); checkGoals(!old.feat); }; $('start').addEventListener('click', go);
   $('auto').addEventListener('click', () => { input.auto = !input.auto; autoBtn(); }); let sure = 0; $('leave').addEventListener('click', () => { if (!quest) return; if (time - sure > 4) { sure = time; $('leave').textContent = '再按一次離開，沒有獎勵'; return; } sure = 0; quitQuest('離開了，隨時可以再挑戰'); }); let snd = true; $('snd').addEventListener('click', () => { snd = !snd; setSound(snd); $('snd').setAttribute('aria-pressed', snd); }); $('north').addEventListener('click', () => { camT = Math.round(camYaw / 6.2832) * 6.2832; input.zoom = 1; });
   document.addEventListener('visibilitychange', () => { suspend(document.hidden); if (document.hidden) saveFeat(); }); addEventListener('pointerdown', () => running && initAudio());
-  self.game = { J, G, C, F, atlas, stack, get doll() { return doll; }, get feat() { return feat; }, get trip() { return trip; }, places, goalPage, toast, get gear() { return gear; }, got, bagPage, save: { load, toCode, fromCode, replace, undo }, get hero() { return hero; }, takeTrial, reached, testJob, testLevel, useSkill, changeJob, refresh, buttons, arrive, step, walked, setSim, pace, gps, loadMap, get street() { return street; }, where: () => world === street ? 'street' : 'town', quest: () => quest, spawnEnemy, odds, testLv, loadKinds, tough, ROAD, batches: () => Object.keys(batches), P, enemies, input, TUNE, renderer, world, go, turn: a => { camT = camYaw = a; }, info: () => ({ fps: Math.round(fps), quality, kills, combo, st: P.st, hp: P.hp, lv: P.lv, x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), n: enemies.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, town: world.tris, pace: pace.state(time).mode }) }; requestAnimationFrame(frame);
+  self.game = { saver, J, G, C, F, atlas, stack, get doll() { return doll; }, get feat() { return feat; }, get trip() { return trip; }, places, goalPage, toast, get gear() { return gear; }, got, bagPage, save: { load, toCode, fromCode, replace, undo }, get hero() { return hero; }, takeTrial, reached, testJob, testLevel, useSkill, changeJob, refresh, buttons, arrive, step, walked, setSim, pace, gps, loadMap, get street() { return street; }, where: () => world === street ? 'street' : 'town', quest: () => quest, spawnEnemy, odds, testLv, loadKinds, tough, ROAD, batches: () => Object.keys(batches), P, enemies, input, TUNE, renderer, world, go, turn: a => { camT = camYaw = a; }, info: () => ({ fps: Math.round(fps), quality, kills, combo, st: P.st, hp: P.hp, lv: P.lv, x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), n: enemies.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, town: world.tris, pace: pace.state(time).mode }) }; requestAnimationFrame(frame);
 }
 boot().catch(e => { console.error(e); $('go').lastElementChild.textContent = '載入失敗：' + e.message; });
