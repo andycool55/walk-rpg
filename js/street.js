@@ -99,7 +99,7 @@ export function buildStreet(scene, map, town, renderer) {
 
   let lx = 1e9, lz = 1e9;
   return {
-    root, nav, collide, free, mini, tris, zoom: 1.3, places: map.places, proj: map.proj, half: map.size / 2,
+    root, nav, collide, free, mini, tris, zoom: 1.3, places: map.places, proj: map.proj, raw: map.nodes, half: map.size / 2,
     toLocal(lat, lon) { const [x, z] = map.proj.to(lat, lon); return [x * K, z * K]; },
     dispose() { scene.remove(root); root.traverse(o => o.geometry?.dispose()); mask.dispose(); gm.dispose(); outer.material.dispose(); og.dispose(); }, U: town.U, miniOf: (x, z) => [X(x), X(z)], nodes, leash: 9,
     canSpawn: (x, z, r) => near(x, z).d > .3 && !wet(x, z) && free(x, z, r),

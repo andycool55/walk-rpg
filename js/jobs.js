@@ -35,7 +35,7 @@ export const SKILLS = {
 
   s_heavy: { name: '重斬', max: 10, type: 'active', cd: 4, v: [2, .2], text: v => `用力劈下，傷害 ${pc(v)}`, icon: 'heavy', color: '#c8503a' },
   s_spin: { name: '旋風斬', max: 10, type: 'active', cd: 5, v: [.48, .03], req: { s_heavy: 3 }, text: v => `打周圍 10 下，每下 ${pc(v)}，最後再一記重擊`, icon: 'spin', color: '#3b7fd0' },
-  s_dash: { name: '衝刺斬', max: 5, type: 'active', cd: 3, v: [1.3, .15], text: v => `向前衝，傷害 ${pc(v)}`, icon: 'dash', color: '#3d9a6a' },
+  s_dash: { name: '衝刺斬', max: 5, type: 'active', cd: 3, v: [1.3, .15], text: v => `向前衝，傷害 ${pc(v)}，停下時再一擊 ${Math.round(v * 68)}%`, icon: 'dash', color: '#3d9a6a' },
   s_master: { name: '劍術修練', max: 10, type: 'passive', v: [.02, .02], text: v => `所有傷害 +${pc(v)}`, icon: 'sword' },
   s_body: { name: '強健體魄', max: 10, type: 'passive', v: [.02, .02], text: v => `最大體力 +${pc(v)}`, icon: 'heart' },
   s_march: { name: '行軍步伐', max: 5, type: 'passive', v: [.005, .005], any: { s_body: 3, s_spin: 5 }, text: v => `每走 10 步回復體力 ${pc(v)}，戰鬥中也算`, icon: 'boot' },
@@ -64,7 +64,7 @@ export const valueAt = (id, lv) => lv > 0 ? SKILLS[id].v[0] + SKILLS[id].v[1] * 
 export const fresh = () => ({ job: 'novice', prog: { novice: { lv: 1, exp: 0 } }, sk: {}, pass: false });
 const int = (v, a, b) => Math.min(b, Math.max(a, Math.floor(+v) || 0));
 export function restore(old) { // 讀存檔；怪怪的資料一律修正，點數不夠的技能清掉
-  const h = fresh(); if (!old || !JOBS[old.job]) return h; h.job = old.job; h.pass = !!old.pass;
+  const h = fresh(); if (!old || !Object.hasOwn(JOBS, old.job)) return h; h.job = old.job; h.pass = !!old.pass;
   for (const j in JOBS) if (old.prog?.[j]) h.prog[j] = { lv: int(old.prog[j].lv, 1, JOBS[j].max), exp: Math.max(0, +old.prog[j].exp || 0) };
   if (h.job !== 'novice') h.prog.novice = { lv: JOBS.novice.max, exp: 0 }; h.prog[h.job] ??= { lv: 1, exp: 0 };
   for (const id in SKILLS) if (old.sk?.[id]) h.sk[id] = int(old.sk[id], 0, SKILLS[id].max);

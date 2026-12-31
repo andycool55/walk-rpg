@@ -12,11 +12,11 @@ export const VIEW = { pitch: 46, fovPortrait: 24, fovLandscape: 18, near: .65 };
 export const STEPS = { threshold: 1.0, minGap: 280, maxGap: 1500, warmup: 4 };
 
 /* ========== 走路速度 → 生怪速度：under = 時速低於多少公里算這一級，perEnemy = 走幾步出一隻怪 ==========
-   坐車：時速超過 carKmh；或超過 carNoStepKmh 但每分鐘不到 carCadence 步。carHold = 停下幾秒後才解除 */
+   坐車：時速超過 carKmh；或超過 carNoStepKmh 但每分鐘不到 carCadence 步。停下來後要過 carHold 秒，而且走了 carSteps 步，才算下車 */
 export const PACE = {
-  window: 6, carKmh: 18, carNoStepKmh: 7, carCadence: 60, carHold: 5,
+  window: 6, carKmh: 18, carNoStepKmh: 7, carCadence: 60, carHold: 5, carSteps: 8,
   levels: [{ id: 'slow', name: '慢走', under: 4, perEnemy: 9 }, { id: 'walk', name: '快走', under: 7, perEnemy: 6 }, { id: 'run', name: '跑步', under: 1e9, perEnemy: 4 }],
-  stride: c => c < 110 ? .6 : c < 140 ? .75 : .95, // 每分鐘步數 → 一步幾公尺（沒有 GPS 時用來估距離）
+  stride: c => c < 105 ? .6 : c < 140 ? .75 : .95, // 每分鐘步數 → 一步幾公尺（沒有 GPS 時用來估距離）
 };
 /* ========== 測試面板的模擬走法：kmh = 時速，cadence = 每分鐘幾步 ========== */
 export const SIM = [{ name: '慢走', kmh: 3.2, cadence: 90 }, { name: '快走', kmh: 5.4, cadence: 120 }, { name: '跑步', kmh: 9, cadence: 160 }, { name: '坐車', kmh: 40, cadence: 0 }];
@@ -45,12 +45,12 @@ export const TUNE = {
   ],
   // 傷害和冷卻跟著技能等級走，寫在 js/jobs.js；這裡是招式的時間和範圍
   spin: { time: 1.5, hits: 10, range: 3.1 }, dash: { dist: 6, time: .22 }, ult: { range: 6.5 },
-  // 角色等級：need = 升下一級要多少經驗，atk = 每級多起始攻擊的幾成，hpUp = 每級多幾點體力
-  need: lv => 150 * lv, atk: .1, hpUp: 50,
+  // 角色等級：need = 升下一級要多少經驗，atk = 每級多起始攻擊的幾成，hpUp = 每級多幾點體力，maxLv = 最高等級
+  need: lv => 150 * lv, atk: .1, hpUp: 50, maxLv: 99,
   // 難度。road = 路上的怪，看「怪物自己的等級」：[怪物等級, 體力, 傷害]，中間的等級自動平均；形狀參考 RO（前面很弱，後面越來越快變強），再乘下面的 harder
   // spot = 副本的怪，看角色等級；王只用 bossUp
   foe: {
-    road: [[1, 230, 16], [5, 465, 30], [10, 1000, 61], [20, 2640, 137], [31, 4660, 210], [45, 7460, 315], [60, 11200, 440]],
+    road: [[1, 230, 16], [5, 410, 24], [10, 720, 38], [20, 2640, 137], [31, 4660, 210], [45, 7460, 315], [60, 11200, 440]],
     // 遇到哪種怪：等級跟你最接近的最常出現，差越多越少。spread = 分散程度：[1 級時, 每級加多少, 最多]，數字越大，越常遇到等級差很多的怪
     spread: [1.1, .14, 4.5],
     expDiff: [.06, .4, 1.6], // 怪物每比你高 1 級，經驗多幾成（比你低就變少）；後面是最少和最多幾倍

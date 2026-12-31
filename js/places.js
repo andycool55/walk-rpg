@@ -15,6 +15,7 @@ export function initPlaces({ toast, getNav, busy, onArrive, isWalking, setSim, g
   $('testb').addEventListener('click', () => open(panel.hidden)); $('testx').addEventListener('click', () => open(false));
   const api = {
     marks: [],
+    now(nodes, P) { const cold = [...done].filter(([, t]) => performance.now() - t < GPS.again * 1000).map(([n]) => n), skip = new Set(cold); return { skip, keep: list.filter(p => !skip.has(p.name)).map(p => ({ event: p.event, name: p.name, at: [P.cx + nodes[p.node][0] / P.m, P.cy + nodes[p.node][1] / P.m] })) }; }, // 換地圖時交給 osm.js：哪些定點要留著、哪些剛打完
     addTest(name, note, list) { $('testrows').append(row(name, note, list.map(([t, f], i) => button('', t, () => { open(false); f(); })), 'row wide jobs')); for (const r of rows) $('testrows').append(r); }, // main.js 加的測試按鈕
     use(l) { goal = null; text(''); list = l || PLACES; api.marks = list.map(p => p.node); for (const r of rows) r.remove(); rows = list.map((p, i) => row(`${p.name}：${p.label}`, p.where, [button('go' + i, '出發', () => pick(p)), button('at' + i, '直接到', () => pick(p, true))])); $('testrows').append(...rows); },
     moved(m, mode) { const at = getNav().advance(m); if (goal && at && mode !== 'car') arrive(goal); }, // 坐車經過不算抵達，要下車走路

@@ -44,13 +44,14 @@ const KIND = [
   { event: 'treasure', label: '特殊事件', exp: 60, is: p => p.class === 'place_of_worship' || p.class === 'library' || p.class === 'museum' || p.subclass === 'convenience', any: '小廟' },
 ];
 
-export async function fetchMap(lat, lon, size = 440) {
+// now：走路途中換地圖時傳進來。keep = 目前的定點 { event, name, at: [經緯度換算的位置] }，離你還近的就留著；skip = 剛打完的定點名稱，先不要再挑
+export async function fetchMap(lat, lon, size = 440, now) {
   const P = projector(lat, lon), h = size / 2, hp = h / P.m, tiles = []; for (let x = Math.floor((P.cx - hp) / EXT); x <= Math.floor((P.cx + hp) / EXT); x++) for (let y = Math.floor((P.cy - hp) / EXT); y <= Math.floor((P.cy + hp) / EXT); y++) tiles.push([x, y]);
-  const data = await Promise.all(tiles.map(async ([x, y]) => ({ x, y, L: await tile(x, y) }))); return convert(data, P, size);
+  const data = await Promise.all(tiles.map(async ([x, y]) => ({ x, y, L: await tile(x, y) }))); return convert(data, P, size, now);
 }
 
 // 圖磚 → street.js 用的地圖格式
-export function convert(data, P, size) {
+export function convert(data, P, size, now) {
   const h = size / 2, segs = [], names = [], pois = [], out = { size, real: true, proj: P, nodes: {}, roads: [], buildings: [], green: [], water: [], places: [], start: null };
   for (const { x, y, L } of data) {
     const T = q => [(x * EXT + q[0] - P.cx) * P.m, (y * EXT + q[1] - P.cy) * P.m], [bx0, by0] = T([0, 0]), [bx1, by1] = T([EXT, EXT]), X0 = Math.max(-h, bx0), Y0 = Math.max(-h, by0), X1 = Math.min(h, bx1), Y1 = Math.min(h, by1), inside = (q, m = 0) => q[0] >= X0 - m && q[0] < X1 + m && q[1] >= Y0 - m && q[1] < Y1 + m;
@@ -76,8 +77,9 @@ export function convert(data, P, size) {
   const onto = q => { let best = null, bd = 1e9; for (const e of E.values()) if (e.walk && main.has(e.a)) { const r = proj(e, q); if (r.d < bd) { bd = r.d; best = { e, r }; } } const n = near([best.r.x, best.r.z], 1.2); if (n && main.has(n)) return { n, d: bd }; const m = 'n' + nid++; nodes[m] = [best.r.x, best.r.z]; main.add(m); split(best.e, m); return { n: m, d: bd }; };
   out.start = onto([0, 0]).n;
   const lim = h - 60; for (const K of KIND) { // 找附近的真實地點；都沒有就挑一個路口代替
-    const c = pois.filter(o => K.is(o.p) && Math.max(Math.abs(o.x), Math.abs(o.z)) < lim).map(o => ({ o, d: Math.hypot(o.x, o.z) })).filter(q => q.d > 40).sort((a, b) => !a.o.p.name - !b.o.p.name || a.d - b.d)[0];
-    let n, name; if (c) { n = onto([c.o.x, c.o.z]).n; name = c.o.p.name || K.any; } else { const l = [...main].filter(m => { const d = Math.hypot(...nodes[m]); return d > 60 && d < lim && !out.places.some(q => Math.hypot(nodes[q.node][0] - nodes[m][0], nodes[q.node][1] - nodes[m][1]) < 50); }).sort((a, b) => Math.hypot(...nodes[a]) - Math.hypot(...nodes[b])); n = l[0]; name = K.any + '（路口代替）'; }
+    const c = pois.filter(o => K.is(o.p) && Math.max(Math.abs(o.x), Math.abs(o.z)) < lim).map(o => ({ o, d: Math.hypot(o.x, o.z) })).filter(q => q.d > (now ? 25 : 40) && !now?.skip.has(q.o.p.name || K.any)).sort((a, b) => !a.o.p.name - !b.o.p.name || a.d - b.d)[0];
+    const o = now?.keep.find(o => o.event === K.event), at = o && [(o.at[0] - P.cx) * P.m, (o.at[1] - P.cy) * P.m], od = o ? Math.hypot(...at) : 1e9; // 快走到的定點不能因為換地圖就消失
+    let n, name; if (o && Math.max(Math.abs(at[0]), Math.abs(at[1])) < lim && od <= Math.max(60, c?.d ?? 110)) { n = onto(at).n; name = o.name; } else if (c) { n = onto([c.o.x, c.o.z]).n; name = c.o.p.name || K.any; } else { const l = [...main].filter(m => { const d = Math.hypot(...nodes[m]); return d > 60 && d < lim && !out.places.some(q => Math.hypot(nodes[q.node][0] - nodes[m][0], nodes[q.node][1] - nodes[m][1]) < 50); }).sort((a, b) => Math.hypot(...nodes[a]) - Math.hypot(...nodes[b])); n = l[0]; name = K.any + '（路口代替）'; }
     if (n && !out.places.some(q => q.node === n)) out.places.push({ ...K, is: undefined, node: n, name, where: `直線約 ${Math.round(Math.hypot(...nodes[n]) / 10) * 10} 公尺` });
   }
   const label = q => { let best = '', bd = 9; for (const [name, l] of names) for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dz * t); if (d < bd) { bd = d; best = name; } } return best; };
