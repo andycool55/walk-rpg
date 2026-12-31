@@ -68,7 +68,7 @@ export class Planes {
           else if (uM < 1.5) { float e = 1. - pow(1. - min(uK * 1.9, 1.), 2.5), h = mix(-uS, uS, e), d = (h - an) / (uS * 1.5);
             float tail = d < 0. ? smoothstep(-.04, 0., d) : pow(max(1. - d, 0.), 1.6); float in0 = mix(.45, .72, uK);
             float band = smoothstep(in0, .93, r) * smoothstep(1., .955, r), st = .45 + .75 * n2(vec2(r * 26., an * 1.6 + uSd * 9.));
-            float edge = smoothstep(.86, .94, r) * smoothstep(1., .95, r); a = tail * (band * st + edge) * pow(1. - uK, .9); c = mix(c, vec3(.55, 1.75, 2.2), clamp(edge * tail + pow(tail, 6.) * band, 0., 1.) * .7); a = min(a, 1.); add = .45; }
+            float edge = smoothstep(.86, .94, r) * smoothstep(1., .95, r); a = tail * (band * st + edge) * pow(1. - uK, .9); c = mix(c, uC * 1.2 + .5, clamp(edge * tail + pow(tail, 6.) * band, 0., 1.) * .7); a = min(a, 1.); add = .45; }
           else if (uM < 2.5) { float f = smoothstep(0., .12, uK) * smoothstep(1., .7, uK), t = an + uT * 1.4, u = an - uT * 1.;
             a = smoothstep(.025, 0., abs(r - .94)) + smoothstep(.012, 0., abs(r - .84)) + smoothstep(.02, 0., abs(r - .52));
             a += step(.62, r) * step(r, .78) * step(.35, fract(t * 24. / 6.2832)) * step(.35, h2(vec2(floor(t * 24. / 6.2832), floor(r * 24.))));
@@ -77,7 +77,7 @@ export class Planes {
           else if (uM < 4.5) { float t = an + (n2(vec2(r * 7., uSd * 9.)) - .5) * .9, s = t * 9. / 6.2832 + uSd; float k = abs(fract(s) - .5) * r, L = .55 + .45 * h2(vec2(floor(s), uSd)); float ln = smoothstep(.035 * (1. - r) + .004, 0., k - .004) * step(r, L);
             float rg = smoothstep(.03, 0., abs(r - .34 - .1 * (n2(vec2(an * 4., uSd * 3.)) - .5))) * step(.4, n2(vec2(an * 5., 3.))); ln = max(ln, rg * .8);
             float hot = pow(max(1. - uK * 2.2, 0.), 1.5); a = ln * smoothstep(1., .55, uK) * .9; a = max(a, smoothstep(.75, 0., r) * .3 * smoothstep(1., .5, uK)); c = mix(vec3(.05, .035, .03), uC * 2.5, hot * ln); add = hot * ln; }
-          else { float t = an * 2. + uT * 19. - r * 5.; float s = pow(n2(vec2(sin(t) * 2. + 3., cos(t) * 2. + r * 5.)), 2.) * 2.2; a = s * smoothstep(.3, .75, r) * smoothstep(1., .88, r) + smoothstep(.05, 0., abs(r - .9)) * (.4 + .6 * step(.3, fract((an + uT * 17.) / 2.0944))); a *= smoothstep(0., .1, uK) * smoothstep(1., .82, uK); c = mix(c, vec3(.5, 1.7, 2.2), clamp(a - .7, 0., 1.)); a = min(a, 1.); add = .5; }
+          else { float t = an * 2. + uT * 19. - r * 5.; float s = pow(n2(vec2(sin(t) * 2. + 3., cos(t) * 2. + r * 5.)), 2.) * 2.2; a = s * smoothstep(.3, .75, r) * smoothstep(1., .88, r) + smoothstep(.05, 0., abs(r - .9)) * (.4 + .6 * step(.3, fract((an + uT * 17.) / 2.0944))); a *= smoothstep(0., .1, uK) * smoothstep(1., .82, uK); c = mix(c, uC * 1.5 + .3, clamp(a - .7, 0., 1.)); a = min(a, 1.); add = .5; }
           a *= uA; a = floor(clamp(a, 0., 1.) * 5. + .5) / 5.; if (a < .004) discard; gl_FragColor = vec4(c * a, a * (1. - add)); }` });
       const o = new THREE.Mesh(g, m); o.visible = false; o.frustumCulled = false; scene.add(o); return { o, m, u: m.uniforms, t: 0, life: 0, on: false };
     });
