@@ -225,10 +225,26 @@ def bird():  # 從頭上飛過的鳥影，4 格（黑，當影子用）
     def fn(s): return lambda d, k: d.polygon([(a * k, b * k) for a, b in [(24, 8), (28, 16), (46, 14 - s * 6 + 4), (30, 24), (27, 34), (24, 31), (21, 34), (18, 24), (2, 14 - s * 6 + 4), (20, 16)]], fill=(12, 16, 26, 255))
     return [pil(48, 40, fn(s)) for s in (1, .1, -1, .1)]
 
+def spar():  # 地上的麻雀，4 格：站、啄、翅膀上、翅膀下
+    K, B, D, C, N = [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (255,) for h in ('2e2119', '9a683c', '6b4426', 'efe2c8', 'c98f3e')]
+    def fn(i): return lambda d, k: [getattr(d, s)([(a * k, b * k) for a, b in P] if s == 'polygon' else [v * k for v in P], fill=c) for s, P, c in ART(i)]
+    def ART(i):
+        dy, hx, hy = (0, 24, 9) if i == 0 else (1, 26, 15) if i == 1 else (0, 25, 10); E = 'ellipse'; bx = (8, 11 + dy, 26, 23 + dy); g = lambda b, m: (b[0] - m, b[1] - m, b[2] + m, b[3] + m); head = (hx - 5, hy - 5, hx + 5, hy + 5); out = []
+        tail = [(10, 14 + dy), (1, 12 + dy - (3 if i == 1 else 0)), (2, 17 + dy - (3 if i == 1 else 0)), (11, 19 + dy)]
+        if i < 2: out += [(E, (14, 22, 16, 28), K), (E, (18, 22, 20, 28), K)]
+        out += [(E, g(bx, 1.4), K), (E, g(head, 1.4), K), ('polygon', [(tail[0][0], tail[0][1] - 1.5), (tail[1][0] - 1.5, tail[1][1] - 1.5), (tail[2][0] - 1.5, tail[2][1] + 1.5), (tail[3][0], tail[3][1] + 1.5)], K), ('polygon', tail, D), (E, bx, C), (E, (bx[0], bx[1], bx[2] - 2, bx[3] - 4), B), (E, head, B), (E, (hx - 1, hy - 1, hx + 4.5, hy + 4.5), C), (E, (hx - 5, hy - 5, hx + 3, hy), D), (E, (hx + .5, hy - 2, hx + 2.6, hy + .2), K), ('polygon', [(hx + 4, hy - .6), (hx + 8.4, hy + 1.2 + dy), (hx + 4, hy + 2.6)], N)]
+        if i < 2: out += [('polygon', [(12, 13 + dy), (22, 14 + dy), (18, 20 + dy), (8, 20 + dy)], D), ('polygon', [(12, 15 + dy), (20, 15.4 + dy), (18, 16.6 + dy), (11, 16.8 + dy)], C)]
+        elif i == 2: out += [('polygon', [(12, 14), (21, 14), (16, -1), (6, 1)], K), ('polygon', [(13.4, 13), (19.6, 13), (15.2, 1), (8, 2.4)], D), ('polygon', [(14, 9), (18.4, 9), (17.4, 6.4), (12.4, 6.4)], C)]
+        else: out += [('polygon', [(12, 15), (21, 15), (15, 30), (5, 28)], K), ('polygon', [(13.4, 16), (19.6, 16), (14.4, 28.4), (7, 27)], D), ('polygon', [(12.6, 20), (17.8, 20), (16.8, 22.6), (11, 22.6)], C)]
+        return out
+    return [pil(36, 32, fn(i)) for i in range(4)]
+def cloud():  # 飄過地面的雲影（黑，很淡）
+    n = Noise(77); x, y = grid(160, 112); q = n(x * 2.2 + 9, y * 1.6 + 9) * .6 + n(x * 5 + 3, y * 4 + 3) * .4; c = np.zeros((112, 160, 4)); c[..., :3] = (.05, .07, .16); c[..., 3] = ss(.1, .75, 1.05 - np.hypot(x, y) + (q - .5) * 1.1) * ss(1, .8, np.maximum(abs(x), abs(y))); return c
+
 SETS = {'boom': boom(), 'flame': flame(), 'meteor': meteor(), 'ice': ice(), 'rock': ice(EARTH), 'shard': shards(), 'bolt': bolt(), 'zap': zap(),
         'hit': hit(['c25a14', 'ffb52e', 'fff0a0'], 5), 'hitcold': hit(['2450b0', '6fb6ff', 'd6f3ff'], 8), 'hitdark': hit(['5a2490', 'b77bff', 'ecd8ff'], 12, 8), 'cut': cut(), 'claw': claw(), 'puff': puff(),
         'cstar': [circle('star')], 'cfire': [circle('fire')], 'cice': [circle('ice')], 'choly': [circle('holy')], 'crack': [decal('crack')], 'scorch': [decal('scorch')], 'frost': [decal('frost')], 'venom': [decal('venom')], 'shock': [shock()], 'pillar': [pillar()],
-        'glint': glint(), 'orb': orb(), 'wisp': wisp(), 'bubble': bubble(), 'bug': [px(s, 24, 24, 2) for s in BUG], 'leaf': [px(s, 20, 20, 2) for s in LEAF], 'petal': [px(s, 16, 16, 2) for s in PETAL], 'knife': [px(KNIFE, 56, 16, 2)], 'drop': [px(DROP[k], 28, 28, 2) for k in ('bag', 'card', 'blade', 'plate', 'coin')], 'bird': bird()}
+        'glint': glint(), 'orb': orb(), 'wisp': wisp(), 'bubble': bubble(), 'bug': [px(s, 24, 24, 2) for s in BUG], 'leaf': [px(s, 20, 20, 2) for s in LEAF], 'petal': [px(s, 16, 16, 2) for s in PETAL], 'knife': [px(KNIFE, 56, 16, 2)], 'drop': [px(DROP[k], 28, 28, 2) for k in ('bag', 'card', 'blade', 'plate', 'coin')], 'bird': bird(), 'spar': spar(), 'cloud': [cloud()]}
 
 # ---------- 排進一張圖 ----------
 def main():

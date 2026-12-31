@@ -8,7 +8,7 @@ export const SCALE = .5; // 1 公尺 = 遊戲裡 0.5 單位
 const FACE = { S: 0, E: Math.PI / 2, W: -Math.PI / 2, N: Math.PI };
 
 export function buildStreet(scene, map, town, renderer) {
-  const real = !!map.real, root = new THREE.Group(); scene.add(root); const { kit, sun } = town, { R } = kit, K = SCALE, H = map.size / 2 * K, B = new kit.Builder(), circles = [], boxes = []; kit.begin(B, circles, boxes);
+  const real = !!map.real, root = new THREE.Group(); scene.add(root); const { kit, sun } = town, { R } = kit, K = SCALE, H = map.size / 2 * K, B = new kit.Builder(), circles = [], boxes = [], spots = kit.begin(B, circles, boxes);
   const nodes = Object.fromEntries(Object.entries(map.nodes).map(([k, [x, z]]) => [k, { id: k, x: x * K, z: z * K, to: [] }])), edges = [];
   const cells = new Map(), CS = 8, cell = (x, z) => Math.floor(x / CS) + ',' + Math.floor(z / CS); // 分格索引，路很多時才不會慢
   for (const r of map.roads) for (let i = 1; i < r.path.length; i++) { const a = nodes[r.path[i - 1]], b = nodes[r.path[i]], len = Math.hypot(b.x - a.x, b.z - a.z), e = { a, b, len, name: r.name, hw: real ? Math.max(1.5, r.width * K * .6) : r.width * K / 2, walk: r.walk !== false }; if (len < .001) continue; edges.push(e); if (e.walk) { a.to.push({ n: b, e }); b.to.push({ n: a, e }); }
@@ -46,6 +46,14 @@ export function buildStreet(scene, map, town, renderer) {
   const all = { x0: -H, x1: H, z0: -H, z1: H }, plant = (n, box, gap, pink, park) => { for (let i = 0; i < n; i++) { const x = R(box.x0, box.x1), z = R(box.z0, box.z1); if (near(x, z).d < -1.3 && !wet(x, z) && (!park || inPark(x, z)) && free(x, z, gap)) kit.tree(x, z, R(.8, 1.15), R(0, 1) < pink ? 1 : 0); } };
   for (const p of parks) plant(46, p, 1.5, .4); if (real) plant(1100, all, 1.4, .3, true); plant(real ? 420 : 230, all, 1.1, .1);
   for (let i = 0; i < (real ? 1200 : 500); i++) { const x = R(-H, H), z = R(-H, H); if (near(x, z).d > -.5 || wet(x, z) || !free(x, z, .4)) continue; const f = R(0, 1) < .35 ? 3 : 2, s = R(.55, .9), r = R(0, 3); B.at(0, 0, 0); B.card(x, z, -.02, s, s * .85, f, r); B.card(x, z, -.02, s, s * .85, f, r + 1.5); }
+  // 花叢、灌木、房子邊的盆栽和路邊的雜物
+  const off = (x, z) => near(x, z).d < -.35 && !wet(x, z) && free(x, z, .15); for (let i = 0; i < (real ? 190 : 90); i++) { const x = R(-H, H), z = R(-H, H); if (off(x, z)) kit.patch(x, z, off, R(.7, 1.15)); } for (let i = 0; i < (real ? 260 : 120); i++) { const x = R(-H, H), z = R(-H, H); if (off(x, z)) kit.bush(x, z, R(.75, 1.25)); }
+  for (const b of [...boxes]) { const hw = b.hw ?? (b.x1 - b.x0) / 2, hd = b.hd ?? (b.z1 - b.z0) / 2, cx = b.x ?? (b.x0 + b.x1) / 2, cz = b.z ?? (b.z0 + b.z1) / 2, c = b.c ?? 1, s = b.s ?? 0; for (let i = 0; i < (hw + hd) * 1.1; i++) { const u = R(-1, 1), side = R(0, 4) | 0, lx = side < 2 ? u * hw : (side < 3 ? 1 : -1) * (hw + .32), lz = side < 2 ? (side ? 1 : -1) * (hd + .32) : u * hd, x = cx + lx * c + lz * s, z = cz - lx * s + lz * c; if (near(x, z).d > -.3 || !free(x, z, .1)) continue; if (R(0, 1) < .55) kit.bush(x, z, R(.65, 1)); else kit.patch(x, z, off, .5); } }
+  let beds = 0; for (const e of edges) for (let s = R(1, 4); s < e.len - 1 && beds < 170; s += R(2.6, 5.5)) { const k = R(0, 1) < .5 ? 1 : -1, o = e.hw + R(.6, 1.3), dx = (e.b.x - e.a.x) / e.len, dz = (e.b.z - e.a.z) / e.len, x = e.a.x + dx * s - dz * k * o, z = e.a.z + dz * s + dx * k * o; if (!off(x, z)) continue; beds++; if (R(0, 1) < .25) kit.bush(x, z, R(.7, 1.05)); else kit.patch(x, z, off, .55); }
+  let props = 0; for (const e of edges) if (e.hw > 1.3) for (let s = R(3, 8); s < e.len - 2 && props < 60; s += R(9, 16)) {
+    const dx = (e.b.x - e.a.x) / e.len, dz = (e.b.z - e.a.z) / e.len, k = R(0, 1) < .5 ? 1 : -1, o = e.hw + R(.7, .95), x = e.a.x + dx * s - dz * k * o, z = e.a.z + dz * s + dx * k * o; if (near(x, z).d > -.6 || wet(x, z) || !free(x, z, .75)) continue; props++;
+    const t = R(0, 1); if (t < .34) kit.bench(x, z, Math.atan2(dz * k, -dx * k)); else if (t < .6) { kit.barrel(x, z); if (free(x + .75, z + .2, .35) && near(x + .75, z + .2).d < -.5) kit.barrel(x + .75, z + .2); } else if (t < .86) { kit.crate(x, z, R(.55, .8), R(0, 1.5)); if (R(0, 1) < .5) kit.crate(x, z, .45, R(0, 1.5), .7); } else kit.rock(x, z, R(.6, .9));
+  }
   if (!real) for (let i = -H; i < H; i += 2.6) for (const k of [-1, 1]) { for (const [x, z] of [[i, k * (H + 1.5)], [k * (H + 1.5), i]]) if (near(x, z).d < -1) kit.tree(x + R(-.6, .6), z + R(-.6, .6), R(1, 1.4), 0, false); }
   let tris = 0; for (const k in B.b) { root.add(kit.mesh(B.b[k], kit.mats[k])); tris += B.b[k].p.length / 9; }
 
@@ -100,7 +108,7 @@ export function buildStreet(scene, map, town, renderer) {
 
   let lx = 1e9, lz = 1e9;
   return {
-    root, nav, collide, free, mini, tris, bake, zoom: 1.3, places: map.places, proj: map.proj, raw: map.nodes, half: map.size / 2,
+    root, nav, spots, collide, free, mini, tris, bake, zoom: 1.3, places: map.places, proj: map.proj, raw: map.nodes, half: map.size / 2,
     toLocal(lat, lon) { const [x, z] = map.proj.to(lat, lon); return [x * K, z * K]; },
     dispose() { scene.remove(root); root.traverse(o => o.geometry?.dispose()); mask.dispose(); gm.dispose(); bake.dispose(); outer.material.dispose(); og.dispose(); }, U: town.U, miniOf: (x, z) => [X(x), X(z)], nodes, leash: 9,
     canSpawn: (x, z, r, off) => (near(x, z).d > .3 || (off && !wet(x, z))) && Math.abs(x) < H && Math.abs(z) < H && free(x, z, r), // 路面可以出怪，橋上也算；off：附近沒有路時（公園、校園），草地也可以，水裡不行
