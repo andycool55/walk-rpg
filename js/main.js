@@ -1,6 +1,6 @@
 // 遊戲主程式：3D 低多邊形場景＋2D 點陣圖角色，戰鬥、鏡頭、介面
 import * as THREE from 'three';
-import { loadSprites, SpriteBatch, PaperDoll, dirOf, shared, atlas } from './sprites.js';
+import { loadSprites, loadGear, dropGear, stack, SpriteBatch, PaperDoll, dirOf, shared, atlas } from './sprites.js';
 import { buildTown, GATE_Z } from './town.js';
 import { Particles, Planes, Spikes, GLOW, STAR, SMOKE, STREAK, BURST, CHIP, RING, SLASH, CIRCLE, WARN, CRACK, SWIRL } from './fx.js';
 import { Numbers, input, initInput } from './hud.js';
@@ -14,7 +14,7 @@ import { fetchMap } from './osm.js';
 import { buildStreet } from './street.js';
 import { MAP } from './map-data.js';
 import * as J from './jobs.js';
-import { drawIcon } from './icons.js';
+import { drawIcon, drawGear } from './icons.js';
 import { initSkills } from './skill-ui.js';
 import * as G from './gear.js';
 import * as C from './cards.js';
@@ -99,16 +99,16 @@ const power = o => P.atk * (1 + (MASTER[hero.job] ? sk(MASTER[hero.job]) : 0) + 
 const critUp = () => (hero.job === 'thief' && ['walk', 'run'].includes(pace.state(time).level?.id) ? sk('t_light') : 0) + worn.crit;
 const cardUp = e => 1 + worn.all + (job().magic ? worn.magic : worn.phys) + (e.quest || e.K.boss ? worn.foe : 0); // 卡片讓傷害乘幾倍
 function refresh(full) { // 等級、職業或被動技能改變後，重算攻擊和體力
-  const old = P.maxHp; worn = G.total(gear, hero.job); P.atk = 1 + TUNE.atk * (P.lv - 1) + worn.atk / 100; P.maxHp = Math.round((TUNE.hp + TUNE.hpUp * (P.lv - 1) + worn.hp) * (job().hp || 1) * (1 + sk('n_body') + (BODY[hero.job] ? sk(BODY[hero.job]) : 0) + worn.hpUp)); if (full) P.hp = P.maxHp; else P.hp = clamp(P.hp / old * P.maxHp, P.st === 'dead' ? 0 : 1, P.maxHp); bagPage?.mark();
+  const old = P.maxHp; worn = G.total(gear, hero.job); P.atk = 1 + TUNE.atk * (P.lv - 1) + worn.atk / 100; P.maxHp = Math.round((TUNE.hp + TUNE.hpUp * (P.lv - 1) + worn.hp) * (job().hp || 1) * (1 + sk('n_body') + (BODY[hero.job] ? sk(BODY[hero.job]) : 0) + worn.hpUp)); if (full) P.hp = P.maxHp; else P.hp = clamp(P.hp / old * P.maxHp, P.st === 'dead' ? 0 : 1, P.maxHp); bagPage?.mark(); suit();
 }
 /* ---------- 裝備（規則在 gear.js） ---------- */
 let gear = null, worn = G.NONE, bagPage = null; // worn = 穿著的裝備和卡片加起來
-function loot(icon, col, s) { const b = $('loot'), d = document.createElement('div'), c = document.createElement('canvas'); drawIcon(c, icon, col); d.append(c, s); b.append(d); while (b.children.length > 4) b.firstChild.remove(); d.animate([{ opacity: 0 }, { opacity: 1, offset: .06 }, { opacity: 1, offset: .85 }, { opacity: 0 }], { duration: 3200 }).onfinish = () => d.remove(); }
+function loot(icon, col, s, p) { const b = $('loot'), d = document.createElement('div'), c = document.createElement('canvas'); if (p) drawGear(c, G.lookOf(p, hero.job), G.ICON); else drawIcon(c, icon, col); d.append(c, s); b.append(d); while (b.children.length > 4) b.firstChild.remove(); d.animate([{ opacity: 0 }, { opacity: 1, offset: .06 }, { opacity: 1, offset: .85 }, { opacity: 0 }], { duration: 3200 }).onfinish = () => d.remove(); }
 function got(d) { // 撿到東西：旁邊跳一行小字，不擋畫面
   if (!d) return; for (const s of namesOf(d)) keep(...s); if (d.card) { loot('card', C.colorOf(d.card), C.cardName(d.card)); toast(`拿到${C.cardName(d.card)}！`); sfx.level(); } lines(d); saveHero(); bagPage?.mark(); bagPage?.draw();
 }
 const namesOf = d => [...(d.card ? [[C.cardName(d.card), 1]] : []), ...(d.got ? [[G.nameOf(d.got) + holes(d.got), 1]] : []), ...Object.entries(d.mats || {}).map(([k, n]) => [G.MATS[k].name, n])], keep = (s, n) => { if (trip) trip.loot[s] = (trip.loot[s] || 0) + n; }, listOf = d => namesOf(d).map(([s, n]) => n > 1 ? `${s} ×${n}` : s).join('、');
-function lines(d) { const line = (p, a, z = '') => { const L = G.lookOf(p); loot(L.icon, L.col, a + G.nameOf(p) + holes(p) + z); }; if (d.got) line(d.got, ''); for (const k in d.mats) loot(G.MATS[k].icon, null, `${G.MATS[k].name} +${d.mats[k]}`); if (d.broke) line(d.broke, '背包滿了，', ' 已分解'); }
+function lines(d) { const line = (p, a, z = '') => { loot('', null, a + G.nameOf(p) + holes(p) + z, p); }; if (d.got) line(d.got, ''); for (const k in d.mats) loot(G.MATS[k].icon, null, `${G.MATS[k].name} +${d.mats[k]}`); if (d.broke) line(d.broke, '背包滿了，', ' 已分解'); }
 const fit = () => { const p = G.fitWeapon(gear, hero.job, P.lv); if (p) toast(`送你一把${G.nameOf(p)}`); };
 let real = null; // 試玩別的角色等級時，記住原本的等級、經驗和裝備；存檔只存原本的
 const saveHero = () => save({ lv: (real || P).lv, exp: (real || P).exp, ...hero, ...G.pack(real?.gear || gear) });
@@ -119,7 +119,12 @@ function gainJob(n) {
   fx.pl.add({ mode: CIRCLE, x: P.pos.x, z: P.pos.z, size: 1.9, life: 1.2, color: 0xc79aff, gain: 1, follow: P.pos });
 }
 function dress() { // 換上目前職業的圖
-  const old = doll; doll = new PaperDoll(scene, job().layers); old?.dispose(); ghosts.length = 0; nameTag(); P.anim = 'idle'; P.f = 0; P.step = P.chain = 0; P.cd = {}; if (P.st !== 'dead') { endSpin(); setSt('move'); } P.y = 0; zoomT = 1; page?.mark(); buttons();
+  const old = doll; doll = new PaperDoll(scene, job().layers); old?.dispose(); ghosts.length = 0; nameTag(); P.anim = 'idle'; P.f = 0; P.step = P.chain = 0; P.cd = {}; if (P.st !== 'dead') { endSpin(); setSt('move'); } P.y = 0; zoomT = 1; page?.mark(); buttons(); suitKey = ''; suit();
+}
+let suitKey = '', suitRun = 0; // 身上穿的圖
+async function suit() { // 穿的裝備變了，就把那幾張圖載好再換上；載不到就維持原本的衣服
+  const o = G.outfit(gear, hero.job), names = Object.values(o), key = names.join(); if (!doll || key === suitKey) return; suitKey = key; const run = ++suitRun, to = doll; const got = await Promise.allSettled(names.map(n => loadGear([n], job().layers.body))); if (run !== suitRun || to !== doll) return;
+  for (const k in o) if (!atlas[o[k]]) delete o[k]; doll.wear(o); dropGear(names); if (got.some(r => r.status === 'rejected')) suitKey = ''; bagPage?.draw(); // 有缺的下次再試
 }
 const nameTag = () => { const t = F.titleOf(feat.title); txt($('who'), t ? `${t}・${job().name}` : `${job().name}（${job().tag}）`); };
 let dressing = false;
@@ -129,8 +134,9 @@ async function wear(j, effect) { // 先把圖載好再換，避免閃爍
 const changeJob = async j => { if (await wear(j, () => J.change(hero, j))) { page.open(false); levelFx(); toast(`轉職成功！你是${job().name}了`, '職業升級拿技能點，學主動技能和大招'); } };
 const testJob = j => wear(j, () => { if (j !== 'novice') hero.prog.novice = { lv: JOBS.novice.max, exp: 0 }; hero.job = j; hero.prog[j] ??= { lv: 1, exp: 0 }; return true; }).then(ok => ok && toast('換成' + job().name));
 function testLevel(n) { const p = hero.prog[hero.job]; if (p.lv >= job().max) return toast('職業等級已滿'); p.lv = Math.min(job().max, p.lv + n); p.exp = 0; saveHero(); page.mark(); buttons(); toast(`${job().name} 職業 ${p.lv} 級，剩 ${J.points(hero)} 點`); }
-async function portrait(j, cv) { // 技能頁的職業預覽
-  const l = JOBS[j].layers; try { await loadSprites(Object.values(l)); } catch { return; } const g = cv.getContext('2d'), k = 'idle/7/0', b = atlas[l.body], h = b.head[k], put = (a, f, dx = 0, dy = 0) => f && f[2] && g.drawImage(a.im, f[0], f[1], f[2], f[3], f[4] + dx, f[5] + dy, f[2], f[3]); const z = cv.width / 76, s = z * 38 / b.ppu; g.clearRect(0, 0, cv.width, cv.height); g.save(); g.translate(38 * z, 77 * z); g.scale(s, s); put(b, b.frames[k]); put(atlas[l.head], atlas[l.head].frames['idle/7/0'], ...h); put(atlas[l.weapon], atlas[l.weapon].frames[k]); g.restore();
+async function portrait(j, cv, big = 1) { // 技能頁的職業預覽
+  let l = JOBS[j].layers; try { await loadSprites(Object.values(l)); } catch { return; } if (j === hero.job && doll?.base === l) l = doll.layers; // 目前的職業畫出身上穿的
+  const g = cv.getContext('2d'), z = cv.width / 76 * big, s = z * 38 / atlas[l.body].ppu; g.clearRect(0, 0, cv.width, cv.height); g.save(); g.translate(cv.width / 2, cv.height - 7 * z); g.scale(s, s); for (const [, a, id, dx, dy] of stack(l, 'idle', 7, 0)) { const f = a.frames[id]; if (f?.[2]) g.drawImage(a.im, f[0], f[1], f[2], f[3], f[4] + dx, f[5] + dy, f[2], f[3]); } g.restore();
 }
 let skillIds = [], ultId = null;
 function buttons() { // 按鈕跟著職業換圖示；還沒學的不顯示
@@ -441,6 +447,6 @@ async function boot() {
   const go = () => { if (running) return; initAudio(); running = true; const first = !gear.gift; if (first) { G.addMats(gear, G.STONES); gear.gift = 1; bagPage.draw(); } saveHero(); const back = !!old.job; /* 全新玩家不用提示，跟著新手任務就會用到 */ if (back && bag.gift) setTimeout(() => toast(`送你一套${G.setAt(P.lv).name}裝備，按「裝備」看看`), 2600); if (back && first) setTimeout(() => toast('送你強化材料，到「裝備」點一件來強化'), bag.gift ? 5200 : 2600); zoomT = 1; document.body.classList.remove('wait'); $('start').style.opacity = 0; $('start').style.pointerEvents = 'none'; setTimeout(() => $('start').remove(), 450); checkGoals(!old.feat); }; $('start').addEventListener('click', go);
   $('auto').addEventListener('click', () => { input.auto = !input.auto; autoBtn(); }); let sure = 0; $('leave').addEventListener('click', () => { if (!quest) return; if (time - sure > 4) { sure = time; $('leave').textContent = '再按一次離開，沒有獎勵'; return; } sure = 0; const p = quest.p; toastQ.push(...quest.held); quest = null; $('dead').style.display = 'none'; if (P.st === 'dead') { P.hp = P.maxHp * TUNE.foe.tired.until; setSt('move'); } places.text(''); goHome(); places.again(p); toast('離開了，隨時可以再挑戰'); }); let snd = true; $('snd').addEventListener('click', () => { snd = !snd; setSound(snd); $('snd').setAttribute('aria-pressed', snd); }); $('north').addEventListener('click', () => { camT = Math.round(camYaw / 6.2832) * 6.2832; input.zoom = 1; });
   document.addEventListener('visibilitychange', () => { suspend(document.hidden); if (document.hidden) saveFeat(); }); addEventListener('pointerdown', () => running && initAudio());
-  self.game = { J, G, C, F, get feat() { return feat; }, get trip() { return trip; }, places, goalPage, toast, get gear() { return gear; }, got, bagPage, save: { load, toCode, fromCode, replace, undo }, get hero() { return hero; }, testJob, testLevel, useSkill, changeJob, refresh, buttons, arrive, step, walked, setSim, pace, gps, loadMap, get street() { return street; }, where: () => world === street ? 'street' : 'town', quest: () => quest, spawnEnemy, odds, testLv, loadKinds, tough, ROAD, batches: () => Object.keys(batches), P, enemies, input, TUNE, renderer, world, go, turn: a => { camT = camYaw = a; }, info: () => ({ fps: Math.round(fps), quality, kills, combo, st: P.st, hp: P.hp, lv: P.lv, x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), n: enemies.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, town: world.tris, pace: pace.state(time).mode }) }; requestAnimationFrame(frame);
+  self.game = { J, G, C, F, atlas, stack, get doll() { return doll; }, get feat() { return feat; }, get trip() { return trip; }, places, goalPage, toast, get gear() { return gear; }, got, bagPage, save: { load, toCode, fromCode, replace, undo }, get hero() { return hero; }, testJob, testLevel, useSkill, changeJob, refresh, buttons, arrive, step, walked, setSim, pace, gps, loadMap, get street() { return street; }, where: () => world === street ? 'street' : 'town', quest: () => quest, spawnEnemy, odds, testLv, loadKinds, tough, ROAD, batches: () => Object.keys(batches), P, enemies, input, TUNE, renderer, world, go, turn: a => { camT = camYaw = a; }, info: () => ({ fps: Math.round(fps), quality, kills, combo, st: P.st, hp: P.hp, lv: P.lv, x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), n: enemies.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, town: world.tris, pace: pace.state(time).mode }) }; requestAnimationFrame(frame);
 }
 boot().catch(e => { console.error(e); $('go').lastElementChild.textContent = '載入失敗：' + e.message; });

@@ -40,7 +40,15 @@ export const BAG = 80; // 背包最多放幾件（穿著的也算）
 const setOf = p => SETS.find(s => s.id === p.set), tier = p => SETS.findIndex(s => s.id === p.set);
 export const setAt = lv => SETS.findLast(s => s.lv <= lv) || SETS[0];
 export const nameOf = p => (p.c.length ? CARDS[p.c[0]].title + '的' : '') + setOf(p).name + (p.slot === 'weapon' ? WEAPONS[p.job].name : p.slot === 'charm' ? CHARMS[p.kind].name + '墜飾' : p.slot === 'shoes' ? '鞋' : SLOTS[p.slot].name) + (p.r ? ` +${p.r}` : '');
-export const lookOf = p => ({ icon: p.slot === 'weapon' ? WEAPONS[p.job].icon : SLOTS[p.slot].icon, col: setOf(p).col });
+export const lookOf = (p, job) => ({ icon: p.slot === 'weapon' ? WEAPONS[p.job].icon : SLOTS[p.slot].icon, col: setOf(p).col, at: [tier(p), ROWS.indexOf(p.slot === 'charm' ? `charm/${p.kind}` : p.slot + '/' + (p.slot === 'cloak' || p.slot === 'shoes' ? 'hero' : p.slot === 'armor' ? DRESS[job]?.armor : DRESS[p.job || job]?.id))] }); // icon、col = 圖還沒載好時的 16×16 小圖；at = 在 sprites/gear/icons.webp 的 [第幾欄, 第幾列]
+
+/* ========== 穿在身上的樣子 ==========  圖由 tools/bake-hero.html?gear=… 產生。id = 圖檔的職業代號、head = 頭飾款式、armor = 鎧甲小圖用哪一款。新職業沒寫在這裡就只換數值、不換外觀 */
+export const DRESS = { novice: { id: 'novice', head: 'war', armor: 'hero' }, sword: { id: 'hero', head: 'war', armor: 'hero' }, thief: { id: 'thief', head: 'thief', armor: 'thief' }, mage: { id: 'mage', head: 'mage', armor: 'mage' } };
+const ROWS = ['weapon/novice', 'weapon/hero', 'weapon/thief', 'weapon/mage', 'head/novice', 'head/hero', 'head/thief', 'head/mage', 'armor/hero', 'armor/thief', 'armor/mage', 'cloak/hero', 'shoes/hero', 'charm/exp', 'charm/mat', 'charm/heal'];
+export const ICON = { url: './sprites/gear/icons.webp', size: 72, cols: SETS.length, rows: ROWS.length };
+export function outfit(g, job) { // 目前穿著要疊的圖：{ 圖層: 圖名 }。行旅套就是職業原本的衣服，只有披風和劍行者的頭帶另外有圖
+  const D = DRESS[job], o = {}; if (!D) return o; for (const s of ['weapon', 'head', 'armor', 'cloak', 'shoes']) { const p = wornOf(g, s); if (!p || (s === 'weapon' && p.job !== job) || (p.set === 'travel' && s !== 'cloak' && !(s === 'head' && job === 'sword'))) continue; o[s] = `${s}_${p.set}_${s === 'head' ? D.head : D.id}`; } return o;
+}
 export const levelOf = p => setOf(p).lv;
 export const matOf = p => p.slot === 'weapon' ? 'blade' : 'plate';
 export function valueOf(p) { // 這件的主要數值

@@ -6,7 +6,7 @@ export const NAMES = Object.keys(DATA);
 export const atlas = {};
 export async function loadSprites(names, onProgress) { // 只載入用得到的圖；載過的不會再載
   let n = 0;
-  await Promise.all(names.map(async k => { if (atlas[k]) { onProgress?.(++n / names.length); return; } const im = new Image(); im.src = `./sprites/${k}.png`; await im.decode(); const t = new THREE.Texture(im); t.flipY = false; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; atlas[k] = { ...DATA[k], tex: t, im }; onProgress?.(++n / names.length); }));
+  await Promise.all(names.map(async k => { if (atlas[k]) { onProgress?.(++n / names.length); return; } const im = new Image(); im.src = `./sprites/${k}.webp`; await im.decode(); const t = new THREE.Texture(im); t.flipY = false; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; atlas[k] = { ...DATA[k], tex: t, im }; onProgress?.(++n / names.length); }));
 }
 // 8 方向：0 = 面向鏡頭
 export const dirOf = (yaw, camYaw) => ((Math.round((yaw - camYaw) / (Math.PI / 4)) % 8) + 8) % 8;
@@ -47,15 +47,32 @@ export class SpriteBatch {
   end() { this.g.instanceCount = this.n; for (const a of [this.P, this.R, this.O, this.F, this.T]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; } }
 }
 
-// 紙娃娃：身體、頭、武器三張圖疊在一起，換裝只要換其中一張
+/* ---------- 裝備圖層 ----------  sprites/gear/ 底下的圖和位置表，穿上才下載。位置表是一串數字，順序：動作 → 第幾格 → 方向 */
+const HEAD = { idle: { n: 1 }, hurt: { n: 1 }, dead: { n: 6 } };
+export async function loadGear(names, body) { // body = 這個職業的身體圖，動作和格數照它
+  await Promise.all(names.map(async k => {
+    if (atlas[k]) return; const im = new Image(); im.src = `./sprites/gear/${k}.webp`; const [r] = await Promise.all([fetch(`./sprites/gear/${k}.json`), im.decode()]); if (!r.ok) throw Error('沒有這張裝備圖 ' + k); const m = await r.json(), frames = {}, top = {}; let n = 0; if (atlas[k]) return;
+    const A = k.startsWith('head') ? HEAD : DATA[body].anims; for (const a in A) for (let i = 0; i < A[a].n; i++) for (let d = 0; d < 8; d++, n++) { const id = `${a}/${d}/${i}`; frames[id] = m.f.slice(n * 6, n * 6 + 6); if (m.top?.[n] === '1') top[id] = true; }
+    const t = new THREE.Texture(im); t.flipY = false; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; atlas[k] = { w: m.w, h: m.h, ppu: DATA[body].ppu, frames, top, tex: t, im, gear: true };
+  }));
+}
+export function dropGear(keep) { for (const k in atlas) if (atlas[k].gear && !keep.includes(k)) { atlas[k].tex.dispose(); delete atlas[k]; } } // 沒穿的收掉，省記憶體
+// 每一層的前後順序，越後面越靠近鏡頭。背對鏡頭（方向 3、4、5）時披風蓋在外面；top = 這一格武器揮到背後，比披風更靠近鏡頭
+const FRONT = ['body', 'shoes', 'cloak', 'armor', 'head', 'weapon'], BACK = ['body', 'shoes', 'armor', 'weapon', 'cloak', 'head'], BACKTOP = ['body', 'shoes', 'armor', 'cloak', 'head', 'weapon'];
+// 一個動作的一格要畫哪些圖：[圖層, 圖, 位置, 位移 x, 位移 y]，由後到前
+export function stack(layers, anim, d, i) {
+  const id = `${anim}/${d}/${i}`, c = layers.cloak && atlas[layers.cloak], L = !c || d < 3 || d > 5 ? FRONT : c.top[id] ? BACKTOP : BACK, out = [];
+  for (const k of L) { const a = layers[k] && atlas[layers[k]]; if (!a) continue; if (k === 'head' && anim !== 'dead') { const q = atlas[layers.body].head[id]; if (q) out.push([k, a, `${anim === 'hurt' ? 'hurt' : 'idle'}/${d}/0`, q[0], q[1]]); } else out.push([k, a, id, 0, 0]); } return out;
+}
+
+// 紙娃娃：身體、鞋子、鎧甲、披風、頭、武器一層一層疊起來，換裝只換那幾層
 export class PaperDoll {
-  constructor(scene, layers = { body: 'hero_body', head: 'hero_head', weapon: 'hero_sword' }) { this.b = new SpriteBatch(scene, layers.body, 8, 2); this.h = new SpriteBatch(scene, layers.head, 8, 3); this.w = new SpriteBatch(scene, layers.weapon, 8, 4); this.anims = this.b.a.anims; }
-  begin() { this.b.begin(); this.h.begin(); this.w.begin(); }
-  put(anim, d, i, x, y, z, o = {}) {
-    const id = `${anim}/${d}/${i}`, b = o.bias || 0; this.b.put(id, x, y, z, o);
-    if (anim === 'dead') this.h.put(id, x, y, z, { ...o, bias: b + .02 }); else { const q = this.b.a.head[id]; if (q) this.h.put(`${anim === 'hurt' ? 'hurt' : 'idle'}/${d}/0`, x, y, z, { ...o, dx: q[0], dy: q[1], bias: b + .02 }); }
-    this.w.put(id, x, y, z, { ...o, bias: b + .04 });
+  constructor(scene, layers) { this.scene = scene; this.base = layers; this.layers = {}; this.b = {}; this.wear({}); this.anims = atlas[layers.body].anims; }
+  wear(gear) { // gear = { 圖層: 圖名 }，圖要先載好；沒有的用職業原本的
+    const want = { ...this.base, ...gear }; for (const k in { ...this.layers, ...want }) if (this.layers[k] !== want[k]) { this.b[k]?.dispose(); delete this.b[k]; if (want[k]) { this.b[k] = new SpriteBatch(this.scene, want[k], 8, 2); this.b[k].end(); } } this.layers = want;
   }
-  dispose() { this.b.dispose(); this.h.dispose(); this.w.dispose(); }
-  end() { this.b.end(); this.h.end(); this.w.end(); }
+  begin() { for (const k in this.b) this.b[k].begin(); }
+  put(anim, d, i, x, y, z, o = {}) { stack(this.layers, anim, d, i).forEach(([k, , id, dx, dy], n) => this.b[k].put(id, x, y, z, { ...o, dx, dy, bias: (o.bias || 0) + n * .012 })); }
+  dispose() { for (const k in this.b) this.b[k].dispose(); this.b = {}; }
+  end() { for (const k in this.b) this.b[k].end(); }
 }
