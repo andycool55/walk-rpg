@@ -84,8 +84,8 @@ export async function buildStreet(scene, map, town, renderer, calm) {
       c *= 1. - .28 * smoothstep(-.4, -.02, d); vec3 p = mix(texture2D(uRed, t).rgb, texture2D(uCob, t).rgb, smoothstep(.5, .56, d)) * (1. + n * .45); p *= .72 + .28 * smoothstep(0., .22, d);
       float w = m.b + n2 * .25; c = mix(c, vec3(.55, .5, .42), smoothstep(.3, .36, w)); c = mix(c, texture2D(uWat, vW * .35 + uTime * vec2(.03, .02)).rgb, smoothstep(.5, .54, w));
       diffuseColor.rgb *= mix(c, p, smoothstep(-.02, .06, d));`); };
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(H * 2, H * 2).rotateX(-Math.PI / 2), gm); ground.receiveShadow = true; root.add(ground); const bake = new GroundBake({ renderer, scene, ground, size: 7.11, water: 'texture2D(uMask, vW / uH * .5 + .5).b > .2', reach: 26.5 }); // 地面先畫好存起來；地面或光線會變時要 bake.reset()
-  if (tired()) await rest(); const og = T.green.clone(); og.repeat.set(H * 4 / 7.11, H * 4 / 7.11); const outer = new THREE.Mesh(new THREE.PlaneGeometry(H * 4, H * 4).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: og })); outer.position.y = -.05; root.add(outer);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(H * 2, H * 2, 16, 16).rotateX(-Math.PI / 2), gm); ground.receiveShadow = true; root.add(ground); const bake = new GroundBake({ renderer, scene, ground, size: 7.11, water: 'texture2D(uMask, vW / uH * .5 + .5).b > .2', reach: 26.5 }); // 地面先畫好存起來；地面或光線會變時要 bake.reset()
+  if (tired()) await rest(); const og = T.green.clone(); og.repeat.set(H * 4 / 7.11, H * 4 / 7.11); const outer = new THREE.Mesh(new THREE.PlaneGeometry(H * 4, H * 4, 24, 24).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: og })); outer.position.y = -.05; root.add(outer);
   const flat = (r0, r1, col, o) => { const q = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, depthWrite: false })); q.position.y = .05; root.add(q); return q; };
   const you = flat(.62, .78, 0x3d8dff, .9), goalRing = flat(1.3, 1.6, 0xffd24a, .9); goalRing.visible = false;
 
