@@ -15,7 +15,9 @@ const hex = c => { c = c >>> 0; return new THREE.Vector3((c >> 16 & 255) / 255, 
 
 // 每種材質給三個顏色（暗/中/亮），像點陣畫師的色階。wr＝布料皺褶、spec＝金屬反光、streak＝髮流
 // pat＝花紋：1 一圈圈綁帶、2 菱格縫線、3 鎖子甲、4 直條紋；ps＝花紋密度
-const paint = (d, m, l, { wr = 0, spec = 0, streak = 0, pat = 0, ps = 20 } = {}) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { d: { value: hex(d) }, m: { value: hex(m) }, l: { value: hex(l) }, wr: { value: wr }, spec: { value: spec }, streak: { value: streak }, pat: { value: pat }, ps: { value: ps } }, vertexShader: `varying vec3 vN, vP; attribute float tt; varying float vT; attribute float pid; varying float vI; void main(){ vN = normalMatrix * normal; vP = position; vT = tt; vI = pid; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+let SHARP = false; // true = 俐落畫法：平面打光、三階硬邊色塊、深色描邊（劍行者新版）
+const paint = (d, m, l, o = {}) => SHARP ? cel(d, m, l, o) : soft(d, m, l, o);
+const soft = (d, m, l, { wr = 0, spec = 0, streak = 0, pat = 0, ps = 20 } = {}) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { d: { value: hex(d) }, m: { value: hex(m) }, l: { value: hex(l) }, wr: { value: wr }, spec: { value: spec }, streak: { value: streak }, pat: { value: pat }, ps: { value: ps } }, vertexShader: `varying vec3 vN, vP; attribute float tt; varying float vT; attribute float pid; varying float vI; void main(){ vN = normalMatrix * normal; vP = position; vT = tt; vI = pid; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
   fragmentShader: `uniform vec3 d, m, l; uniform float wr, spec, streak, pat, ps; varying vec3 vN, vP; varying float vT, vI;
   void main(){ vec3 n = normalize(vN); float back = 0.; if (!gl_FrontFacing) { n = -n; back = .16; } float k = dot(n, normalize(vec3(-.5, .72, .5))) * .5 + .5; k = pow(k, 1.3); float a = atan(vP.x, vP.z), u = a * .12, v = vP.y;
     k += wr * (sin(v * 34. + a * 1.6 + sin(a * 2.) * 1.3) * .5 + sin(v * 71. - a * 2.3) * .22);
@@ -30,6 +32,14 @@ const idMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: '
 let PID = 0; const tag = (g, id) => { const n = g.attributes.position.count; id ??= PID = PID % 254 + 1; g.setAttribute('pid', new THREE.Float32BufferAttribute(new Float32Array(n).fill(id), 1)); if (!g.attributes.tt) g.setAttribute('tt', new THREE.Float32BufferAttribute(new Float32Array(n), 1)); return g; };
 const mask = new THREE.MeshBasicMaterial({ colorWrite: false });
 
+// facet = 1 每個面一個顏色（金屬、頭髮），0 = 照圓滑表面打光（皮膚）；gloss = 金屬的反光條；band = 頭髮的光圈
+const cel = (d, m, l, { facet = 1, gloss = 0, band = 0 } = {}) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { d: { value: hex(d) }, m: { value: hex(m) }, l: { value: hex(l) }, facet: { value: facet }, gloss: { value: gloss }, band: { value: band } }, vertexShader: `varying vec3 vN, vW; attribute float tt; varying float vT; attribute float pid; varying float vI; void main(){ vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.); vW = p.xyz; vT = tt; vI = pid; gl_Position = projectionMatrix * p; }`,
+  fragmentShader: `uniform vec3 d, m, l; uniform float facet, gloss, band; varying vec3 vN, vW; varying float vT, vI;
+  void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec3 f = normalize(cross(dFdx(vW), dFdy(vW))); if (f.z < 0.) f = -f; n = normalize(mix(n, f, facet)); float k = dot(n, normalize(vec3(-.45, .56, .7)));
+    if (gloss > 0.) { float g = dot(n, normalize(vec3(-.3, .1, .95))); k += gloss * (step(.93, g) * .55 - step(.62, g) * step(g, .78) * .3); }
+    if (band > 0.) k += band * (step(.2, vT) * step(vT, .36) * .5 - step(.72, vT) * .35);
+    if (!gl_FrontFacing) k -= .5; vec3 c = k < -.3 ? d * .75 : k < .16 ? d : k < .7 ? m : k < .9 ? mix(m, l, .55) : l; gl_FragColor = vec4(c, 1.); }` });
+
 /* ---------- 每一格：縮圖 → 陰影 → 內描線 → 描邊 → 限色 ---------- */
 const buf = new Uint8Array(CELL * SS * CELL * SS * 4), buf2 = new Uint8Array(buf.length), gl = renderer.getContext();
 function shot() { // 縮圖＋部位之間的內描線
@@ -40,14 +50,15 @@ function shot() { // 縮圖＋部位之間的內描線
   for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) {
     const c = ((W - 1 - (y * SS + 2)) * W + x * SS + 2) * 4, id = buf2[c + 3] > 127 ? buf2[c] : 0; let r = 0, g = 0, b = 0, n = 0, a = 0;
     for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const k = ((W - 1 - (y * SS + j)) * W + x * SS + i) * 4; if (buf[k + 3] > 127) { a++; if (!id || buf2[k] === id) { r += buf[k]; g += buf[k + 1]; b += buf[k + 2]; n++; } } }
+    if (SHARP && n) { let bc = 0, bk = 0; for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const k = ((W - 1 - (y * SS + j)) * W + x * SS + i) * 4; if (buf[k + 3] < 128 || (id && buf2[k] !== id)) continue; let q = 0; for (let v = 0; v < SS; v++) for (let u = 0; u < SS; u++) { const p = ((W - 1 - (y * SS + v)) * W + x * SS + u) * 4; if (buf[p] === buf[k] && buf[p + 1] === buf[k + 1] && buf[p + 2] === buf[k + 2]) q++; } if (q > bc) { bc = q; bk = k; } } r = buf[bk] * n; g = buf[bk + 1] * n; b = buf[bk + 2] * n; } // 取最多的顏色，不混色，邊緣才利
     if (a >= SS * SS * .45 && n) { const k = (y * CELL + x) * 4; o[k] = r / n; o[k + 1] = g / n; o[k + 2] = b / n; o[k + 3] = 255; I[k / 4] = id; Z[k / 4] = (buf2[c + 1] + buf2[c + 2] / 255) / 255 * 12; }
   }
   // 接觸陰影：左上方有更靠近鏡頭的部位，就在底下壓一層暗色（下巴、肩甲、手臂、披風邊緣）
-  for (let y = 6; y < CELL; y++) for (let x = 3; x < CELL; x++) { const q = y * CELL + x; if (!I[q]) continue; let e = 0; for (const [i, j, w] of [[0, 2, 1], [1, 3, 1], [2, 5, .55]]) { const p = q - i - j * CELL, z = Z[q] - Z[p]; if (I[p] && I[p] !== I[q] && z > .018 && z < .4) e = Math.max(e, w); } if (e) { const k = q * 4, f = 1 - .3 * e; o[k] *= f; o[k + 1] *= f * .97; o[k + 2] = o[k + 2] * f + 8 * e; } }
-  const s = o.slice(); for (let y = 1; y < CELL - 1; y++) for (let x = 1; x < CELL - 1; x++) { const q = y * CELL + x; if (!I[q]) continue; let e = 0; for (const p of [q - 1, q + 1, q - CELL, q + CELL]) if (I[p] && I[p] !== I[q] && Z[q] - Z[p] > .012) e = Math.max(e, Z[q] - Z[p] > .05 ? 1 : .55); if (e) { const k = q * 4, f = 1 - .5 * e; o[k] = s[k] * f + 10 * e; o[k + 1] = s[k + 1] * f; o[k + 2] = s[k + 2] * f + 12 * e; } }
+  for (let y = 6; y < CELL; y++) for (let x = 3; x < CELL; x++) { const q = y * CELL + x; if (!I[q]) continue; let e = 0; for (const [i, j, w] of [[0, 2, 1], [1, 3, 1], [2, 5, .55]]) { const p = q - i - j * CELL, z = Z[q] - Z[p]; if (I[p] && I[p] !== I[q] && z > .018 && z < .4) e = Math.max(e, w); } if (e) { const k = q * 4, f = 1 - (SHARP ? .36 : .3) * e; o[k] *= f; o[k + 1] *= f * .97; o[k + 2] = o[k + 2] * f + 8 * e; } }
+  const s = o.slice(); for (let y = 1; y < CELL - 1; y++) for (let x = 1; x < CELL - 1; x++) { const q = y * CELL + x; if (!I[q]) continue; let e = 0; for (const p of [q - 1, q + 1, q - CELL, q + CELL]) if (I[p] && I[p] !== I[q] && Z[q] - Z[p] > .012) e = Math.max(e, Z[q] - Z[p] > .05 ? 1 : .55); if (e) { const k = q * 4, f = 1 - (SHARP ? .72 : .5) * e; o[k] = s[k] * f + 10 * e; o[k + 1] = s[k + 1] * f; o[k + 2] = s[k + 2] * f + 12 * e; } }
   return o;
 }
-function outline(d, dark = .3) {
+function outline(d, dark = .3) { if (SHARP) dark *= .5;
   const o = d.slice(), at = (x, y) => x < 0 || y < 0 || x >= CELL || y >= CELL ? 0 : (y * CELL + x) * 4;
   for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) { const k = at(x, y); if (d[k + 3]) continue; let r = 0, g = 0, b = 0, n = 0; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (x + i < 0 || y + j < 0 || x + i >= CELL || y + j >= CELL) continue; const q = at(x + i, y + j); if (d[q + 3]) { r += d[q]; g += d[q + 1]; b += d[q + 2]; n++; } } if (n) { o[k] = r / n * dark + 14; o[k + 1] = g / n * dark + 6; o[k + 2] = b / n * dark + 16; o[k + 3] = 255; } }
   return o;
@@ -104,7 +115,7 @@ function makeHead(hat) { // hat = 戴帽子，頭頂的頭髮要收掉才不會�
 }
 // 五官用點的：正面 5 格寬、側面 3 格寬，畫在頭髮上面
 const EYE = { front: ['.LLLL', 'LLLLL', 'DDDDL', 'WDDDW', 'WMDMW', 'WICIM', '.ICI.'], side: ['.LL', 'LLL', 'DDD', 'WDD', 'WMD', 'WIM', '.IC'], pal: { L: '3a1a26', D: '1e2348', H: 'ffffff', M: '2c4f96', I: '4a90d8', C: '9fe0f4', W: 'fff8f0' } };
-function face(d, head, mood, masked) {
+function face(d, head, mood, masked) { if (SHARP) return faceSharp(d, head, mood);
   const c = head.getWorldPosition(V(0, 0, 0)), q = head.getWorldQuaternion(new THREE.Quaternion()), view = cam.getWorldDirection(V(0, 0, 0)).negate(), S = head.getWorldScale(V(0, 0, 0)).x, right = V(1, 0, 0).applyQuaternion(cam.quaternion);
   const spot = (x, y, z) => { const w = V(x, y, z).normalize().applyQuaternion(q); return { k: w.dot(view), p: proj(w.multiplyScalar(HR * S).add(c)) }; };
   for (const s of [-1, 1]) { let { k, p: [x, y] } = spot(Math.sin(s * .42) * .97, -.2, Math.cos(s * .42)); if (k < .26) continue;
@@ -285,23 +296,100 @@ function preview(id, body, hd, wpn) { // 把三層疊起來直接畫在網頁上
   rows.forEach(([n, i], r) => { for (let q = 0; q < 8; q++) { const k = `${n}/${q}/${i}`, x = q * w + w / 2 - AX, y = r * h + h - 30 - AY, o = body.meta.head[k]; g.save(); g.beginPath(); g.rect(q * w, r * h, w, h); g.clip(); draw(body.cells.find(c => c.id === k).d, x, y); n === 'dead' ? draw(H[k], x, y) : draw(H[`${n === 'hurt' ? 'hurt' : 'idle'}/${q}/0`], x + o[0], y + o[1]); draw(W[k], x, y); g.restore(); } }); document.getElementById('view').append(cv); return id;
 }
 
+/* ---------- 俐落畫法的劍行者：身形修長、盔甲有稜有角、頭髮是尖的 ---------- */
+const HR2 = .2, DIM2 = { thigh: .43, shin: .42, up: .28, fore: .26, sh: .195, hipW: .082, waist: .15, torso: .37, neck: .075 };
+// 多邊形管：P = [高度, x 半徑, z 半徑, z 位移]，n 邊形；尖角朝前，正面會有一條稜線
+function prism(P, n = 6, turn = 0) {
+  const pos = [], idx = []; P.forEach(([y, rx, rz = rx, oz = 0]) => { for (let i = 0; i < n; i++) { const a = (i / n) * 6.28318 + turn; pos.push(Math.sin(a) * rx, y, Math.cos(a) * rz + oz); } });
+  for (let j = 0; j < P.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; idx.push(a, b, a + n, b, b + n, a + n); } for (const [j, f] of [[0, 1], [P.length - 1, 0]]) for (let i = 1; i < n - 1; i++) idx.push(j * n, j * n + (f ? i + 1 : i), j * n + (f ? i : i + 1));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+// 立體板：平面輪廓加厚度，中間隆起成一條稜；pts 從上到下只寫右半邊 [x, y]
+function plate(pts, bulge = .03, thick = .012) {
+  const pos = [], idx = []; for (const [x, y] of pts) pos.push(-x, y, 0, 0, y, bulge, x, y, 0, 0, y, -thick); for (let j = 0; j < pts.length - 1; j++) for (let k = 0; k < 4; k++) { const a = j * 4 + k, b = j * 4 + (k + 1) % 4; idx.push(a, a + 4, b, b, a + 4, b + 4); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const SK2 = () => cel(0xeaae90, 0xfcd6b6, 0xffecd4, { facet: 0 });
+function sharpHead() {
+  const G = new THREE.Group(), r = HR2, f = new THREE.SphereGeometry(r, 28, 22), p = f.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / r, z = p.getZ(i) / r; if (y < .1) { const t = (.1 - y) / 1.1; p.setX(i, p.getX(i) * (1 - t * t * .75)); p.setZ(i, p.getZ(i) * (1 - t * .3) + t * .045); } p.setY(i, p.getY(i) * 1.1); } f.computeVertexNormals(); G.add(new THREE.Mesh(tag(f), SK2())); // 下巴收尖
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(tag(new THREE.SphereGeometry(.036, 8, 6).scale(.5, 1.3, .8)), SK2()); e.position.set(s * r * .96, -.02, -.01); G.add(e); }
+  const L = [], cap = new THREE.SphereGeometry(r * 1.08, 14, 9, 0, 6.2832, 0, 1.75).rotateX(-.5).toNonIndexed(); cap.deleteAttribute('uv'); cap.setAttribute('tt', new THREE.Float32BufferAttribute(new Float32Array(cap.attributes.position.count).fill(.5), 1)); L.push(tag(cap));
+  // 一大束一大束的尖髮：菱形斷面，髮尾直線收尖。from/to = [方位, 仰角, 離頭皮倍數]
+  const spike = (A, B, w, lift = .1, th = .42) => { const N = 6, P = [], T = [], idx = [], pt = ([a, e, q]) => V(Math.sin(a) * Math.cos(e), Math.sin(e) * 1.08, Math.cos(a) * Math.cos(e)).multiplyScalar(r * q), a0 = pt(A), b0 = pt(B), mid = a0.clone().add(b0).multiplyScalar(.5).normalize().multiplyScalar(r * (Math.max(A[2], 1.06) + lift)), at = t => a0.clone().multiplyScalar((1 - t) ** 2).addScaledVector(mid, 2 * t * (1 - t)).addScaledVector(b0, t * t);
+    for (let i = 0; i <= N; i++) { const t = i / N, c = at(t), tg = at(Math.min(1, t + .03)).sub(at(Math.max(0, t - .03))).normalize(), nn = c.clone().normalize(), sd = V(0, 0, 0).crossVectors(tg, nn).normalize(), h = r * w * (t < .35 ? .6 + t * 1.14 : (1 - t) / .65) + .0008; for (const [u, v] of [[1, 0], [0, th * 1.5], [-1, 0], [0, -th * .6]]) { P.push(...c.clone().addScaledVector(sd, u * h).addScaledVector(nn, v * h).toArray()); T.push(t); } }
+    for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) { const x = i * 4 + k, y = i * 4 + (k + 1) % 4; idx.push(x, y, x + 4, y, y + 4, x + 4); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('tt', new THREE.Float32BufferAttribute(T, 1)); g.setIndex(idx); g.computeVertexNormals(); L.push(tag(g.toNonIndexed())); };
+  // 後腦：三層往後往下刺；側邊：鬢角；上面：往後梳的短刺；前面：斜瀏海
+  for (const [a, e, q] of [[3.14, -.55, 1.45], [2.6, -.5, 1.5], [3.7, -.5, 1.5], [2.1, -.42, 1.45], [4.18, -.42, 1.45]]) spike([a, .5, 1.02], [a, e, q * 1.08], .52, .12);
+  for (const [a, e, q] of [[2.85, .02, 1.62], [3.45, .02, 1.62], [2.3, .1, 1.6], [3.98, .1, 1.6], [1.8, .0, 1.5], [4.48, .0, 1.5]]) spike([a, .95, 1.02], [a + (a > 3.14 ? .12 : -.12), e, q * 1.14], .52, .14);
+  for (const [a, e, q] of [[3.14, .55, 1.9], [2.35, .62, 1.82], [3.95, .5, 1.85], [1.6, .55, 1.66], [4.68, .62, 1.7]]) spike([a * .3 + 2.2, 1.35, 1.02], [a, e, q], .5, .1);
+  for (const s of [-1, 1]) { spike([s * 1.25, .7, 1.03], [s * 1.12, -.72, 1.1], .3, .1); spike([s * 1.55, .7, 1.03], [s * 1.5, -.5, 1.28], .32, .12); }
+  for (const [a, b, e, q, w] of [[-.55, -1.02, -.3, 1.2, .36], [-.3, -.56, .06, 1.26, .4], [-.02, -.04, .04, 1.3, .4], [.25, .5, .16, 1.28, .38], [.6, 1.0, -.24, 1.2, .36]]) spike([a, 1.15, 1.04], [b, e, q], w, .16);
+  spike([.3, 1.3, 1.05], [-.8, .8, 1.62], .36, .22); spike([-.1, 1.35, 1.05], [.75, .95, 1.6], .36, .22); spike([.1, 1.4, 1.05], [-.05, .98, 1.5], .32, .3);
+  for (const g of L) { g.deleteAttribute('uv'); if (g.index) throw Error('index'); } G.add(new THREE.Mesh(mergeGeometries(L), cel(0x74352c, 0xbc6c3c, 0xffcf84, { band: .42 }))); return G;
+}
+// 眼睛細長、眼尾上揚；正面 6 格寬
+const EYE2 = { front: ['...LLL', 'LLLLLL', 'LWDDWL', '.WIDW.', '.WCIW.'], side: ['..LL', 'LLLL', 'WDDL', 'WID.', 'WCI.'], pal: { L: '2a0f1c', D: '14204c', I: '2c78d0', C: '8ce0ff', W: 'fff4ea' } };
+function faceSharp(d, head, mood) {
+  const r = HR2, c = head.getWorldPosition(V(0, 0, 0)), q = head.getWorldQuaternion(new THREE.Quaternion()), view = cam.getWorldDirection(V(0, 0, 0)).negate(), right = V(1, 0, 0).applyQuaternion(cam.quaternion), spot = (x, y, z) => { const w = V(x, y, z).normalize().applyQuaternion(q); return { k: w.dot(view), p: proj(w.multiplyScalar(r).add(c)) }; };
+  for (const s of [-1, 1]) { let { k, p: [x, y] } = spot(Math.sin(s * .45), -.14, Math.cos(s * .45)); if (k < .26) continue; const wide = k > .66, sx = V(s, 0, 0).applyQuaternion(q).dot(right) > 0 ? 1 : -1; if (!wide) x -= Math.sign(x - proj(c)[0]) * 2;
+    if (mood === 'hurt') { for (const [i, j] of [[-2, -2], [-1, -1], [0, 0], [1, 0], [-1, 1], [-2, 2]]) put(d, x + i * sx, y + j, EYE2.pal.L); continue; }
+    const rows = wide ? EYE2.front : EYE2.side, W = rows[0].length; rows.forEach((row, j) => [...row].forEach((ch, i) => { if (EYE2.pal[ch]) put(d, x + (sx > 0 ? i : W - 1 - i) - (W >> 1), y + j - 2, EYE2.pal[ch]); })); for (let i = 0; i < (wide ? 4 : 3); i++) put(d, x + sx * (i - 1), y - 4 - (i > 1 ? 1 : 0), '6a3028'); }
+  const m = spot(0, -.62, .8); if (m.k > .3) { const [x, y] = m.p; for (const i of mood === 'hurt' ? [-1, 0, 1] : [0, 1]) put(d, x + i, y, '9c4a44'); }
+}
+function dressSharp(d) {
+  const steel = cel(0x5c6692, 0xb2bedc, 0xffffff, { gloss: 1 }), dkst = cel(0x2c3154, 0x6a769e, 0xc8d4ec, { gloss: .8 }), gold = cel(0x7a3c1c, 0xdc9c34, 0xfff4a0, { gloss: .8 }), red = cel(0x6a1028, 0xc42c34, 0xff7a50), redin = cel(0x3c0a20, 0x74182c, 0xa82c38), white = cel(0x8c7c98, 0xece4dc, 0xffffff), blue = cel(0x182458, 0x3458b0, 0x78b0f0), cloth2 = cel(0x20223e, 0x414872, 0x7480ae), hide = cel(0x34181c, 0x744030, 0xc08050), gem = cel(0x0c3a8c, 0x28a0f0, 0xe0ffff, { gloss: 1 }), S = d.sg, T = Math.PI / 6;
+  d.add('head', prism([[-.09, .05], [.06, .045]], 8), SK2()); d.add('chest', prism([[.33, .1, .085], [.4, .075, .07]], 8), cloth2);
+  // 軀幹：倒三角胸甲、收緊的腰、V 形腰甲
+  d.add('chest', prism([[-.07, .1, .075], [.0, .098, .075], [.08, .125, .09], [.2, .172, .118, .012], [.29, .168, .1], [.35, .09, .07]], 8, Math.PI / 8), dkst); d.add('chest', plate([[.03, .31], [.13, .3], [.158, .22], [.12, .1], [.05, .03], [0, -.01]], .075), steel, 0, 0, .075); d.add('chest', plate([[.05, .3], [.13, .28], [.15, .16], [.09, .02], [0, -.02]], .05), steel, 0, 0, -.07, 0, Math.PI);
+  for (const s of [-1, 1]) { d.add('chest', box(.15, .016, .02), gold, s * .085, .272, .118, 0, s * .45, s * -.28); d.add('chest', box(.135, .014, .016), gold, s * .055, .045, .12, 0, s * .45, s * .72); } d.add('chest', plate([[0, .06], [.032, 0], [0, -.075]], .022), gold, 0, .19, .145); d.add('chest', plate([[0, .028], [.016, 0], [0, -.034]], .016), gem, 0, .19, .164);
+  d.add('hips', prism([[-.09, .06, .05], [-.05, .118, .085], [.05, .118, .085], [.13, .098, .075], [.17, .098, .075]], 8, Math.PI / 8), cloth2); d.add('hips', prism([[.055, .124, .09], [.1, .118, .088]], 8, Math.PI / 8), hide); d.add('hips', plate([[.02, .04], [.045, .02], [.03, -.03], [0, -.045]], .02), gold, 0, .08, .092);
+  // 護頸
+  for (const s of [-1, 1]) d.add('chest', plate([[.02, .09], [.07, .06], [.075, 0], [0, -.03]], .02), steel, s * .075, .34, .03, -.15, s * .95, s * -.2);
+  // 腰側三片尖裙甲，前後長戰袍
+  for (const s of [-1, 1]) { const b = s * S > 0 ? 'sidel' : 'sider'; for (const [a, h, o] of [[.9, .2, 0], [1.6, .24, .012], [2.3, .2, 0]]) { d.add(b, plate([[.06, .05], [.078, -.05], [.06, -h + .05], [0, -h]], .03), steel, Math.sin(s * a) * (.13 + o), .04, Math.cos(a) * (.1 + o), .0, s * a, 0); d.add(b, plate([[.05, .0], [.052, -.02], [.0, -.045]], .012), gold, Math.sin(s * a) * (.152 + o), .04 - h + .075, Math.cos(a) * (.122 + o), 0, s * a, 0); } }
+  d.add('front', plate([[.055, .05], [.085, -.3], [.0, -.44]], .012, .004), gold, 0, 0, .118, -.08); d.add('front', plate([[.045, .05], [.071, -.295], [.0, -.415]], .014, .004), white, 0, 0, .124, -.08); d.add('front', plate([[.018, .05], [.03, -.28], [.0, -.34]], .012, .003), blue, 0, 0, .132, -.08);
+  d.add('back', plate([[.075, .05], [.11, -.28], [.0, -.42]], .012, .004), white, 0, 0, -.105, .06, Math.PI);
+  // 披風：大塊摺面、鋸齒下襬
+  const cape = (o, m) => { const n = 9, P = [], idx = []; for (let j = 0; j <= 5; j++) for (let i = 0; i < n; i++) { const t = j / 5, q = i / (n - 1) * 2 - 1, zig = i % 2 ? 1 : -1; P.push(q * (.15 + t * .17), .02 - t * (.82 - Math.abs(q) * .1 + (j === 5 ? zig * .035 : 0)), -.1 - t * .1 - (1 - q * q) * .05 + zig * t * .028 + o); } for (let j = 0; j < 5; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(idx); g.computeVertexNormals(); d.add('cape', g, m); }; cape(0, red); cape(.012, redin); d.add('cape', plate([[0, .1], [.03, .03], [.08, 0], [.03, -.03], [0, -.13]], .012), gold, 0, -.32, -.225, .12, Math.PI);
+  for (const [c, s] of [['l', S], ['r', -S]]) {
+    // 手：上臂窄、前臂甲外翻成尖角、拳頭是方的
+    d.add('ua' + c, prism([[.03, .035], [-.06, .054, .05], [-.16, .046, .044], [-.28, .036]], 6), cloth2);
+    // 肩甲：外翻的六角尖殼，分三層疊下來；最上層跟著身體，不會隨手臂亂轉
+    const P3 = (k, y, m, e = 0) => prism([[y - .05 * k, .118 * k + e, .125 * k + e], [y + .01 * k, .11 * k + e, .115 * k + e], [y + .06 * k, .06 * k + e, .07 * k + e, 0], [y + .078 * k, .008, .01]], 6, T);
+    d.add('chest', P3(1.02, 0, steel), steel, s * .228, .318, 0, 0, 0, s * -.42); d.add('chest', prism([[-.062, .126, .133], [-.04, .125, .132]], 6, T), gold, s * .228, .318, 0, 0, 0, s * -.42); d.add('chest', plate([[0, .085], [.034, .03], [.026, -.02], [0, -.06]], .03), gold, s * .3, .36, 0, 0, s * Math.PI / 2, s * -.5);
+    d.add('ua' + c, prism([[-.115, .092, .092], [-.05, .084, .086], [-.01, .06, .062]], 6, T), steel, s * .012); d.add('ua' + c, prism([[-.175, .076, .078], [-.115, .068, .07]], 6, T), steel, s * .008); for (const [y, q] of [[-.115, .096], [-.175, .08]]) d.add('ua' + c, prism([[y - .004, q, q], [y + .012, q - .002, q - .002]], 6, T), gold, s * .01);
+    d.add('fa' + c, prism([[.03, .036], [-.05, .044], [-.2, .032], [-.24, .03]], 6), cloth2); d.add('fa' + c, prism([[.015, .066, .06], [-.03, .062, .058], [-.13, .05, .046], [-.215, .038, .036]], 6, T), steel); d.add('fa' + c, plate([[0, .1], [.034, .02], [.028, -.1], [0, -.15]], .024), dkst, s * .052, -.03, 0, 0, s * Math.PI / 2, 0); d.add('fa' + c, prism([[-.198, .046, .044], [-.222, .046, .044]], 6, T), gold);
+    d.add('ha' + c, box(.058, .07, .07), hide, 0, -.04, 0); d.add('ha' + c, plate([[.03, .04], [.032, -.01], [0, -.045]], .02), steel, s * .03, -.025, 0, 0, s * Math.PI / 2, 0); d.add('ha' + c, box(.024, .05, .028), hide, -s * .03, -.03, .03);
+    // 腿：大腿甲、尖膝甲、脛甲、尖頭鐵靴
+    d.add('th' + c, prism([[.04, .05], [-.03, .08, .078], [-.2, .066, .066], [-.4, .044, .046], [-.45, .044]], 7), cloth2); d.add('th' + c, plate([[.05, .06], [.066, -.03], [.05, -.16], [0, -.2]], .035), steel, 0, -.13, .058, .03); d.add('th' + c, plate([[.03, .06], [.045, -.02], [0, -.13]], .02), dkst, s * .066, -.14, 0, 0, s * Math.PI / 2);
+    d.add('sh' + c, prism([[.02, .044], [-.1, .056, .06, -.01], [-.24, .042, .044], [-.42, .034, .036]], 7), hide); d.add('sh' + c, prism([[-.06, .062, .066], [-.14, .062, .066, -.004], [-.28, .048, .05], [-.4, .044, .046]], 6), steel); d.add('sh' + c, prism([[-.055, .068, .072], [-.08, .067, .071]], 6), gold); d.add('sh' + c, plate([[0, .085], [.045, .03], [.05, -.02], [0, -.1]], .04), steel, 0, .0, .045); d.add('sh' + c, plate([[0, .03], [.02, 0], [0, -.04]], .02), gold, 0, .01, .078);
+    d.add('ft' + c, prism([[-.085, .046, .13, .06], [-.055, .05, .12, .05], [-.01, .042, .062, .0], [.04, .038, .042, -.01]], 6), steel); d.add('ft' + c, prism([[-.1, .05, .136, .062], [-.082, .05, .136, .062]], 6), dkst); d.add('ft' + c, plate([[.03, .05], [.035, 0], [0, -.075]], .02), dkst, 0, -.04, .1, -1.0);
+  }
+}
+function sharpSword() { // 大劍：菱形斷面劍身，兩面一亮一暗
+  const G = new THREE.Group(), gd = cel(0x7a3c1c, 0xdc9c34, 0xfff4a0, { gloss: .8 }), st = cel(0x565c88, 0xc0cce8, 0xffffff), gem = cel(0x0c3a8c, 0x28a0f0, 0xe0ffff), b = (p, z, t, m, y = 0) => part(G, plate(p, z, t), m, 0, y);
+  b([[0, 1.14], [.05, .98], [.046, .3], [.062, .2], [.045, .1]], .022, .022, st); b([[0, .84], [.017, .76], [.02, .2]], .034, .034, cel(0x243c80, 0x4c84d8, 0xa8dcff)); for (const s of [-1, 1]) { part(G, plate([[0, .17], [.028, .05], [.022, -.02], [0, -.04]], .026, .026), gd, s * .05, .085, 0, 0, 0, -s * 1.25); part(G, plate([[0, .1], [.018, .02], [0, -.02]], .02, .02), gd, s * .04, .12, 0, 0, 0, -s * .7); }
+  b([[0, .05], [.034, 0], [0, -.05]], .036, .036, gd, .08); b([[0, .026], [.017, 0], [0, -.026]], .046, .046, gem, .08); part(G, prism([[-.15, .017], [.05, .02]], 6), cel(0x34101c, 0x842c34, 0xd06048)); b([[0, .035], [.032, 0], [0, -.045]], .034, .034, gd, -.17); return G;
+}
+
 /* ---------- 每個職業要輸出的動作（職業名稱同 js/jobs.js） ---------- */
 const cut = (c, a) => ({ c, t: a });
 const JOBS = {
   hero: { dress: dressHero, hat: heroBand, right: ['2H_Sword', mkSword], anims: h => ({ idle: h.loop('2H_Melee_Idle', 6), run: h.loop('Running_A', 8), atk1: h.hit('2H_Melee_Attack_Slice', .06, -3, 3), atk2: h.hit('1H_Melee_Attack_Slice_Horizontal', .06, -3, 3), atk3: h.hit('1H_Melee_Attack_Slice_Diagonal', .06, -3, 3), atk4: h.hit('2H_Melee_Attack_Chop', .075, -4, 3), spin: h.loop('2H_Melee_Attack_Spinning', 8), dash: cut('2H_Melee_Attack_Stab', [.02, .1, .2, .34]) }) },
+  hero2: { sharp: true, dim: DIM2, r: HR2, dress: dressSharp, head: sharpHead, right: ['2H_Sword', sharpSword], anims: h => JOBS.hero.anims(h) },
   novice: { dress: dressNovice, hat: noviceGoggles, right: ['1H_Sword', () => mkBlade(.64, .034, .16, HIDE())], anims: h => ({ idle: h.loop('Idle', 6), run: h.loop('Running_A', 8), atk1: h.hit('1H_Melee_Attack_Slice_Diagonal', .06, -3, 3), atk2: h.hit('1H_Melee_Attack_Slice_Horizontal', .06, -3, 3) }) },
   thief: { masked: true, dress: dressThief, hat: thiefBand, right: ['1H_Sword', () => mkBlade(.5, .038, .13, paint(0x083e4a, 0x209c94, 0x92f4d4, { pat: 1, ps: 40 }), paint(0x4c1034, 0xc43a72, 0xffc0d0))], left: ['1H_Sword_Offhand', () => mkBlade(.5, .038, .13, paint(0x083e4a, 0x209c94, 0x92f4d4, { pat: 1, ps: 40 }), paint(0x4c1034, 0xc43a72, 0xffc0d0))], anims: h => ({ idle: h.loop('Idle', 6), run: h.loop('Running_B', 8), atk1: h.hit('1H_Melee_Attack_Slice_Diagonal', .06, -3, 3), atk2: h.hit('Dualwield_Melee_Attack_Slice', .06, -3, 3), atk3: h.hit('1H_Melee_Attack_Stab', .06, -3, 3), atk4: h.hit('Dualwield_Melee_Attack_Chop', .07, -4, 3), spin: h.loop('2H_Melee_Attack_Spinning', 8), dash: cut('Dualwield_Melee_Attack_Stab', [.08, .2, .32, .45]) }) },
   mage: { upright: ['Idle', 'Running_A', 'Hit_A'], dress: dressMage, hat: mageHat, right: ['1H_Sword', mkStaff], anims: h => ({ idle: h.loop('Idle', 6), run: h.loop('Running_A', 8), atk1: { ...cut('Spellcast_Shoot', h.span('Spellcast_Shoot', 7, 0, .8)), hit: 3 }, atk4: { ...cut('Spellcast_Raise', h.span('Spellcast_Raise', 8, .05, .75)), hit: 4 } }) },
 };
 async function bakeHero(id = 'hero') {
-  const J = JOBS[id], quick = new URLSearchParams(location.search).get('quick'); // ?quick=idle,atk1 只在網頁上預覽，不存檔
-  const { src, clips, mix } = await rigOf('Knight'), d = new Doll(src); J.dress(d); scene.add(d.root); let act;
+  const J = JOBS[id]; SHARP = !!J.sharp; const quick = new URLSearchParams(location.search).get('quick'); // ?quick=idle,atk1 只在網頁上預覽，不存檔
+  const { src, clips, mix } = await rigOf('Knight'), d = new Doll(src, J.dim); J.dress(d); scene.add(d.root); let act;
   // 武器跟著原本模型的武器節點轉；左右手各一把
   const arms = [['r', J.right], ['l', J.left]].filter(a => a[1]).map(([side, [node, make]]) => { const o = make(), old = src.getObjectByName(node), bb = new THREE.Box3().setFromBufferAttribute(old.geometry.attributes.position); scene.add(o); return { o, side, old, flip: Math.abs(bb.min.y) > bb.max.y }; }), sword = arms[0].o;
   const place = (a, p) => { a.o.position.copy(p); a.old.getWorldQuaternion(a.o.quaternion); if (a.flip) a.o.rotateZ(Math.PI); if (J.upright?.includes(act.getClip().name)) a.o.quaternion.copy(d.b.chest.quaternion).multiply(Q().setFromEuler(new THREE.Euler(.12, 0, d.sg * .1))); a.o.updateMatrixWorld(true); }; // upright：平常把法杖直立拿著
-  const pose = (n, t, dead = false, wind = 0) => { if (!act || act.getClip().name !== n) { mix.stopAllAction(); act = mix.clipAction(clips[n]); act.play(); } act.time = Math.max(0, Math.min(t, clips[n].duration - .001)); mix.update(0); src.updateMatrixWorld(true); d.solve({ dead, wind, grip: n.startsWith('2H') && id === 'hero' ? w => { place(arms[0], w); return sword.localToWorld(V(0, -.13, 0)); } : null }); for (const a of arms) place(a, V(0, -.035, 0).applyQuaternion(d.b['ha' + a.side].quaternion).add(d.J['w' + a.side])); };
-  const head = makeHead(id === 'mage'), hold = new THREE.Group(); J.hat?.(head); hold.add(head); scene.add(hold); scene.updateMatrixWorld(true);
-  const all = []; scene.traverse(o => { if (o.isMesh) { o.userData.mat = o.material; o.frustumCulled = false; all.push(o); } }); const inside = p => all.filter(m => { let q = m; while (q) { if (q === p) return true; q = q.parent; } }), HM = inside(head), WM = arms.flatMap(a => inside(a.o)), BM = all.filter(m => !HM.includes(m) && !WM.includes(m)), HO = HR * .95 + .05;
+  const pose = (n, t, dead = false, wind = 0) => { if (!act || act.getClip().name !== n) { mix.stopAllAction(); act = mix.clipAction(clips[n]); act.play(); } act.time = Math.max(0, Math.min(t, clips[n].duration - .001)); mix.update(0); src.updateMatrixWorld(true); d.solve({ dead, wind, grip: n.startsWith('2H') && id.startsWith('hero') ? w => { place(arms[0], w); return sword.localToWorld(V(0, -.13, 0)); } : null }); for (const a of arms) place(a, V(0, -.035, 0).applyQuaternion(d.b['ha' + a.side].quaternion).add(d.J['w' + a.side])); };
+  const head = J.head ? J.head() : makeHead(id === 'mage'), hold = new THREE.Group(); J.hat?.(head); hold.add(head); scene.add(hold); scene.updateMatrixWorld(true);
+  const all = []; scene.traverse(o => { if (o.isMesh) { o.userData.mat = o.material; o.frustumCulled = false; all.push(o); } }); const inside = p => all.filter(m => { let q = m; while (q) { if (q === p) return true; q = q.parent; } }), HM = inside(head), WM = arms.flatMap(a => inside(a.o)), BM = all.filter(m => !HM.includes(m) && !WM.includes(m)), HO = (J.r || HR) * .95 + .05;
   const peak = n => { let best = 0, bt = 0, p = null; const L = clips[n].duration; for (let i = 0; i <= 90; i++) { pose(n, L * i / 90); const q = sword.localToWorld(V(0, 1, 0)); if (p && q.distanceTo(p) > best) { best = q.distanceTo(p); bt = L * i / 90; } p = q; } return bt; };
   const h = { span: (c, n, a, b) => Array.from({ length: n }, (_, i) => clips[c].duration * (a + (b - a) * i / (n - 1))), loop: (c, n) => ({ c, t: Array.from({ length: n }, (_, i) => clips[c].duration * i / n), loop: true }), hit: (c, dt, a, z) => { const p = peak(c); return { c, t: Array.from({ length: z - a + 1 }, (_, i) => p + (i + a) * dt + (i + a > 0 ? dt * .5 : 0)), hit: -a }; } };
   const A = { ...J.anims(h), hurt: { c: 'Hit_A', t: [.08, .2, .4] }, dead: { c: 'Death_A', t: [.05, .2, .35, .5, .65, .79] } };
@@ -314,7 +402,7 @@ async function bakeHero(id = 'hero') {
 }
 
 try {
-  const only = (new URLSearchParams(location.search).get('only') || Object.keys(JOBS).join()).split(','), out = [];
+  const only = (new URLSearchParams(location.search).get('only') || 'hero,novice,thief,mage').split(','), out = [];
   for (const j of only) if (JOBS[j]) out.push(...await bakeHero(j));
   log('完成：' + out.join('　'));
 } catch (e) { log('錯誤：' + e.message); console.error(e); }
