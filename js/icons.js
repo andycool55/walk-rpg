@@ -22,6 +22,13 @@ const A = {
   ice: '.......WW.......|.......WC.......|......WCCB......|......WCCB......|..W...WCCB......|..WC..WCCB...W..|..WCB.WCCB..WC..|..WCB.WCCB..WCB.|..WCB.WCCB..WCB.|.WCCB.WCCB.WCCB.|.WCCB.WCCB.WCCB.|.WCCBWCCCBBWCCB.|.WCCCWCCCCBWCCB.|WCCCCCCCCCCCCCCB|.BBBBBBBBBBBBBB.|................',
   bolt: '.........YYYYY..|........YYWWY...|.......YYWWY....|......YYWWY.....|.....YYWWY......|....YYWWYYYYY...|...YYWWWWWWY....|...YYYYYWWY.....|......YYWY......|.....YYWY.......|.....YWWY.......|....YYWY........|....YWY.........|...YYY..........|...YY...........|...Y............',
   meteor: 'O...O.......O...|.O...OO...O..OO.|..OO..OO...O..O.|...OO..OOO..O...|O...OOO.OOOO..O.|.OO..OOOOOOOO...|...OOOOOYYOOOO..|....OOOYYYYOOO..|..O..OYYRRRYOOO.|...OOOYRRTTRYOO.|....OOYRTTTTRYO.|.O...OYRTTKTRYO.|..OO.OOYRTTRYOO.|....O.OOYYYYOO..|.......OOOOOO...|.........OO.....',
+  // 右邊的按鈕
+  book: '................|..KKKKKKKKKKK...|.KRRRRRRRRRRRK..|.KRRYYYYYYYRRK..|.KRRYRRRRRYRRK..|.KRRYRRWRRYRRK..|.KRRYRWWWRYRRK..|.KRRYRRWRRYRRK..|.KRRYRRRRRYRRK..|.KRRYYYYYYYRRK..|.KRRRRRRRRRRRK..|.KXXXXXXXXXXXK..|.KSWWWWWWWWWWK..|.KXXXXXXXXXXXK..|..KKKKKKKKKKK...|................',
+  compass: '.....KKKKKK.....|...KKYYYYYYKK...|..KYYWWWWWWYYK..|.KYWWWWRRWWWWYK.|.KYWWWRRRRWWWYK.|KYWWWWRRRRWWWWYK|KYWWWRRRRRRWWWYK|KYWWWRRKKRRWWWYK|KYWWWBBKKBBWWWYK|KYWWWBBBBBBWWWYK|KYWWWWBBBBWWWWYK|.KYWWWBBBBWWWYK.|.KYWWWWBBWWWWYK.|..KYYWWWWWWYYK..|...KKYYYYYYKK...|.....KKKKKK.....',
+  sound: '................|.......KK.......|......KEK..K....|.....KEEK...K...|.KKKKEBEK.K..K..|.KEEEBBEK..K.K..|.KEBBBBEK..K..K.|.KEBBBBEK..K..K.|.KEBBBBEK..K..K.|.KEBBBBEK..K..K.|.KEEEBBEK..K.K..|.KKKKEBEK.K..K..|.....KEEK...K...|......KEK..K....|.......KK.......|................',
+  moon: '................|.....KKKKK......|...KKYYYK.......|..KYYYYK....K...|..KYYYK....KWK..|.KYYYK......K...|.KYYYK..........|.KYYYK.......K..|.KYYYYK.....KWK.|.KYYYYYK.....K..|.KOYYYYYKKKKK...|..KOYYYYYYYYYK..|..KOOYYYYYYYK...|...KKOOOYYKK....|.....KKKKK......|................',
+  flask: '.....KKKKKK.....|.....KTTTTK.....|.....KKKKKK.....|......KWSK......|......KWSK......|......KWSK......|.....KWWSSK.....|....KWWSSSSK....|....KGGGGGGK....|...KGGWGGGGGK...|...KGWGGGWGGK...|..KGGGGGGGGGGK..|..KGGGWGGGGGDK..|..KGGGGGGGDDDK..|...KKKKKKKKKK...|................',
+  step: '................|......KKKKKK....|......KTTTTK....|......KYYYYK....|..C...KTTTTK....|......KTTTTK....|.CCC..KTTTTK....|......KTTTTKK...|..CC..KTTTTTTKK.|......KTTTTTTTTK|.CCC..KTTTTTTTTK|......KYYYYYYYYK|..C...KEEEEEEEEK|......KKKKKKKKKK|................|................',
   // 裝備：1、2、3 是套裝的 [亮, 中, 暗]，由 gear.js 的 col 決定
   helm: '................|......KKKK......|.....K1112K.....|....K111222K....|...K11122223K...|...K11122223K...|..K1112222233K..|..K1112222233K..|..KYYYYYYYYYYK..|..K33333333333K.|..K1KKKKKKKK3K..|..K12K....K23K..|..K12K....K23K..|..K12K....K23K..|...KK......KK...|................',
   armor: '................|..KKKK....KKKK..|.K1112KKKK2223K.|.K11222KK22233K.|K1112221222233K.|K11K2211222K33K.|K1KK1112222KK3K.|.K.K1112222K.K..|...K1112222K....|...KYYYYYYYK....|...K1112223K....|...K1112223K....|..K111222233K...|..K111222233K...|...KKKKKKKKK....|................',
@@ -44,3 +51,7 @@ export function drawGear(cv, L, I) { // L = gear.js 的 lookOf()，I = gear.js �
   if (!art) { art = new Image(); art.ready = new Promise((ok, no) => { art.onload = ok; art.onerror = no; }); art.ready.then(() => { artOk = true; }, () => { art = null; }); art.src = I.url; } art.ready.then(put, () => { });
 }
 export function drawIcon(cv, name, col) { cv.width = cv.height = 16; const g = cv.getContext('2d'); g.clearRect(0, 0, 16, 16); (A[name] || A.ult).split('|').forEach((r, y) => [...r].forEach((c, x) => { const f = col?.[c - 1] || P[c]; if (f) { g.fillStyle = f; g.fillRect(x, y, 1, 1); } })); }
+
+// 畫好網頁上所有 <canvas data-i="圖名">
+const COL = { cross2: ['twin', ['#fff', '#cfe0f7', '#6f8fc9']], coat: ['armor', ['#dfe9ff', '#8fabe0', '#4d69a8']] };
+export const drawAll = () => { for (const c of document.querySelectorAll('canvas[data-i]')) { const n = c.dataset.i, q = COL[n]; drawIcon(c, q ? q[0] : n, q?.[1]); } };

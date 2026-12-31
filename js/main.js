@@ -20,7 +20,7 @@ import { buildStreet } from './street.js';
 import { MAP } from './map-data.js';
 import * as J from './jobs.js';
 import { initSecond } from './skills2.js';
-import { drawIcon, drawGear } from './icons.js';
+import { drawIcon, drawGear, drawAll } from './icons.js';
 import { initSkills } from './skill-ui.js';
 import * as G from './gear.js';
 import * as C from './cards.js';
@@ -202,7 +202,7 @@ function checkGoals(first) { // 有完成的就發獎勵；試玩等級和打王
 }
 function startTrip(isSim) { if (trip) endTrip(); trip = { sim: isSim, steps: 0, meters: 0, t: time, kills, combo: 0, lv: P.lv, job: hero.job, jl: hero.prog[hero.job].lv, loot: {}, done: [] }; }
 function endTrip() { if (!trip) return; checkGoals(); const t = trip; trip = null; if (t.steps < 20) return; const r = { ...t, sec: time - t.t, kills: kills - t.kills, lv: [t.lv, P.lv], job: t.job === hero.job ? [t.jl, hero.prog[hero.job].lv] : [1, hero.prog[hero.job].lv], day: feat.day.steps, next: F.next(goalState()) }; if (quest || homeT > 0) tripWait = r; else showResult(r); } // 還在打王就等打完再顯示
-function autoBtn() { const b = $('auto'), t = world !== street; b.disabled = t; document.body.classList.toggle('fight', t); /* 小螢幕打王時，用不到的按鈕先收起來 */ txt(b, t ? '手動' : '自動'); b.setAttribute('aria-pressed', !t && input.auto); if ($('leave').hidden === !!quest) { $('leave').hidden = !quest; $('leave').textContent = '離開據點'; } $('quest').classList.toggle('off', t); }
+function autoBtn() { const b = $('auto'), t = world !== street; b.disabled = t; document.body.classList.toggle('fight', t); /* 小螢幕打王時，用不到的按鈕先收起來 */ txt(b.querySelector('.t'), t ? '手動' : '自動'); b.setAttribute('aria-pressed', !t && input.auto); if ($('leave').hidden === !!quest) { $('leave').hidden = !quest; $('leave').textContent = '離開據點'; } $('quest').classList.toggle('off', t); }
 function cta() { // 中下方的大按鈕：沒在走路時是「開始走路」，到定點時是「挑戰」
   const p = quest || homeT > 0 || P.st === 'dead' ? null : places.face(), go = !p && !quest && homeT <= 0 && !walk.isOn() && !sim, b = $('cta'); b.hidden = !p && !go; b.classList.toggle('fight', !!p); if (p) { txt(b.firstElementChild, `挑戰${p.event === 'boss' ? '王' : '副本'}：${p.name}`); txt(b.lastElementChild, '先停下來，看看四周再按'); } else if (go) { txt(b.firstElementChild, '開始走路'); txt(b.lastElementChild, '真的走，怪物才會出現'); }
 }
@@ -449,7 +449,7 @@ function frame(t) {
 
 /* ---------- 開始 ---------- */
 async function boot() {
-  const was = load(), old = upgrade(was); if (old !== was) save(old); /* 換算過就整份先存，不然只存到一半會被當成換過了 */ hero = J.restore(old); resize(); initInput(); drawIcon($('atk').querySelector('canvas'), 'atk'); const fxIm = loadFx(), barI = $('go').firstElementChild, label = $('go').lastElementChild; const pics = loadSprites([...nearKinds(clamp(old.lv | 0, 1, 99)), ...Object.values(job().layers)], k => barI.style.transform = `scaleX(${k * .8})`); pics.catch(() => { }); await new Promise(r => setTimeout(r, 20)); /* 圖在下載時，同時蓋街道 */ town = buildTown(scene); street = buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter(); await pics;
+  const was = load(), old = upgrade(was); if (old !== was) save(old); /* 換算過就整份先存，不然只存到一半會被當成換過了 */ hero = J.restore(old); resize(); initInput(); drawAll(); drawIcon($('atk').querySelector('canvas'), 'atk'); const fxIm = loadFx(), barI = $('go').firstElementChild, label = $('go').lastElementChild; const pics = loadSprites([...nearKinds(clamp(old.lv | 0, 1, 99)), ...Object.values(job().layers)], k => barI.style.transform = `scaleX(${k * .8})`); pics.catch(() => { }); await new Promise(r => setTimeout(r, 20)); /* 圖在下載時，同時蓋街道 */ town = buildTown(scene); street = buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter(); await pics;
   const bc = document.createElement('canvas'); bc.width = bc.height = 24; const bg = bc.getContext('2d'); for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { const q = Math.hypot(x - 11.5, y - 11.5) / 12; if (q < 1) { bg.fillStyle = q < .72 ? '#140e2873' : '#140e2840'; bg.fillRect(x, y, 1, 1); } } const bt = new THREE.CanvasTexture(bc); bt.magFilter = THREE.NearestFilter;
   blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false }), 40); blobs.frustumCulled = false; blobs.renderOrder = 1; scene.add(blobs);
   fx = { p: new Particles(scene), pl: new Planes(scene, 34), sp: new Spikes(scene), s: new FxSprites(scene, await fxIm, shared) }; E = effects(fx); lamps = new Lamps(scene); lamps.set(street.spots.lamps); life = new Life(fx.s); if (CALM) town.U.uSway.value = 0; setLight(); batches = {}; for (const n of nearKinds(clamp(old.lv | 0, 1, 99))) addBatch(n);

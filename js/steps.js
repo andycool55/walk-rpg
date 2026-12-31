@@ -26,7 +26,7 @@ export function initSteps(toast, input, onStep, onStart, onStop, hasGps) {
   const add = n => { total += n; show(); save({ steps: total }); onStep(n); };
   const onMotion = e => { const a = e.accelerationIncludingGravity; if (!a || a.x === null) return; heard = true; const n = counter.push(a.x, a.y, a.z, performance.now()); if (n) add(n); };
   const auto = v => { input.auto = v; $('auto').setAttribute('aria-pressed', v); }; // 走路時手很難操作，先交給自動戰鬥
-  const stop = () => { if (on) onStop(); on = heard = false; removeEventListener('devicemotion', onMotion); if (app) { app.stopSteps(); app.keepAwake(false); } lock?.release?.().catch(() => { }); lock = null; btn.setAttribute('aria-pressed', false); btn.textContent = '走路'; };
+  const stop = () => { if (on) onStop(); on = heard = false; removeEventListener('devicemotion', onMotion); if (app) { app.stopSteps(); app.keepAwake(false); } lock?.release?.().catch(() => { }); lock = null; btn.setAttribute('aria-pressed', false); btn.querySelector('.t').textContent = '走路'; };
   // 先取得頁面的動作感應權限物件，按下按鈕時才不會耽誤 iPhone 的詢問
   if (self.claude?.use) self.claude.use('permissions').then(async p => { perm = p; try { granted = await p?.state?.('motion') === 'granted'; } catch { } }).catch(() => { });
   btn.addEventListener('click', async () => {
@@ -38,7 +38,7 @@ export function initSteps(toast, input, onStep, onStart, onStop, hasGps) {
       if (DeviceMotionEvent.requestPermission && await DeviceMotionEvent.requestPermission() !== 'granted') why = '沒有取得動作感應權限'; else motion = true;
     } catch { why = granted && !hasGps ? '請再按一次走路' : '這裡不能計步，可以按測試來模擬'; }
     if (!motion && !hasGps) return toast(why);
-    onStart(); counter = new StepCounter(); on = true; heard = !!app && motion; box.hidden = false; show(); btn.setAttribute('aria-pressed', true); btn.textContent = '結束'; if (motion && !app) addEventListener('devicemotion', onMotion); awake(); auto(true); toast(app && why ? why : hasGps ? '正在找你的位置…' : '開始走路吧！');
+    onStart(); counter = new StepCounter(); on = true; heard = !!app && motion; box.hidden = false; show(); btn.setAttribute('aria-pressed', true); btn.querySelector('.t').textContent = '結束'; if (motion && !app) addEventListener('devicemotion', onMotion); awake(); auto(true); toast(app && why ? why : hasGps ? '正在找你的位置…' : '開始走路吧！');
     setTimeout(() => { if (on && !heard && !hasGps) { stop(); toast('沒有動作感應，可以按測試來模擬'); } }, 1500);
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on) awake(); });
