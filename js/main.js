@@ -20,6 +20,7 @@ import * as G from './gear.js';
 import * as C from './cards.js';
 import { initGear, initBackup, holes } from './gear-ui.js';
 import * as F from './goals.js';
+import { RATE, upgrade } from './upgrade.js';
 import { initGoals, initResult } from './goal-ui.js';
 const { JOBS, SKILLS, JOB_EXP } = J;
 
@@ -89,7 +90,7 @@ function poisonTick(e, dt) { const p = e.poison; p.t -= dt; if ((p.n -= dt) <= 0
 function killEnemy(e, dx, dz, o) {
   endWarn(e); e.st = 'dead'; e.t = 0; kills++; if (e.K.bone) sfx.bone(); else sfx.pop(); const w = e.K.boss ? .4 : 1; e.vel.x = dx * Math.max(o.knock * 1.3, 6) * w; e.vel.z = dz * Math.max(o.knock * 1.3, 6) * w; e.vy = Math.max(o.pop || 0, 3.5) * w; e.yaw = Math.atan2(-dx, -dz);
   for (let i = 0; i < 6; i++) fx.p.add({ x: e.pos.x, y: .6, z: e.pos.z, vx: R(-2, 2), vz: R(-2, 2), vy: R(1, 4), drag: 2, g: -1.5, s0: .13, s1: .05, t: -R(.2, .5), life: R(.5, 1), type: GLOW, r: 1, gr: .95, b: .6 });
-  if (e.K.boss) { stop(.2); slowT = .5; shake(.8); P.sp = 100; } const card = C.cardDrop(gear, e.K.img, !!e.quest); if (!real) F.count(feat, 'kills'); if (!real && C.seen(gear, e.K.img).k === 1) toast(`新發現：${e.K.name}`, `圖鑑 ${KINDS.filter(K => C.seen(gear, K.img).k).length} / ${KINDS.length} 種`); gainExp(expOf(e) * (1 + worn.exp)); gainJob(JOB_EXP.kill + (e.K.boss ? JOB_EXP.boss : 0)); if (e.quest) questKill(e); else if (!e.K.boss) got(G.roadDrop(gear, hero.job, P.lv)); if (card) got({ card: e.K.img });
+  if (e.K.boss) { stop(.2); slowT = .5; shake(.8); P.sp = 100; } const card = C.cardDrop(gear, e.K.img, !!e.quest); if (!real) F.count(feat, 'kills'); if (!real && C.seen(gear, e.K.img).k === 1) toast(`新發現：${e.K.name}`, `圖鑑 ${KINDS.filter(K => C.seen(gear, K.img).k).length} / ${KINDS.length} 種`); gainExp(expOf(e) * (1 + worn.exp)); gainJob(JOB_EXP.kill + (e.K.boss && G.left(gear, 'boss') > 0 ? JOB_EXP.boss : 0)); if (e.quest) questKill(e); else if (!e.K.boss) got(G.roadDrop(gear, hero.job, P.lv)); if (card) got({ card: e.K.img });
 }
 const need = TUNE.need, expOf = e => { const [k, a, b] = TUNE.foe.expDiff; return e.K.boss ? e.K.exp : Math.round(e.K.exp * clamp(1 + k * (e.lv - P.lv), a, b)); };
 /* ---------- 職業和技能（規則在 jobs.js） ---------- */
@@ -111,7 +112,7 @@ const namesOf = d => [...(d.card ? [[C.cardName(d.card), 1]] : []), ...(d.got ? 
 function lines(d) { const line = (p, a, z = '') => { loot('', null, a + G.nameOf(p) + holes(p) + z, p); }; if (d.got) line(d.got, ''); for (const k in d.mats) loot(G.MATS[k].icon, null, `${G.MATS[k].name} +${d.mats[k]}`); if (d.broke) line(d.broke, '背包滿了，', ' 已分解'); }
 const fit = () => { const p = G.fitWeapon(gear, hero.job, P.lv); if (p) toast(`送你一把${G.nameOf(p)}`); };
 let real = null; // 試玩別的角色等級時，記住原本的等級、經驗和裝備；存檔只存原本的
-const saveHero = () => save({ lv: (real || P).lv, exp: (real || P).exp, ...hero, ...G.pack(real?.gear || gear) });
+const saveHero = () => save({ rate: RATE, lv: (real || P).lv, exp: (real || P).exp, ...hero, ...G.pack(real?.gear || gear) });
 function testLv(lv) { if (quest || homeT > 0) return toast('先打完現在這一場'); if (lv) real ??= { lv: P.lv, exp: P.exp, gear }; else if (!real) return toast('現在就是原本的等級'); P.lv = lv || real.lv; P.exp = lv ? 0 : real.exp; gear = lv ? G.fresh(hero.job, lv, true) : real.gear; if (!lv) { real = null; fit(); saveHero(); } for (const e of enemies) endWarn(e); enemies.length = 0; refresh(true); bagPage.draw(); loadKinds(); toast(lv ? `試玩 Lv ${lv}，穿當時的裝備，不會存檔` : `回到 Lv ${P.lv}`); }
 function gainJob(n) {
   if (real) return; // 試玩等級時不動真的職業進度
@@ -179,13 +180,13 @@ function paceHud() {
 /* ---------- 目標：任務、每日、成就（規則在 goals.js） ---------- */
 let feat = null, goalPage = null, showResult = null, feated = '', checkT = 0, trip = null, tripWait = null; // trip = 這一趟走路，結束時結算
 const goalState = () => ({ lv: P.lv, hero, gear, steps: walk?.total() || 0, f: feat });
-const saveFeat = () => { const s = JSON.stringify(feat); if (s !== feated) { feated = s; save({ feat, trial: hero.trial }); } };
+const saveFeat = () => { const s = JSON.stringify(feat); if (s !== feated) { feated = s; save({ rate: RATE, feat, trial: hero.trial }); } };
 function award(g) { // 發獎勵，回傳拿到什麼
-  const d = g.gear ? G.give(gear, g.gear, hero.job, P.lv) : {}; if (g.mats) { G.addMats(gear, g.mats); d.mats = { ...g.mats }; } if (g.card) { gear.cards[g.card] = (gear.cards[g.card] || 0) + 1; d.card = g.card; } for (const s of namesOf(d)) keep(...s); return d;
+  const d = g.gear ? G.give(gear, g.gear, hero.job, P.lv) : {}; if (g.mats) { G.addMats(gear, g.mats); d.mats = { ...g.mats }; } if (g.card) { gear.cards[g.card] = (gear.cards[g.card] || 0) + 1; d.card = g.card; } for (const s of namesOf(d)) keep(...s); const x = F.xpOf(g); if (x) { gainExp(x.exp); gainJob(x.job); } return d;
 }
 function checkGoals(first) { // 有完成的就發獎勵；試玩等級和打王時先不算。first：舊玩家第一次開，一次補發
   if (real || quest) return; F.rollDay(feat); const l = F.check(goalState()); if (l.length) {
-    const word = { task: '任務完成', day: '今日目標', stamp: '走路印章', feat: '成就' }, all = {}; for (const x of l) { const d = award(x.gift); if (trip) trip.done.push(x.name); if (first) { for (const [s, n] of namesOf(d)) all[s] = (all[s] || 0) + n; continue; } lines(d); if (d.card) loot('card', C.colorOf(d.card), C.cardName(d.card)); toast(`${word[x.kind]}：${x.name}`, `${x.title ? `稱號「${x.title}」，` : ''}拿到${listOf(d)}`); sfx.level(); }
+    const word = { task: '任務完成', day: '今日目標', stamp: '走路印章', feat: '成就' }, all = {}; for (const x of l) { const d = award(x.gift); if (trip) trip.done.push(x.name); if (first) { for (const [s, n] of namesOf(d)) all[s] = (all[s] || 0) + n; continue; } lines(d); if (d.card) loot('card', C.colorOf(d.card), C.cardName(d.card)); toast(`${word[x.kind]}：${x.name}`, `${x.title ? `稱號「${x.title}」，` : ''}拿到${[...F.xpText(x.gift), listOf(d)].filter(Boolean).join('、')}`); sfx.level(); }
     if (first) setTimeout(() => toast(`補發 ${l.length} 個目標的獎勵`, Object.entries(all).slice(0, 4).map(([s, n]) => n > 1 ? `${s} ×${n}` : s).join('、') + (Object.keys(all).length > 4 ? ' 等' : '')), 1200); saveHero(); nameTag(); bagPage.mark(); bagPage.draw();
   } saveFeat(); goalPage.mark();
 }
@@ -238,7 +239,7 @@ function updateQuest(dt) { // 一次放幾隻，打完再補，直到全部打�
 function quitQuest(...say) { // 離開或失敗：沒有獎勵，還站在附近就能再挑戰
   const { p, held, lives } = quest; quest = null; $('dead').style.display = 'none'; if (P.st === 'dead') { P.hp = P.maxHp * (lives > 0 ? TUNE.foe.tired.until : 1); setSt('move'); } places.text(''); goHome(); places.again(p); toast(...say); toastQ.push(...held);
 }
-function questKill(e) { if (!quest || e.quest !== quest) return; if (++quest.kills < quest.total) return; const p = quest.p; setTimeout(() => toastQ.push(...e.quest.held), 1000); quest = null; homeT = 3; if (p.event === 'dungeon') { gainJob(JOB_EXP.dungeon); if (!real) F.count(feat, 'dungeon'); } const d = G.prize(gear, p.event === 'boss' ? 'boss' : 'dungeon', hero.job, P.lv); saveHero(); places.text(''); setTimeout(() => { toast(p.event === 'boss' ? `打倒${BOSS.name}了！` : '副本完成！', d ? `拿到${listOf(d)}，今天還能領 ${G.left(gear, p.event === 'boss' ? 'boss' : 'dungeon')} 次` : '今天的必得獎勵領完了，明天再來'); sfx.level(); levelFx(); if (d) got(d); }, 900); }
+function questKill(e) { if (!quest || e.quest !== quest) return; if (++quest.kills < quest.total) return; const p = quest.p; setTimeout(() => toastQ.push(...e.quest.held), 1000); quest = null; homeT = 3; if (p.event === 'dungeon') { if (G.left(gear, 'dungeon') > 0) gainJob(JOB_EXP.dungeon); if (!real) F.count(feat, 'dungeon'); } const d = G.prize(gear, p.event === 'boss' ? 'boss' : 'dungeon', hero.job, P.lv); saveHero(); places.text(''); setTimeout(() => { toast(p.event === 'boss' ? `打倒${BOSS.name}了！` : '副本完成！', d ? `拿到${listOf(d)}，今天還能領 ${G.left(gear, p.event === 'boss' ? 'boss' : 'dungeon')} 次` : '今天的必得獎勵領完了，明天再來'); sfx.level(); levelFx(); if (d) got(d); }, 900); }
 
 /* ---------- 主角 ---------- */
 const nearest = (max, yaw) => { let b = null, bs = 1e9; for (const e of enemies) { if (e.st === 'dead' || e.alpha < .5) continue; const dx = e.pos.x - P.pos.x, dz = e.pos.z - P.pos.z, d = Math.hypot(dx, dz) - e.r; if (d > max) continue; const s = d + (yaw === undefined ? 0 : Math.abs(angDiff(Math.atan2(dx, dz), yaw)) * 1.6); if (s < bs) { bs = s; b = e; } } return b; };
@@ -431,7 +432,7 @@ function frame(t) {
 
 /* ---------- 開始 ---------- */
 async function boot() {
-  const old = load(); hero = J.restore(old); resize(); initInput(); drawIcon($('atk').querySelector('canvas'), 'atk'); const barI = $('go').firstElementChild, label = $('go').lastElementChild; await loadSprites([BOSS.img, ...nearKinds(clamp(old.lv | 0, 1, 99)), ...Object.values(job().layers)], k => barI.style.transform = `scaleX(${k * .8})`); await new Promise(r => setTimeout(r, 20)); town = buildTown(scene); street = buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter();
+  const old = upgrade(load()); hero = J.restore(old); resize(); initInput(); drawIcon($('atk').querySelector('canvas'), 'atk'); const barI = $('go').firstElementChild, label = $('go').lastElementChild; await loadSprites([BOSS.img, ...nearKinds(clamp(old.lv | 0, 1, 99)), ...Object.values(job().layers)], k => barI.style.transform = `scaleX(${k * .8})`); await new Promise(r => setTimeout(r, 20)); town = buildTown(scene); street = buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter();
   const bc = document.createElement('canvas'); bc.width = bc.height = 24; const bg = bc.getContext('2d'); for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { const q = Math.hypot(x - 11.5, y - 11.5) / 12; if (q < 1) { bg.fillStyle = q < .72 ? '#140e2873' : '#140e2840'; bg.fillRect(x, y, 1, 1); } } const bt = new THREE.CanvasTexture(bc); bt.magFilter = THREE.NearestFilter;
   blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false }), 40); blobs.frustumCulled = false; blobs.renderOrder = 1; scene.add(blobs);
   fx = { p: new Particles(scene), pl: new Planes(scene, 34), sp: new Spikes(scene) }; batches = {}; for (const n of [BOSS.img, ...nearKinds(clamp(old.lv | 0, 1, 99))]) addBatch(n);

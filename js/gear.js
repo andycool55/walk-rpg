@@ -25,10 +25,10 @@ export const CHARMS = { exp: { name: '學徒', text: v => `打怪經驗 +${pc(v)
 export const MATS = { blade: { name: '煉刃石', about: '強化武器用', icon: 'blade' }, plate: { name: '煉甲石', about: '強化防具用', icon: 'plate' } };
 
 /* ========== 掉落 ==========
-   road = 路上每隻怪的機率；dungeon、boss = 完成時必得，每天各 perDay 次。mats 是必得的材料數量
+   road = 路上每隻怪的機率，再乘 early：[角色幾級為止, 幾倍]，剛開始掉得多；dungeon、boss = 完成時必得，每天各 perDay 次。mats 是必得的材料數量
    cards = 卡片格的機率：[0 格, 1 格, 2 格, 3 格]，武器和其他部位分開算 */
 export const DROP = {
-  road: { gear: .01, blade: .01, plate: .02, cards: { weapon: [.8, .15, .05, 0], other: [.85, .15] } },
+  road: { gear: .01, blade: .01, plate: .02, early: [[3, 1], [9, .35], [1e9, .15]], cards: { weapon: [.8, .15, .05, 0], other: [.85, .15] } },
   dungeon: { mats: { blade: 1, plate: 2 }, cards: { weapon: [0, .7, .3, 0], other: [0, 1] } },
   boss: { mats: { blade: 2, plate: 3 }, cards: { weapon: [0, 0, .7, .3], other: [0, 1] } },
   perDay: 3,
@@ -106,7 +106,7 @@ function put(g, p) { // 放進背包；滿了就分解最差的一件。回傳 {
 function dropGear(g, D, job, lv, rnd) { const slot = pick(Object.keys(SLOTS), rnd); return put(g, make(g, slot, setAt(lv).id, job, roll(slot === 'weapon' ? D.cards.weapon : D.cards.other, rnd), pick(Object.keys(CHARMS), rnd))); }
 // 路上打倒一隻：回傳 null 或 { got, broke, mats }
 export function roadDrop(g, job, lv, rnd = Math.random) {
-  const D = DROP.road, up = 1 + total(g, job).mat, mats = {}; for (const k in MATS) if (rnd() < D[k] * up) mats[k] = 1; const gear = rnd() < D.gear ? dropGear(g, D, job, lv, rnd) : null;
+  const D = DROP.road, f = D.early.find(e => lv <= e[0])[1], up = (1 + total(g, job).mat) * f, mats = {}; for (const k in MATS) if (rnd() < D[k] * up) mats[k] = 1; const gear = rnd() < D.gear * f ? dropGear(g, D, job, lv, rnd) : null;
   addMats(g, mats); return gear || Object.keys(mats).length ? { ...gear, mats } : null;
 }
 // 穿著的裝備有空格，而且手上有插得進去的卡

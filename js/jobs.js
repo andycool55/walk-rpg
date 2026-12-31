@@ -6,23 +6,24 @@ const C = TUNE.combo;
    max = 職業等級上限；need(L) = 從 L 級升下一級要多少職業經驗；layers = 三層圖；combo = 普通攻擊
    magic = 全部傷害都算法術（沒寫就是物理）
    skills 的前三個主動技能依序放在三個按鈕上，自動戰鬥也會用。keep = 自動戰鬥時和怪保持的距離 */
+const FIRST_NEED = l => Math.round(60 + 50 * l + 1.3 * l * l); // 一轉三個職業共用
 export const JOBS = {
-  novice: { name: '旅人', tag: '初心者', max: 10, need: l => 8 + 3 * l, layers: { body: 'novice_body', head: 'novice_head', weapon: 'novice_weapon' }, keep: 1.8, about: '剛出門的新手，先把基本功練好。',
+  novice: { name: '旅人', tag: '初心者', max: 10, need: l => 25 * l * l + 95 * l - 60, layers: { body: 'novice_body', head: 'novice_head', weapon: 'novice_weapon' }, keep: 1.8, about: '剛出門的新手，先把基本功練好。',
     combo: [{ ...C[0], range: 2.4 }, { ...C[1], range: 2.4 }], skills: ['n_combo', 'n_body', 'n_aid'] },
-  sword: { name: '劍行者', tag: '劍士', max: 40, need: l => 20 + 8 * l, layers: { body: 'hero_body', head: 'hero_head', weapon: 'hero_sword' }, keep: 2.1, about: '近身四連擊，體力多，最穩定。',
+  sword: { name: '劍行者', tag: '劍士', max: 40, need: FIRST_NEED, layers: { body: 'hero_body', head: 'hero_head', weapon: 'hero_sword' }, keep: 2.1, about: '近身四連擊，體力多，最穩定。',
     combo: C, skills: ['s_heavy', 's_spin', 's_dash', 's_master', 's_body', 's_march', 's_ult'] },
-  thief: { name: '影行者', tag: '盜賊', max: 40, need: l => 20 + 8 * l, layers: { body: 'thief_body', head: 'thief_head', weapon: 'thief_weapon' }, keep: 1.8, about: '雙匕首出手快，會閃避、會下毒。',
+  thief: { name: '影行者', tag: '盜賊', max: 40, need: FIRST_NEED, layers: { body: 'thief_body', head: 'thief_head', weapon: 'thief_weapon' }, keep: 1.8, about: '雙匕首出手快，會閃避、會下毒。',
     combo: [ // 每下比劍士輕，但是快很多
       { anim: 'atk1', ms: [36, 32, 30, 40, 40, 45, 90], range: 2.3, arc: 1.4, dmg: .72, knock: 2.6, pop: 0, stop: .035, shake: .14, tilt: .3, dir: 1, end: .1 },
       { anim: 'atk2', ms: [36, 32, 30, 40, 40, 45, 90], range: 2.4, arc: 1.7, dmg: .78, knock: 2.6, pop: 0, stop: .035, shake: .15, tilt: -.2, dir: -1, end: .1 },
       { anim: 'atk3', ms: [36, 32, 30, 40, 40, 45, 90], range: 2.5, arc: 1.2, dmg: .85, knock: 3, pop: 0, stop: .04, shake: .16, tilt: 0, dir: 1, end: .1 },
       { anim: 'atk4', ms: [45, 40, 38, 36, 45, 50, 60, 110], range: 2.6, arc: 1.8, dmg: 1.5, knock: 6, pop: 3, stop: .08, shake: .3, tilt: .4, dir: -1, end: .2 }],
     skills: ['t_blink', 't_poison', 't_knife', 't_double', 't_dodge', 't_light', 't_ult'] },
-  mage: { name: '術行者', tag: '法師', magic: true, max: 40, need: l => 20 + 8 * l, layers: { body: 'mage_body', head: 'mage_head', weapon: 'mage_weapon' }, keep: 5.6, about: '遠遠地放魔法，打一群最快，但體力少。', hp: .8,
+  mage: { name: '術行者', tag: '法師', magic: true, max: 40, need: FIRST_NEED, layers: { body: 'mage_body', head: 'mage_head', weapon: 'mage_weapon' }, keep: 5.6, about: '遠遠地放魔法，打一群最快，但體力少。', hp: .8,
     combo: [{ anim: 'atk1', ms: [55, 55, 55, 60, 60, 70, 100], bolt: true, range: 7.5, dmg: 1.1, end: .2 }], skills: ['m_fire', 'm_ice', 'm_bolt', 'm_master', 'm_guard', 'm_calm', 'm_ult'] },
 };
 export const FIRST = ['sword', 'thief', 'mage']; // 旅人可以轉的職業
-export const JOB_EXP = { kill: 1, boss: 30, dungeon: 20, treasure: 10 }; // 職業經驗從哪裡來
+export const JOB_EXP = { kill: 1, boss: 90, dungeon: 60, treasure: 30 }; // 職業經驗從哪裡來。王和副本的加成每天各前 3 次（和必得獎勵一樣）；每日目標和任務給的寫在 goals.js 的 xp
 
 /* ========== 技能 ==========
    v = [1 級的數值, 每升一級加多少]；type：active 主動、passive 被動、ult 大招
