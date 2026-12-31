@@ -28,6 +28,8 @@ export const sfx = {
   boom() { if (!gate('boom', 90)) return; tone('sine', 120, 26, 1.1, .004, .75); noise('lowpass', 2600, 90, .7, 1, .003, .65); noise('highpass', 3000, 900, .5, .2, .002, .3); },
   dash() { if (gate('dash', 80)) { noise('bandpass', 400, 3800, .9, .5, .06, .2); tone('sawtooth', 160, 620, .05, .02, .18); } },
   charge() { if (gate('ch', 200)) { tone('sine', 180, 920, .22, .4, .22); tone('triangle', 270, 1380, .12, .4, .22); noise('bandpass', 500, 5200, 2, .2, .45, .15); } },
+  forge() { if (gate('fg', 90)) { tone('square', 2100 * r(.95, 1.05), 1900, .06, .001, .12); tone('triangle', 3300, 3150, .12, .001, .28); noise('bandpass', 4200, 3000, 3, .3, .001, .05); } }, // 敲一下
+  fail() { if (gate('fl', 200)) { tone('triangle', 392, 196, .28, .004, .4); noise('lowpass', 900, 200, 1, .3, .002, .2); } },
   hurt() { if (gate('hurt', 120)) { tone('triangle', 260, 95, .5, .002, .18); noise('lowpass', 1300, 260, 1, .4, .002, .13); } },
   spawn() { if (gate('sp', 160)) { noise('lowpass', 260, 800, 1, .22, .12, .3); tone('sine', 70, 110, .14, .1, .3); } },
   pop() { if (gate('pop', 50)) { tone('sine', 420, 130, .4, .003, .14); noise('lowpass', 1500, 300, 1, .35, .002, .1); } },
