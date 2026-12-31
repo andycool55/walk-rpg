@@ -12,7 +12,7 @@ concurrency:
 jobs:
   build:
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 55
     defaults:
       run:
         working-directory: app
@@ -32,7 +32,7 @@ jobs:
           mkdir -p build/ipa/Payload build/out && cp -R build/dev/Build/Products/Release-iphoneos/App.app build/ipa/Payload/
           (cd build/ipa && zip -qry ../out/walk-rpg-unsigned.ipa Payload) && ls -la build/out
       - name: 在模擬 iPhone 上試玩
-        timeout-minutes: 20
+        timeout-minutes: 35
         run: bash test/simulator.sh build/sim/Build/Products/Debug-iphonesimulator/App.app build/out
       - name: 截圖縮小後印在記錄裡（方便遠端檢查）
         if: always()

@@ -5,22 +5,27 @@ set -uo pipefail
 APP=$1; OUT=$2; ID=io.github.andycool55.walkrpg; HERE=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"
 say() { echo "[$(date +%T)] $*"; }
 limit() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV or die' "$s" "$@"; }
-must() { say "$2"; limit "$@" </dev/null || { say "失敗或逾時（$1 秒）：${*:2}"; exit 1; }; }
-DEV=$(limit 120 xcrun simctl list devices available -j | python3 -c "
+try() { say "${*:2}"; limit "$@" </dev/null || { say "失敗或逾時（$1 秒）"; return 1; }; }
+# 每個 iOS 版本挑一台 iPhone，新版優先；新版的模擬器卡住時換舊版
+DEVS=$(limit 120 xcrun simctl list devices available -j | python3 -c "
 import json,sys
-d=[(k,x) for k,v in json.load(sys.stdin)['devices'].items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]
-d=[q for q in d if q[1]['name']=='iPhone 17'] or d
-q=sorted(d,key=lambda q:q[0])[-1]; print(q[1]['udid']); print(q[0],q[1]['name'],file=sys.stderr)")
-[ -n "$DEV" ] || { say "找不到模擬 iPhone"; exit 1; }
-say 開機; limit 60 xcrun simctl boot "$DEV"; must 420 xcrun simctl bootstatus "$DEV" -b
-must 120 xcrun simctl install "$DEV" "$APP"; must 60 xcrun simctl privacy "$DEV" grant location "$ID"
+v=json.load(sys.stdin)['devices']
+for k in sorted((k for k in v if 'iOS' in k),reverse=True):
+    d=[x for x in v[k] if x['name'].startswith('iPhone')]; d=[x for x in d if x['name']=='iPhone 17'] or d
+    if d: print(d[0]['udid']); print(k,d[0]['name'],file=sys.stderr)")
+prepare() { # 開機、安裝、允許定位
+  limit 60 xcrun simctl boot "$1"; try 420 xcrun simctl bootstatus "$1" -b && try 240 xcrun simctl install "$1" "$APP" || return 1
+  for _ in 1 2; do try 120 xcrun simctl privacy "$1" grant location "$ID" && return 0; done; return 1
+}
+DEV=""; for D in $DEVS; do if prepare "$D"; then DEV=$D; break; fi; limit 60 xcrun simctl shutdown "$D"; done
+[ -n "$DEV" ] || { say "沒有能用的模擬 iPhone"; exit 1; }
 # 從台北市區的公開地點往北走，每秒 1.4 公尺
 say 模擬定位; xcrun simctl location "$DEV" start --speed=1.4 --interval=1 25.0408,121.5215 25.0450,121.5215 </dev/null >"$OUT/location.log" 2>&1 &
 FAILED=0
 for PHASE in play restore; do
   LOG="$OUT/$PHASE.log"; : > "$LOG"; limit 30 xcrun simctl terminate "$DEV" "$ID" >/dev/null 2>&1; say "執行 $PHASE"
-  SIMCTL_CHILD_WALK_TEST_JS=$(sed "s/__PHASE__/$PHASE/" "$HERE/simulator.js") perl -e 'alarm 260; exec @ARGV' xcrun simctl launch --console "$DEV" "$ID" </dev/null > "$LOG" 2>&1 &
-  PID=$!; SHOTS=""; END=$((SECONDS + 240))
+  SIMCTL_CHILD_WALK_TEST_JS=$(sed "s/__PHASE__/$PHASE/" "$HERE/simulator.js") perl -e 'alarm 380; exec @ARGV' xcrun simctl launch --console "$DEV" "$ID" </dev/null > "$LOG" 2>&1 &
+  PID=$!; SHOTS=""; END=$((SECONDS + 360))
   while [ $SECONDS -lt $END ]; do
     for S in $(grep -ao 'WALKTEST SHOT [a-z]*' "$LOG" | awk '{print $3}'); do case " $SHOTS " in *" $S "*) ;; *) limit 30 xcrun simctl io "$DEV" screenshot "$OUT/$S.png" >/dev/null 2>&1; SHOTS="$SHOTS $S";; esac; done
     grep -aqE 'WALKTEST (DONE|FAIL 測試中斷)' "$LOG" && break; sleep 1

@@ -7,7 +7,7 @@
   const $ = s => document.querySelector(s), toasts = []; addEventListener('error', e => say('FAIL 程式錯誤 ' + e.message));
   if (PHASE === 'restore') localStorage.clear(); // 假裝網頁存檔被系統清掉，看 app 那份能不能救回來
   (async () => {
-    ok('遊戲載入', await until(() => self.game && /開始/.test($('#go').textContent), 90)); ok('接上 app 功能', !!self.appNative && Capacitor.isNativePlatform(), 'secure=' + isSecureContext);
+    ok('遊戲載入', await until(() => self.game && /開始/.test($('#go').textContent), 180)); ok('接上 app 功能', !!self.appNative && Capacitor.isNativePlatform(), 'secure=' + isSecureContext);
     if (PHASE === 'restore') { const s = JSON.parse(localStorage.getItem('walk-rpg-save') || '{}'); ok('存檔還原', s.prog?.novice?.lv === 4 && game.hero.prog.novice.lv === 4, `職業 ${s.prog?.novice?.lv} 級`); return say('DONE'); }
     new MutationObserver(() => toasts.push($('#toast').textContent)).observe($('#toast'), { childList: true, characterData: true, subtree: true });
     say('SHOT start'); await sleep(2500); $('#start').click(); await sleep(1500); game.testLevel(3); $('#walk').click();
