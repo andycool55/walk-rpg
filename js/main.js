@@ -31,7 +31,7 @@ const camera = new THREE.PerspectiveCamera(30, 1, 4, 200), PITCH = VIEW.pitch * 
 let W = 1, H = 1, quality = 1, camDist = 24, ndpr = 1; const nums = new Numbers($('num'));
 function resize() {
   W = innerWidth || 1; H = innerHeight || 1; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * quality); renderer.setSize(W, H, false); ndpr = Math.min(devicePixelRatio || 1, 2); nums.cv.width = W * ndpr; nums.cv.height = H * ndpr;
-  camera.aspect = W / H; camera.fov = W < H ? VIEW.fovPortrait : VIEW.fovLandscape; const t = Math.tan(camera.fov * Math.PI / 360); camDist = Math.max(4.9 / (t * camera.aspect), 5 / t); camera.updateProjectionMatrix();
+  camera.aspect = W / H; camera.fov = W < H ? VIEW.fovPortrait : VIEW.fovLandscape; const t = Math.tan(camera.fov * Math.PI / 360); camDist = VIEW.near * Math.max(4.9 / (t * camera.aspect), 5 / t); camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
 
@@ -112,7 +112,7 @@ const changeJob = async j => { if (await wear(j, () => J.change(hero, j))) { pag
 const testJob = j => wear(j, () => { if (j !== 'novice') hero.prog.novice = { lv: JOBS.novice.max, exp: 0 }; hero.job = j; hero.prog[j] ??= { lv: 1, exp: 0 }; return true; }).then(ok => ok && toast('換成' + job().name));
 function testLevel(n) { const p = hero.prog[hero.job]; if (p.lv >= job().max) return toast('職業等級已滿'); p.lv = Math.min(job().max, p.lv + n); p.exp = 0; saveHero(); page.mark(); buttons(); toast(`${job().name} 職業 ${p.lv} 級，剩 ${J.points(hero)} 點`); }
 async function portrait(j, cv) { // 技能頁的職業預覽
-  const l = JOBS[j].layers; try { await loadSprites(Object.values(l)); } catch { return; } const g = cv.getContext('2d'), k = 'idle/7/0', b = atlas[l.body], h = b.head[k], put = (a, f, dx = 0, dy = 0) => f && f[2] && g.drawImage(a.im, f[0], f[1], f[2], f[3], f[4] + dx, f[5] + dy, f[2], f[3]); const z = cv.width / 76, s = z * 42 / b.ppu; g.clearRect(0, 0, cv.width, cv.height); g.save(); g.translate(38 * z, 80 * z); g.scale(s, s); put(b, b.frames[k]); put(atlas[l.head], atlas[l.head].frames['idle/7/0'], ...h); put(atlas[l.weapon], atlas[l.weapon].frames[k]); g.restore();
+  const l = JOBS[j].layers; try { await loadSprites(Object.values(l)); } catch { return; } const g = cv.getContext('2d'), k = 'idle/7/0', b = atlas[l.body], h = b.head[k], put = (a, f, dx = 0, dy = 0) => f && f[2] && g.drawImage(a.im, f[0], f[1], f[2], f[3], f[4] + dx, f[5] + dy, f[2], f[3]); const z = cv.width / 76, s = z * 38 / b.ppu; g.clearRect(0, 0, cv.width, cv.height); g.save(); g.translate(38 * z, 77 * z); g.scale(s, s); put(b, b.frames[k]); put(atlas[l.head], atlas[l.head].frames['idle/7/0'], ...h); put(atlas[l.weapon], atlas[l.weapon].frames[k]); g.restore();
 }
 let skillIds = [], ultId = null;
 function buttons() { // 按鈕跟著職業換圖示；還沒學的不顯示

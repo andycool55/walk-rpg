@@ -39,9 +39,9 @@ export function initInput() {
   // 右半邊滑動轉鏡頭，兩指縮放
   const cam = $('cam'), pts = new Map(); let pinch = 0;
   cam.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; try { cam.setPointerCapture(e.pointerId); } catch { } });
-  cam.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0]; p[0] = e.clientX; p[1] = e.clientY; if (pts.size === 1) input.turn -= dx * .0085; else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) input.zoom = Math.min(1.35, Math.max(.7, input.zoom * pinch / d)); pinch = d; } });
+  cam.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0]; p[0] = e.clientX; p[1] = e.clientY; if (pts.size === 1) input.turn -= dx * .0085; else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) input.zoom = Math.min(1.7, Math.max(.75, input.zoom * pinch / d)); pinch = d; } });
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cam.addEventListener(n, e => { pts.delete(e.pointerId); pinch = 0; });
-  addEventListener('wheel', e => input.zoom = Math.min(1.35, Math.max(.7, input.zoom * Math.exp(e.deltaY * .0012))), { passive: true });
+  addEventListener('wheel', e => input.zoom = Math.min(1.7, Math.max(.75, input.zoom * Math.exp(e.deltaY * .0012))), { passive: true });
   const keys = input.keys = {}, map = { KeyJ: 'atk', Space: 'atk', KeyU: 'sk0', KeyK: 'sk1', KeyL: 'sk2', KeyI: 'ult' };
   const mv = () => { const x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), y = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0), l = Math.hypot(x, y) || 1; if (id === null) { input.x = x / l; input.y = y / l; } };
   addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey) return; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys[e.code] = 1; mv(); const a = map[e.code]; if (a && !e.repeat) { input.press[a] = .3; if (a === 'atk') input.attack = true; } });
