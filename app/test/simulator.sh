@@ -27,10 +27,10 @@ for PHASE in play restore; do
   SIMCTL_CHILD_WALK_TEST_JS=$(sed "s/__PHASE__/$PHASE/" "$HERE/simulator.js") perl -e 'alarm 380; exec @ARGV' xcrun simctl launch --console "$DEV" "$ID" </dev/null > "$LOG" 2>&1 &
   PID=$!; SHOTS=""; END=$((SECONDS + 360))
   while [ $SECONDS -lt $END ]; do
-    for S in $(grep -ao 'WALKTEST SHOT [a-z]*' "$LOG" | awk '{print $3}'); do case " $SHOTS " in *" $S "*) ;; *) limit 30 xcrun simctl io "$DEV" screenshot "$OUT/$S.png" >/dev/null 2>&1; SHOTS="$SHOTS $S";; esac; done
+    for S in $(grep -ao 'WALKTEST SHOT [a-z]*' "$LOG" | awk '{print $3}'); do case " $SHOTS " in *" $S "*) ;; *) limit 120 xcrun simctl io "$DEV" screenshot "$OUT/$S.png" >/dev/null 2>&1; SHOTS="$SHOTS $S";; esac; done
     grep -aqE 'WALKTEST (DONE|FAIL 測試中斷)' "$LOG" && break; sleep 1
   done
-  grep -aq 'WALKTEST DONE' "$LOG" || limit 30 xcrun simctl io "$DEV" screenshot "$OUT/stuck-$PHASE.png" >/dev/null 2>&1
+  grep -aq 'WALKTEST DONE' "$LOG" || limit 120 xcrun simctl io "$DEV" screenshot "$OUT/stuck-$PHASE.png" >/dev/null 2>&1
   kill $PID 2>/dev/null; say "== $PHASE"; grep -a 'WALKTEST' "$LOG"
   if ! grep -aq 'WALKTEST DONE' "$LOG" || grep -aq 'WALKTEST FAIL' "$LOG"; then FAILED=1; say "-- 完整記錄"; tail -c 6000 "$LOG"; fi
 done
