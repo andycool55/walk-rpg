@@ -2,7 +2,7 @@
 import { KINDS } from './config.js';
 import { MATS, SLOTS, today } from './gear.js';
 import { cardName, seen } from './cards.js';
-import { SKILLS, trialView } from './jobs.js';
+import { SKILLS, JOBS, root, isSecond, trialView } from './jobs.js';
 
 /* ========== 獎勵的寫法 ==========  mats 材料 { blade 煉刃石, plate 煉甲石 }，gear 裝備 { slot 部位, n 卡片格 }（等級照角色目前的），card 卡片，xp 經驗：抵打倒幾隻怪（職業經驗 +xp，角色經驗 +xp × 10） */
 const sumDex = (g, f) => KINDS.reduce((n, K) => n + f(seen(g, K.img), K), 0);
@@ -50,8 +50,9 @@ export const STAMP = { of: 7, gift: { xp: 300, gear: { slot: 'weapon', n: 2 }, m
 export const FEATS = [
   { id: 'steps', name: '累計步數', unit: '步', now: s => s.steps, at: [1000, 5000, 20000, 50000, 100000, 300000, 600000, 1000000], title: ['散步者', '健行者', '遠行者', '長征者', '踏遍街巷', '走不停的人', '萬里旅人', '百萬步傳說'] },
   { id: 'kills', name: '打倒怪物', unit: '隻', now: kills, at: [50, 300, 1000, 3000, 10000, 30000, 60000], title: ['見習獵人', '街道獵人', '老練獵人', '千怪斬', '萬怪斬', '三萬斬', '無盡斬'] },
-  { id: 'lv', name: '角色等級', unit: '級', now: s => s.lv, at: [10, 15, 20, 25, 30, 35, 40], title: ['初出茅廬', '小有名氣', '身經百戰', '獨當一面', '名震一方', '一代高手', '頂尖強者'] },
-  { id: 'job', name: '一轉職業等級', unit: '級', now: s => s.hero.job === 'novice' ? 0 : s.hero.prog[s.hero.job].lv, at: [5, 10, 15, 20, 25, 30, 35, 40], title: ['職業新人', '職業好手', '熟練好手', '職業老手', '職業菁英', '職業高手', '職業大師', '登峰造極'] },
+  { id: 'lv', name: '角色等級', unit: '級', now: s => s.lv, at: [10, 15, 20, 25, 30, 35, 40, 50, 60, 80, 99], title: ['初出茅廬', '小有名氣', '身經百戰', '獨當一面', '名震一方', '一代高手', '頂尖強者', '超凡強者', '街頭英雄', '英雄之王', '活傳說'] },
+  { id: 'job', name: '一轉職業等級', unit: '級', now: s => s.hero.job === 'novice' ? 0 : s.hero.prog[root(s.hero.job)].lv, at: [5, 10, 15, 20, 25, 30, 35, 40], title: ['職業新人', '職業好手', '熟練好手', '職業老手', '職業菁英', '職業高手', '職業大師', '登峰造極'] },
+  { id: 'job2', name: '二轉職業等級', unit: '級', now: s => Math.max(0, ...Object.keys(JOBS).filter(isSecond).map(j => s.hero.prog[j]?.lv || 0)), at: [1, 10, 20, 30, 40], title: ['二轉達成', '進階好手', '進階高手', '進階大師', '獨步天下'] },
   { id: 'kinds', name: '遇過的怪物', unit: '種', now: s => sumDex(s.gear, d => d.k ? 1 : 0), at: [3, 6, 10, 16], title: ['好奇的人', '觀察家', '怪物通', '怪物博士'] },
   { id: 'cards', name: '收集卡片', unit: '種', now: s => sumDex(s.gear, d => d.n ? 1 : 0), at: [3, 8, 16], title: ['卡片新手', '卡片玩家', '卡片大師'] },
   { id: 'boss', name: '打倒王', unit: '次', now: bosses, at: [1, 5, 20, 50], title: ['初戰告捷', '隊長剋星', '王者獵人', '不敗戰士'] },
@@ -85,9 +86,9 @@ export function check(s) {
 }
 const num = n => Math.floor(n).toLocaleString('en-US'); export { num };
 export const featAt = (F, i) => F.plus ? '+' + F.at[i] : `${num(F.at[i])} ${F.unit}`;
-/* ---------- 畫面左邊要顯示的下一個目標 ----------  能轉職時先顯示轉職任務（內容在 jobs.js），再來是新手任務；做完後換成今天最接近完成的；今天也做完了，就換最接近的成就 */
+/* ---------- 畫面左邊要顯示的下一個目標 ----------  能轉職時先顯示轉職任務（內容在 jobs.js；二轉任務要做好幾天，今天的三個目標做完才換它），再來是新手任務；做完後換成今天最接近完成的；今天也做完了，就換最接近的成就 */
 export function next(s) {
-  const f = s.f, T = TASKS[f.task], near = l => l.sort((a, b) => b.now / b.need - a.now / a.need)[0]; const J = trialView(s.hero); if (J) return J; if (T) return { tag: `新手任務 ${f.task + 1} / ${TASKS.length}`, name: T.name, how: T.how, open: T.open, now: Math.min(T.now(s), T.need), need: T.need, gift: T.gift };
+  const f = s.f, T = TASKS[f.task], near = l => l.sort((a, b) => b.now / b.need - a.now / a.need)[0]; const J = trialView(s.hero), long = J && s.hero.trial && isSecond(s.hero.trial.to) && !s.hero.pass; if (J && !(long && !f.day.all)) return J; if (T) return { tag: `新手任務 ${f.task + 1} / ${TASKS.length}`, name: T.name, how: T.how, open: T.open, now: Math.min(T.now(s), T.need), need: T.need, gift: T.gift };
   return near(DAILY.filter(D => !f.day.done.includes(D.id)).map(D => ({ tag: '今日目標', name: D.name, now: dayNow(f, D), need: D.need, gift: D.gift })))
     || near(FEATS.filter(F => (f.got[F.id]) < F.at.length).map(F => { const i = f.got[F.id]; return { tag: '成就', name: `${F.name} ${featAt(F, i)}`, now: F.now(s), need: F.at[i], gift: featGift(i) }; }));
 }
