@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const CELL = 336, SS = 4, PPU = 81, AX = 168, AY = 246, PITCH = 30 * Math.PI / 180; // 每公尺 81 像素（怪物是 54），腳底錨點 (168,246)
+const CELL = 368, SS = 4, PPU = 81, AX = 184, AY = 262, PITCH = 30 * Math.PI / 180; // 每公尺 81 像素（怪物是 54），腳底錨點 (184,262)
 const log = t => document.getElementById('log').textContent = t, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true }); renderer.setPixelRatio(1); renderer.setSize(CELL * SS, CELL * SS, false); renderer.setClearColor(0, 0);
 const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-AX / PPU, (CELL - AX) / PPU, AY / PPU, -(CELL - AY) / PPU, .1, 60); scene.add(cam, cam);
@@ -109,7 +109,7 @@ function face(d, head, mood, masked) {
   const spot = (x, y, z) => { const w = V(x, y, z).normalize().applyQuaternion(q); return { k: w.dot(view), p: proj(w.multiplyScalar(HR * S).add(c)) }; };
   for (const s of [-1, 1]) { let { k, p: [x, y] } = spot(Math.sin(s * .42) * .97, -.2, Math.cos(s * .42)); if (k < .26) continue;
     const wide = k > .66, sx = V(s, 0, 0).applyQuaternion(q).dot(right) > 0 ? 1 : -1, W = wide ? 5 : 3; if (!wide) x -= Math.sign(x - proj(c)[0]) * 2;
-    if (mood === 'hurt') { for (const [i, j] of wide ? [[-2, -2], [-1, -1], [0, 0], [1, 0], [-1, 1], [-2, 2], [0, 1]] : [[-1, -1], [0, 0], [-1, 1], [1, 0]]) put(d, x + i * sx, y + j, EYE.pal.L); }
+    if (mood === 'hurt') { for (const [i, j] of wide ? [[-3, -3], [-2, -3], [-2, -2], [-1, -2], [-1, -1], [0, -1], [0, 0], [1, 0], [-1, 1], [0, 1], [-2, 2], [-1, 2], [-3, 3], [-2, 3]] : [[-1, -2], [0, -1], [1, 0], [0, 1], [-1, 2], [0, 0]]) put(d, x + i * sx, y + j, EYE.pal.L); }
     else { const rows = wide ? EYE.front : EYE.side; rows.forEach((row, j) => [...row].forEach((ch, i) => { if (EYE.pal[ch]) put(d, x + (sx > 0 ? i : W - 1 - i) - (W >> 1), y + j - 3, EYE.pal[ch]); })); put(d, x - (wide ? 1 : 0), y - 1, 'ffffff'); if (wide) put(d, x - 1, y, 'c8ecff'); if (wide) for (let i = 0; i < 4; i++) put(d, x + sx * (i - 1), y - 6 + (i === 0 || i === 3 ? 1 : 0), '6a3a2e'); }
     if (wide && !masked) for (let i = 0; i < 3; i++) put(d, x + sx * (i + 0), y + 5, 'f0a08e'); }
   if (masked) return; const m = spot(0, -.6, .87); if (m.k > .3) { const [x, y] = m.p; if (mood === 'hurt') for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) put(d, x + i, y + j, '8a3038'); else { put(d, x - 1, y, 'b0605a'); put(d, x, y, '8e3f44'); put(d, x + 1, y, 'b0605a'); } }
@@ -250,7 +250,7 @@ function noviceGoggles(h) { // 推到額頭上的護目鏡
 }
 function thiefBand(h) { // 頭巾、額前鐵片和面罩
   const t = paint(0x083e4a, 0x209c94, 0x92f4d4), m = paint(0x171630, 0x3e4068, 0x868cb4), st = STEEL(), G = new THREE.Group(), b = new THREE.Group(); part(b, band(HR * 1.14, .032, .016), t); part(b, box(.13, .045, .014), st, 0, 0, HR * 1.22, -.05); for (const s of [-1, 1]) part(b, ball(.01), DARKHIDE(), s * .048, 0, HR * 1.22 + .01); b.position.set(0, .095, -.01); b.rotation.x = -.16; G.add(b);
-  part(G, ball(.038), t, 0, .05, -HR * 1.24); for (const s of [-1, 1]) part(G, cloth(.022, .06, .34 + s * .04, Math.PI, 2.2, { amp: .008, n: 5 }), t, s * .035, .05, -HR * 1.2, .5 + s * .12, 0, s * .24); part(G, new THREE.SphereGeometry(HR * 1.045, 28, 14, 0, 6.2832, 1.93, .9), m, 0, 0, .01); part(G, torus(HR * .985, .008, 32), paint(0x342c50, 0x6c64a0, 0xb8b4e0), 0, -.088, .01, FLAT); h.add(G);
+  part(G, ball(.038), t, 0, .05, -HR * 1.24); for (const s of [-1, 1]) part(G, cloth(.022, .06, .34 + s * .04, Math.PI, 2.2, { amp: .008, n: 5 }), t, s * .035, .05, -HR * 1.2, .5 + s * .12, 0, s * .24); part(G, new THREE.SphereGeometry(HR * 1.045, 28, 14, 0, 6.2832, 1.93, 1.2), m, 0, 0, .01); part(G, torus(HR * .985, .008, 32), paint(0x342c50, 0x6c64a0, 0xb8b4e0), 0, -.088, .01, FLAT); h.add(G);
 }
 function mageHat(h) { // 大尖帽：金邊、皮帶扣、羽毛、彎帽尖掛星星
   const m = paint(0x1e1a52, 0x5650b4, 0xb4b4fa, { wr: .07 }), red = paint(0x4c1034, 0xb43a62, 0xff9c98), g = GOLD(), f = paint(0x8a7c98, 0xf0ecf0, 0xffffff, { pat: 1, ps: 40 }), G = new THREE.Group();
@@ -308,7 +308,7 @@ async function bakeHero(id = 'hero') {
   const body = new Sheet(id + '_body', 128), wpn = new Sheet(id === 'hero' ? 'hero_sword' : id + '_weapon', 32), hd = new Sheet(id + '_head', 72); body.meta.head = {};
   hold.rotation.set(-.12, 0, 0); hold.updateMatrixWorld(true); showOnly(all, HM); { for (const mood of ['idle', 'hurt']) for (let q = 0; q < 8; q++) { setDir(q); const o = outline(shot()); face(o, head, mood, J.masked); hd.add(`${mood}/${q}/0`, o); } hd.meta.anims = { idle: { n: 1 }, hurt: { n: 1 } }; }
   for (const [name, a] of Object.entries(A)) { if (quick && !quick.split(',').includes(name)) continue; log(id + ' ' + name); body.meta.anims[name] = { n: a.t.length, hit: a.hit, loop: a.loop }; const dead = name === 'dead';
-    for (let i = 0; i < a.t.length; i++) { pose(a.c, a.t[i], dead, name === 'run' ? .45 + Math.sin(i * 1.57) * .1 : name === 'dash' ? .7 : a.loop ? .05 + Math.sin(i / a.t.length * 6.2832) * .05 : dead ? 0 : .22); const hp = V(0, HO, 0).applyQuaternion(d.b.head.quaternion).add(d.J.neck); hold.position.copy(hp); hold.quaternion.copy(d.b.head.quaternion); hold.updateMatrixWorld(true);
+    for (let i = 0; i < a.t.length; i++) { pose(a.c, a.t[i], dead, name === 'run' ? .45 + Math.sin(i * 1.57) * .1 : name === 'dash' ? .7 : a.loop ? .05 + Math.sin(i / a.t.length * 6.2832) * .05 : dead ? 0 : .22); if (dead) d.b.head.quaternion.multiply(Q().setFromEuler(new THREE.Euler(.65 * Math.min(1, i / 2), 0, 0))); /* 倒下時收下巴，才看得到臉 */ const hp = V(0, HO, 0).applyQuaternion(d.b.head.quaternion).add(d.J.neck); hold.position.copy(hp); hold.quaternion.copy(d.b.head.quaternion); hold.updateMatrixWorld(true);
       for (let q = 0; q < 8; q++) { setDir(q); const k = `${name}/${q}/${i}`, c = proj(hp); body.meta.head[k] = [c[0] - AX, c[1] - AY]; showOnly(all, BM); body.add(k, outline(shot())); showOnly(all, WM, [...BM, ...HM]); wpn.add(k, outline(shot(), .42)); if (dead) { showOnly(all, HM); const o = outline(shot()); face(o, head, 'hurt', J.masked); hd.add(k, o); } } await new Promise(r => setTimeout(r)); } }
   scene.remove(d.root, hold, ...arms.map(a => a.o)); const out = []; if (quick) return [preview(id, body, hd, wpn)]; for (const s of [body, wpn, hd]) out.push(await s.save()); return out;
 }
