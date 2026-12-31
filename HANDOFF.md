@@ -3,7 +3,7 @@
 這份文件讓任何人或 AI 不看之前的對話，也能接手開發。
 **每次改玩法、設定、檔案結構或發布方式，都要在同一次提交裡更新這份文件和最後的「更新紀錄」。**
 
-對應版本：`2026-12-31 f`（以 `js/config.js` 的 `VERSION` 為準）
+對應版本：`2026-12-31 g`（以 `js/config.js` 的 `VERSION` 為準）
 
 ## 1. 遊戲是什麼
 
@@ -29,7 +29,11 @@
 | 參照 RO 的初心者、一轉、二轉；技能有等級，由玩家自己點 | 初心者和三種一轉已做；二轉規劃好了，還沒做。見 [docs/JOB2-PLAN.md](docs/JOB2-PLAN.md) |
 | 先做初心者、盜賊、劍士、法師（弓手之後再說） | 已做，未在真的 iPhone 驗證 |
 | 裝備、裝備強化、裝備卡片，參照 RO | 規劃好了，還沒做。見 [docs/EQUIPMENT-PLAN.md](docs/EQUIPMENT-PLAN.md) |
+<<<<<<< HEAD
 | 之後要像 MMORPG 一樣有組隊、公會等多人功能（2026-12-31） | 之後的方向，現在不做。要先有帳號和伺服器，見 [PLATFORM-PLAN.md](PLATFORM-PLAN.md) 的「之後的多人功能」 |
+=======
+| 組隊、公會等多人系統，像 MMORPG 一樣（2026-12-31 提出） | 之後要做，還沒規劃細節。建議順序見 [docs/REVIEW-RESEARCH.md](docs/REVIEW-RESEARCH.md) |
+>>>>>>> 571dc5b81d0bca07ffa8e3b077ae0336c0ce82dc
 | 保留以後替換人物、場景、數值的彈性 | 已做，集中在 `js/config.js` |
 
 規劃文件：[走路 RPG 職業與技能規劃](https://claude.ai/artifact/Xt3UcMvCcAKFKqXf8BkEZB)（只有擁有者能開）。
@@ -167,6 +171,7 @@ GitHub Pages 從 `claude/project-thread-39oxac` 分支的根目錄發布，**不
 ## 8. 還沒做完的事
 
 - 裝備、強化、卡片：規劃在 [docs/EQUIPMENT-PLAN.md](docs/EQUIPMENT-PLAN.md)，分四步做。擁有者已決定強化失敗退 1 級、裝備不會壞；卡片先不做種族和屬性相剋；物理和法術傷害分開。
+- 同類遊戲的評價和改善清單：[docs/REVIEW-RESEARCH.md](docs/REVIEW-RESEARCH.md)。優先順序是建議，擁有者還沒選要先做哪一項。
 - 在真的 iPhone 上測：計步準確度、GPS 位置、坐車判斷、流暢度。
 - 二轉：6 個職業、42 個技能的規劃在 [docs/JOB2-PLAN.md](docs/JOB2-PLAN.md)，分五步做，數值草稿和試打工具在 `tools/second-jobs/`。
 - 弓手還沒做。
@@ -188,6 +193,8 @@ GitHub Pages 從 `claude/project-thread-39oxac` 分支的根目錄發布，**不
 
 | 版本 | 內容 |
 |---|---|
+| 2026-12-31 f（文件） | 加上同類遊戲評價研究、改善清單，以及組隊和公會的建議順序，遊戲內容沒有改 |
+| 2026-12-31 g | 加入 iPhone app 專案（`app/`）：系統計步、定位、存檔備份，用雲端 Mac 編譯和試玩。計步和存檔程式多了 app 用的路徑，網頁版玩法沒有改 |
 | 2026-12-31 f | 四個職業全部改成手繪像素感的新畫法，身形比試作壯，站姿更自然；鏡頭拉近約 1.5 倍（`VIEW.near`），兩指縮放可以拉回原來的距離 |
 | 2026-12-31 e | 依擁有者回饋重畫四個職業：解析度提高 1.5 倍，重做眼睛、頭髮、服裝、頭飾和武器，加上披風和圍巾的飄動；旅人有自己的頭像圖；技能頁的職業圖變清楚 |
 | 2026-12-31 e（文件） | 記下上架決定：先做手機 app，遊戲內容沒有改 |
