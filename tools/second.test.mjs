@@ -40,3 +40,9 @@ test('壞掉的存檔會修好', () => {
   for (const t of [{ to: 'blade', steps: 'x', got: 5 }, { to: 'blade', at: true, n: 99 }, { to: 'nope' }, 7]) { const h = first('sword', 40, { trial: t, pass: true }); assert.equal(h.pass, false); if (h.trial) assert.equal(h.trial.steps, 0); }
   const h = J.restore({ job: 'blade', prog: { blade: { lv: 5 } }, sk: { b_ult: 5, s_heavy: 3 }, load: ['x', 's_heavy', 's_heavy'], ult: 'b_ult' }); assert.equal(h.prog.sword.lv, 40); assert.equal(h.sk.b_ult, undefined); assert.deepEqual([h.load, h.ult], [[null, 's_heavy', null], null]);
 });
+test('偷師：能帶劍行者或術行者的一招，威力看偷師等級；換招、重置、換路線都不會留下怪東西', () => {
+  const h = J.restore({ job: 'drifter', prog: { thief: { lv: 40 }, drifter: { lv: 40 }, shade: { lv: 3 } }, sk: { t_blink: 5, t_dodge: 3 }, copy: 'b_ult' }); assert.equal(h.copy, null); assert.equal(J.copy(h, 'm_fire'), false, '沒學偷師不能選');
+  for (const [id, n] of [['r_back', 2], ['r_raid', 3], ['r_copy', 1]]) for (let i = 0; i < n; i++) assert.ok(J.learn(h, id), id); assert.equal(J.rank(h, J.copied(h)), 2); assert.ok(!h.load.includes(J.copied(h)), '三格都滿了不會自己換掉'); assert.ok(J.carry(h, J.copied(h), 0)); assert.ok(J.copy(h, 'm_fire')); assert.equal(h.load[0], 'm_fire');
+  while (J.learn(h, 'r_copy')); assert.equal(J.value(h, 'm_fire'), J.valueAt('m_fire', 10)); assert.equal(J.value(h, 'm_ice'), 0); assert.equal(J.copy(h, 's_ult'), false); assert.deepEqual(again(h), h);
+  assert.ok(J.change(h, 'shade')); assert.ok(!h.load.includes('m_fire')); assert.equal(J.value(h, 'm_fire'), 0); assert.ok(J.change(h, 'drifter')); J.reset(h, 'drifter'); assert.equal(J.copied(h), null); assert.ok(!h.load.includes('m_fire'));
+});
