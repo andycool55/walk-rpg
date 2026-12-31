@@ -9,7 +9,7 @@ import { VERSION, VIEW, TUNE, KINDS, PACE, GPS, DEMO } from './config.js';
 import { load, save, toCode, fromCode, replace, undo } from './save.js';
 import { initSteps } from './steps.js';
 import { initPlaces } from './places.js';
-import { Pace, Gps, HAS_GPS } from './walk.js';
+import { Pace, Missed, Gps, HAS_GPS } from './walk.js';
 import { fetchMap } from './osm.js';
 import { buildStreet } from './street.js';
 import { MAP } from './map-data.js';
@@ -173,7 +173,7 @@ function takeTrial(j) { if (!J.accept(hero, j)) return; saveHero(); page.mark();
 /* ---------- 現實走路 → 生怪：不走就不會有新的怪 ---------- */
 // 走越快越密集；坐車時就算有晃動也不生怪
 const pack = () => P.lv >= TUNE.foe.packAt[1] ? 3 : P.lv >= TUNE.foe.packAt[0] ? 2 : 1; // 一次出幾隻；平均每步出怪量不變
-let bank = 0, stash = 0, sim = null, simStep = 0, walk = null; const pace = new Pace(), alive = () => enemies.filter(e => e.st !== 'dead').length;
+let bank = 0, stash = 0, sim = null, simStep = 0, walk = null; const pace = new Pace(), missed = new Missed(), alive = () => enemies.filter(e => e.st !== 'dead').length;
 function walked(n, meters = n * PACE.stride(pace.state(time).cadence)) {
   if (!running) return; pace.add(n, meters, time); const s = pace.state(time); if (s.mode !== 'car' && s.level) { if (!real) { F.count(feat, 'steps', n); trialStep(J.march(hero, n, s.level.id !== 'slow')); } if (trip) { trip.steps += n; trip.meters += meters; } } if (s.mode !== 'car' && s.level && P.st !== 'dead') P.hp = Math.min(P.maxHp, P.hp + P.maxHp * (sk('s_march') + worn.heal) * n / 10); if (!live()) places.moved(meters, s.mode); if (s.mode === 'car' || !s.level) { bank = 0; return; }
   if (world !== street) { stash = Math.min(TUNE.maxEnemies, stash + n / s.level.perEnemy); return; } /* 打王時走的步數先存著，回到街道後出怪加倍，直到用完 */ if (P.tired || P.st === 'dead') { bank = 0; return; } { const a = n / s.level.perEnemy, b = Math.min(stash, a); stash -= b; bank += a + b; } const g = pack(); while (bank >= g) { if (alive() >= TUNE.maxEnemies) { bank = g - .1; break; } bank -= g; for (let i = 0; i < g; i++) if (!spawnEnemy()) stash = Math.min(TUNE.maxEnemies, stash + 1); /* 沒地方站就先存著 */ }
@@ -221,6 +221,7 @@ async function onFix(f) {
   if (far && !loading && !quest && homeT <= 0 && time > retryT && (!street.proj || pace.state(time).mode !== 'car')) { if (await loadMap(f.lat, f.lon, true) && !sim) { go(); goHome(); toast(street.nav.road); } return; }
   if (street.proj && !(far && pace.state(time).mode === 'car')) go();
   if (!walk.counting() && f.kmh > 1.5 && f.kmh < 15 && f.dt > 0) { const m = f.kmh / 3.6 * f.dt; walked(m / .7); } // 沒有動作感應時，用移動距離換算步數
+  else if (walk.counting() && !self.appNative) { const n = missed.fix(f.kmh, f.dt, f.acc, pace, time); if (n) walk.add(n); } // 有感應但漏算時補回來（app 用系統計步，不用補）
 }
 const gps = new Gps(onFix, e => { if (e.code === 1) { gps.stop(); toast('沒有定位權限，先用步數計算'); } else if (time > retryT) { retryT = time + 15; toast('GPS 訊號弱，請到空曠處'); } });
 const MAPS = [
@@ -438,13 +439,13 @@ function frame(t) {
 
 /* ---------- 開始 ---------- */
 async function boot() {
-  const old = upgrade(load()); hero = J.restore(old); resize(); initInput(); drawIcon($('atk').querySelector('canvas'), 'atk'); const barI = $('go').firstElementChild, label = $('go').lastElementChild; await loadSprites([BOSS.img, ...nearKinds(clamp(old.lv | 0, 1, 99)), ...Object.values(job().layers)], k => barI.style.transform = `scaleX(${k * .8})`); await new Promise(r => setTimeout(r, 20)); town = buildTown(scene); street = buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter();
+  const was = load(), old = upgrade(was); if (old !== was) save(old); /* 換算過就整份先存，不然只存到一半會被當成換過了 */ hero = J.restore(old); resize(); initInput(); drawIcon($('atk').querySelector('canvas'), 'atk'); const barI = $('go').firstElementChild, label = $('go').lastElementChild; await loadSprites([BOSS.img, ...nearKinds(clamp(old.lv | 0, 1, 99)), ...Object.values(job().layers)], k => barI.style.transform = `scaleX(${k * .8})`); await new Promise(r => setTimeout(r, 20)); town = buildTown(scene); street = buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter();
   const bc = document.createElement('canvas'); bc.width = bc.height = 24; const bg = bc.getContext('2d'); for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { const q = Math.hypot(x - 11.5, y - 11.5) / 12; if (q < 1) { bg.fillStyle = q < .72 ? '#140e2873' : '#140e2840'; bg.fillRect(x, y, 1, 1); } } const bt = new THREE.CanvasTexture(bc); bt.magFilter = THREE.NearestFilter;
   blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false }), 40); blobs.frustumCulled = false; blobs.renderOrder = 1; scene.add(blobs);
   fx = { p: new Particles(scene), pl: new Planes(scene, 34), sp: new Spikes(scene) }; batches = {}; for (const n of [BOSS.img, ...nearKinds(clamp(old.lv | 0, 1, 99))]) addBatch(n);
   P = { pos: new THREE.Vector3(street.nav.pos.x, 0, street.nav.pos.z), autoV: 1, follow: false, vel: new THREE.Vector3(), yaw: .45, y: 0, lv: 1, exp: 0, atk: 1, hp: TUNE.hp, maxHp: TUNE.hp, sp: 40, st: 'move', t: 0, step: 0, chain: 0, inv: 0, flash: 0, cd: {}, aid: 0, hits: new Set(), dust: 0, walk: 0, anim: 'idle', f: 0, lx: 0, lz: 0 };
   P.lv = clamp(old.lv | 0, 1, TUNE.maxLv); P.exp = clamp(+old.exp || 0, 0, need(P.lv) - 1); const bag = G.restore(old, hero.job, P.lv); gear = bag.gear; feat = F.restore(old); feated = JSON.stringify(old.feat); fit(); dress(); refresh(true);
-  $('ver').textContent = '版本 ' + VERSION; walk = initSteps(toast, input, n => walked(n), () => { setSim(null); startTrip(false); gps.start(); }, () => { gps.stop(); pace.reset(); endTrip(); }, HAS_GPS); places = initPlaces({ toast, getNav: () => street.nav, maps: MAPS, busy: () => !!quest || homeT > 0, onArrive: arrive, onReach: reached, onVisit: () => { if (!real) F.count(feat, 'spots'); }, prefer: () => !hero.trial || hero.pass ? '' : !hero.trial.at ? 'treasure' : J.TRIALS[hero.trial.to].kind === 'spot' ? 'dungeon' : '', isWalking: () => walk.isOn() || !!sim, setSim, getSim: () => sim, onJump: goHome }); look.set(P.pos.x, 1, P.pos.z); zoom = zoomT = .8;
+  $('ver').textContent = '版本 ' + VERSION; walk = initSteps(toast, input, n => { missed.steps(n); walked(n); }, () => { setSim(null); startTrip(false); gps.start(); }, () => { gps.stop(); pace.reset(); missed.reset(); endTrip(); }, HAS_GPS); places = initPlaces({ toast, getNav: () => street.nav, maps: MAPS, busy: () => !!quest || homeT > 0, onArrive: arrive, onReach: reached, onVisit: () => { if (!real) F.count(feat, 'spots'); }, prefer: () => !hero.trial || hero.pass ? '' : !hero.trial.at ? 'treasure' : J.TRIALS[hero.trial.to].kind === 'spot' ? 'dungeon' : '', isWalking: () => walk.isOn() || !!sim, setSim, getSim: () => sim, onJump: goHome }); look.set(P.pos.x, 1, P.pos.z); zoom = zoomT = .8;
   page = initSkills({ hero: () => hero, portrait, onChange: changeJob, onAccept: takeTrial, onLearn: id => { if (!J.learn(hero, id)) return; refresh(); saveHero(); buttons(); page.mark(); sfx.ready(); }, onReset: () => { for (const j of J.active(hero)) J.reset(hero, j); refresh(); saveHero(); buttons(); page.mark(); } }); page.mark();
   showResult = initResult(); goalPage = initGoals({ state: goalState, spots: () => places.list(!live()), onTitle: t => { feat.title = t; saveFeat(); nameTag(); }, onOpen: k => { page.open(k === 'skill'); bagPage.open(k === 'gear'); }, onGo: p => places.go(p) });
   $('cta').addEventListener('click', () => { if ($('cta').classList.contains('fight')) places.accept(); else if (!walk.isOn()) $('walk').click(); cta(); /* 只做按鈕當下顯示的事，換地圖的瞬間按到也不會誤停 */ });
