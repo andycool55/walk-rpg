@@ -45,13 +45,15 @@
 | `PLACES` | 虛構街區的定點 |
 | `TUNE`、`KINDS` | 打擊手感、角色升級公式（`need`、`atk`、`hpUp`）、怪物數值 |
 
-存檔在 localStorage 的 `walk-rpg-save`：`lv`、`exp`、`steps`、`job`、`prog`（各職業的等級和經驗）、`sk`（技能等級）、`pass`（已到過轉職定點）。讀檔時由 `restore()` 修正超出範圍的資料。沒有職業的舊存檔會保留角色等級，職業從旅人 1 級開始。
+存檔在 localStorage 的 `walk-rpg-save`：`lv`、`exp`、`steps`、`job`、`prog`（各職業的等級和經驗）、`sk`（技能等級）、`pass`（可以轉職了）、`trial`（轉職任務 `{ to 職業, n 做了多少, at 到過特殊事件 }`，沒接就是 `null`；不存定點名稱）。`pass` 是 `true` 但沒有 `trial`，表示舊版已經到過定點，直接讓他選職業。讀檔時由 `restore()` 修正超出範圍的資料。沒有職業的舊存檔會保留角色等級，職業從旅人 1 級開始。
 
 裝備另外有 `bag`（每件的部位、套裝、卡片格、強化等級）、`worn`（各部位穿著的編號）、`mats`（材料數量）、`day`（今天領過幾次必得獎勵）、`gift`（送過幾次材料）、`cards`（還沒插的卡）、`dex`（圖鑑：`k` 打倒幾隻、`s` 離上次拿到卡算幾隻、`n` 拿過幾張）、`hunt`（副本選的怪）、`pull`（可以拆卡到什麼時候）；插著的卡在每件裝備的 `c`。由 `gear.js` 的 `restore()` 修正。沒有 `bag` 的舊存檔會送一套目前等級的裝備。只存編號，不存算好的數值。
 
 目標另外存在 `feat`：`task`（新手任務做到第幾個）、`day`（今天的步數、打倒數、定點數、領過哪些）、`stamp`（印章總數）、`got`（每種成就領到第幾階）、`title`、`n`（累計）。能從圖鑑、等級、背包算出來的不另外存。`main.js` 每 0.4 秒用 `checkGoals()` 檢查一次，完成就發獎勵並存檔；打王和試玩等級時不檢查。
 
 匯出的備份是 `WALKRPG1.` 加上整份存檔的 base64 和檢查碼（`js/save.js`），匯入前的存檔留在 `walk-rpg-save-old`。
+
+轉職任務的規則都在 `js/jobs.js`（`TRIALS`、`accept`、`march`、`visit`、`trialView`），測試是 `node --test tools/trial.test.mjs`。`main.js` 在 `walked()` 算步數，在 `places.js` 的 `onReach` 和 GPS 模式的 `nearTrial()` 算定點；`onReach` 不管 10 分鐘的冷卻，所以剛來過的定點也算。
 
 加新職業時，`gear.js` 的 `WEAPONS` 也要有那個職業，不然讀檔時武器會被當成壞資料丟掉。
 

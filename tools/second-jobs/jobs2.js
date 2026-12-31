@@ -2,15 +2,16 @@
 // 遊戲目前「不會」載入這個檔案；只有同資料夾的 sim.cjs 會用它在真的戰鬥程式裡試打。
 const pc = v => Math.round(v * 1000) / 10 + '%';
 
-/* from = 從哪個一轉來；hp = 體力倍數；普通攻擊、站位沿用一轉。trial = 專屬試煉（另外兩項大家都一樣：打倒 1 隻王、完成 1 次副本） */
+/* from = 從哪個一轉來；hp = 體力倍數；普通攻擊、站位沿用一轉。trial = 第三關專屬試煉；TRIAL2 = 大家都一樣的第一關（步數）和第二關（打王、副本次數），from = 一轉幾級可以先接 */
+export const TRIAL2 = { from: 36, steps: 10000, boss: 2, dungeon: 4 };
 export const NEED2 = l => 60 + 26 * l;
 export const JOBS2 = {
-  blade: { name: '烈風劍豪', tag: '騎士', from: 'sword', hp: 1, about: '出手快、傷害高，反擊也痛。', skills: ['b_quick', 'b_pierce', 'b_wave', 'b_crit', 'b_counter', 'b_march', 'b_ult'], trial: { kind: 'combo', n: 60, text: '在一次副本裡打出 60 連擊' } },
-  guard: { name: '磐石守衛', tag: '十字軍', from: 'sword', hp: 1.25, about: '拿盾擋攻擊，最不容易倒下。', skills: ['g_bash', 'g_shield', 'g_cross', 'g_block', 'g_reflect', 'g_march', 'g_ult'], trial: { kind: 'stand', n: 1, text: '打一次王，倒下不超過 1 次' } },
-  shade: { name: '無影刺', tag: '刺客', from: 'thief', hp: 1, about: '爆擊和毒更強，單挑最快。', skills: ['a_sonic', 'a_fog', 'a_burst', 'a_katar', 'a_vital', 'a_cloak', 'a_ult'], trial: { kind: 'fast', n: 30, text: '在 30 秒內打完一次副本' } },
-  drifter: { name: '浪跡客', tag: '流氓', from: 'thief', hp: 1.05, about: '削弱怪物，還能偷學別的職業的招式。', skills: ['r_back', 'r_strip', 'r_raid', 'r_loot', 'r_copy', 'r_stalk', 'r_ult'], trial: { kind: 'visit', n: 3, text: '走到 3 個不同的定點（哪一種都可以）' } },
-  star: { name: '星火術師', tag: '巫師', from: 'mage', hp: .8, about: '大範圍魔法，一次清掉一群。', skills: ['w_ball', 'w_storm', 'w_mire', 'w_focus', 'w_nova', 'w_march', 'w_ult'], trial: { kind: 'ultkill', n: 3, text: '一發大招同時打中 3 隻怪' } },
-  scholar: { name: '秘文學者', tag: '賢者', from: 'mage', hp: .9, about: '普通攻擊附加屬性，還會自己放魔法。', skills: ['e_endow', 'e_quake', 'e_break', 'e_auto', 'e_free', 'e_march', 'e_ult'], trial: { kind: 'steps', n: 2000, text: '接下試煉後，快走或跑步 2,000 步' } },
+  blade: { name: '烈風劍豪', tag: '騎士', from: 'sword', hp: 1, about: '出手快、傷害高，反擊也痛。', skills: ['b_quick', 'b_pierce', 'b_wave', 'b_crit', 'b_counter', 'b_march', 'b_ult'], trial: { kind: 'dungeonDay', n: 3, text: '同一天完成 3 次副本' } },
+  guard: { name: '磐石守衛', tag: '十字軍', from: 'sword', hp: 1.25, about: '拿盾擋攻擊，最不容易倒下。', skills: ['g_bash', 'g_shield', 'g_cross', 'g_block', 'g_reflect', 'g_march', 'g_ult'], trial: { kind: 'bossClean', n: 2, text: '打倒 2 次王，而且那兩次都沒有倒下' } },
+  shade: { name: '無影刺', tag: '刺客', from: 'thief', hp: 1, about: '爆擊和毒更強，單挑最快。', skills: ['a_sonic', 'a_fog', 'a_burst', 'a_katar', 'a_vital', 'a_cloak', 'a_ult'], trial: { kind: 'fastDay', n: 4000, text: '同一天快走或跑步 4,000 步，中間可以休息' } },
+  drifter: { name: '浪跡客', tag: '流氓', from: 'thief', hp: 1.05, about: '削弱怪物，還能偷學別的職業的招式。', skills: ['r_back', 'r_strip', 'r_raid', 'r_loot', 'r_copy', 'r_stalk', 'r_ult'], trial: { kind: 'visits', n: 10, text: '走到定點 10 次，三種定點都至少 2 次' } },
+  star: { name: '星火術師', tag: '巫師', from: 'mage', hp: .8, about: '大範圍魔法，一次清掉一群。', skills: ['w_ball', 'w_storm', 'w_mire', 'w_focus', 'w_nova', 'w_march', 'w_ult'], trial: { kind: 'ringDays', n: 2, text: '同一天把三種定點都走到，做到 2 天' } },
+  scholar: { name: '秘文學者', tag: '賢者', from: 'mage', hp: .9, about: '普通攻擊附加屬性，還會自己放魔法。', skills: ['e_endow', 'e_quake', 'e_break', 'e_auto', 'e_free', 'e_march', 'e_ult'], trial: { kind: 'walkDays', n: 3, text: '有 3 天各走滿 3,000 步，不用連續' } },
 };
 
 /* 多出來的欄位：ro = 參考的 RO 技能；w = 第二個數值（格式同 v）；dur = 持續秒數；req 可以寫一轉的技能 */
