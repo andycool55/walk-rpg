@@ -57,7 +57,7 @@
 
 轉職任務的規則都在 `js/jobs.js`（`TRIALS`、`accept`、`march`、`visit`、`trialView`），測試是 `node --test tools/trial.test.mjs`。`main.js` 在 `walked()` 算步數，在 `places.js` 的 `onReach` 和 GPS 模式的 `nearTrial()` 算定點；`onReach` 不管 10 分鐘的冷卻，所以剛來過的定點也算。
 
-加新職業時，`gear.js` 的 `WEAPONS` 也要有那個職業，不然讀檔時武器會被當成壞資料丟掉。二轉職業要在 `jobs.js` 寫 `stage: 2`，掉落才會照階段走（`stageOf`、`setFor`）；規則測試是 `node tools/drop.test.mjs`。
+加新職業時，`gear.js` 的 `WEAPONS` 也要有那個職業，不然讀檔時武器會被當成壞資料丟掉。二轉職業的裝備照它的一轉（`main.js` 的 `base()`），所以武器和掉落都不用另外設定；之後要出二轉套裝，再在 `gear.js` 加 `stage: 2`，並改成傳二轉職業進去（`stageOf`、`setFor`）；規則測試是 `node tools/drop.test.mjs`。
 
 ## 加技能或職業
 
@@ -66,7 +66,7 @@
 3. 被動技能用 `sk('技能代號')` 取得目前數值，在需要的地方套用。
 4. 新職業的圖在 `tools/bake-hero.js` 的 `JOBS` 加服裝、頭飾、武器和動作。每個職業有自己的 `_body`、`_head`、`_weapon` 三張圖。遊戲只載入目前職業的圖，選職業時才載入其他職業。
 
-二轉的規劃和要改哪些地方，看 [docs/JOB2-PLAN.md](docs/JOB2-PLAN.md)。`tools/second-jobs/sim.cjs` 會把試作的技能臨時接進遊戲，用自動戰鬥試打，需要 Playwright。
+二轉的規劃看 [docs/JOB2-PLAN.md](docs/JOB2-PLAN.md)。資料在 `js/jobs2.js`，`jobs.js` 載入時把一轉的普攻、站位和圖補上去；技能怎麼發動在 `js/skills2.js`，`main.js` 開機時用 `initSecond()` 接上（變數 `X`），在出手、挨打、走路和每幀的地方各問它一次。不是二轉時，`sk()` 都是 0，那些地方等於沒作用。帶的三招存在 `hero.load`，大招存在 `hero.ult`。規則測試是 `node --test tools/second.test.mjs`，試打是 `node tools/playtest/second.cjs`。
 
 加新怪時，也要在 `js/cards.js` 的 `CARDS` 加一張卡，並重跑 `python3 tools/make-dex.py` 產生圖鑑用的 `sprites/dex.png`。
 
@@ -179,4 +179,4 @@ app 會先設好 `self.appNative`（計步、螢幕、存檔）並換掉 `naviga
 
 - 依 iPhone 實測結果調整計步、GPS 和定點距離。
 - 正式 iPhone App：專案在 `app/`，看 [app/README.md](app/README.md)。上架需要 Apple 開發者帳號（每年 99 美元），尚未付費。
-- 二轉、弓手、商店、任務等系統都還沒做；目前有四個職業、15 種怪和一個王。
+- 盜賊和法師的二轉、弓手、商店等都還沒做；目前有四個基本職業、兩個二轉、15 種怪和一個王。
