@@ -111,6 +111,7 @@ export const left = (g, kind, d = today()) => DROP.perDay - (g.day.d === d ? g.d
 export function prize(g, kind, job, lv, rnd = Math.random, d = today()) {
   if (g.day.d !== d) g.day = { d, dungeon: 0, boss: 0 }; if (g.day[kind] >= DROP.perDay) return null; g.day[kind]++; const D = DROP[kind], mats = { ...D.mats }; addMats(g, mats); return { ...dropGear(g, D, job, lv, rnd), mats };
 }
+export const give = (g, { slot, n = 0 }, job, lv) => put(g, make(g, slot, setAt(lv).id, job, n, 'exp')); // 目標的獎勵：指定部位和卡片格
 export const sample = (g, kind, job, lv) => { const mats = { ...DROP[kind].mats }; addMats(g, mats); return { ...dropGear(g, DROP[kind], job, lv, Math.random), mats }; }; // 測試面板用，不算每天的次數
 
 /* ---------- 送裝備、讀存檔 ---------- */
