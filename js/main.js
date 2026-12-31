@@ -62,10 +62,16 @@ function tough(K, lv) {
   const [hp, dmg] = along(F.road, lv), [k] = along(H.road, lv); return [K.hp * hp * k, K.dmg * dmg * k];
 }
 function pickKind() { if (quest?.hunt) return batches[quest.hunt.img] ? quest.hunt : null; const w = odds().map((x, i) => batches[ROAD[i].img] ? x : 0), n = w.reduce((a, b) => a + b, 0); let r = Math.random() * n, i = 0; while (i < w.length - 1 && (r -= w[i]) > 0) i++; return n ? ROAD[i] : null; }
+// 街道上的戰鬥圈：以你的位置（藍圈）為中心，自動打怪只管圈裡的怪
+const fromMe = p => Math.hypot(p.x - street.nav.pos.x, p.z - street.nav.pos.z), outside = p => fromMe(p) > street.leash + 1;
+// 在 (px, pz) 旁邊找站得住的地方：先找路面，找不到就用草地；街道上還要離你的位置 max 以內
+function spot(px, pz, r0, r1, rad, max = street.leash) { for (let t = 0; t < 80; t++) { const a = R(0, 6.283), r = R(r0, r1), q = { x: px + Math.cos(a) * r, z: pz + Math.sin(a) * r }; if ((world !== street || fromMe(q) < max) && world.canSpawn(q.x, q.z, rad, t > 40)) return q; } return null; }
+function recall(e) { // 路上的怪離開戰鬥圈，馬上瞬移到角色旁邊；體力和中毒都照舊
+  const q = spot(P.pos.x, P.pos.z, ...TUNE.recall, e.r + .2, street.leash - 3); if (!q) return; endWarn(e); e.pos.set(q.x, 0, q.z); e.vel.set(0, 0, 0); e.st = 'chase'; e.aggro = true; e.alpha = 0; e.atkCd = Math.max(e.atkCd, .6); /* 剛出現先不出手 */ fx.pl.add({ mode: CIRCLE, x: q.x, z: q.z, size: 1.3, life: .9, color: 0xb58cff, gain: 1.1 });
+}
 function spawnEnemy(boss = false) { // 王不會隨機出現，留給「走到定點」觸發
-  const st = world === street, px = st ? P.pos.x : clamp(P.pos.x, -9, 9), pz = st ? P.pos.z : Math.max(P.pos.z, 12), K = boss ? BOSS : pickKind(); let x, z, t = 0; if (!K) return null;
-  do { const a = R(0, 6.283), r = st ? R(3.5, 8.5) : R(5, 11); x = px + Math.cos(a) * r; z = pz + Math.sin(a) * r; } while (++t < 80 && !world.canSpawn(x, z, K.r + .2, t > 40)); // 先找路面，找不到就用草地
-  if (t >= 80) return null; const lv = boss ? P.lv : K.lv + over(), [hp, dmg] = tough(K, lv);
+  const st = world === street, K = boss ? BOSS : pickKind(); if (!K) return null;
+  const q = st ? spot(P.pos.x, P.pos.z, 3.5, 8.5, K.r + .2) : spot(clamp(P.pos.x, -9, 9), Math.max(P.pos.z, 12), 5, 11, K.r + .2); if (!q) return null; const { x, z } = q, lv = boss ? P.lv : K.lv + over(), [hp, dmg] = tough(K, lv);
   enemies.push({ K, lv, hp, maxHp: hp, pos: new THREE.Vector3(x, 0, z), vel: new THREE.Vector3(), y: 0, vy: 0, yaw: R(0, 6.283), st: 'spawn', t: 0, at: R(0, 1), stun: 0, flash: 0, sq: 0, r: K.r, atkCd: R(.2, .9), strafe: R(-1, 1), warn: null, aggro: !!K.boss, wt: 0, wx: 0, wz: 0, alpha: 0, fell: false, seen: 0, slow: 0, poison: null, grit: 0, lost: 0, dmg });
   { fx.pl.add({ mode: CIRCLE, x, z, size: 1.3 * (K.boss ? 1.8 : 1), life: .9, color: K.boss ? 0xff5a4a : 0xb58cff, gain: 1.1 }); if (K.boss) { sfx.spawn(); } } return enemies[enemies.length - 1];
 }
@@ -344,7 +350,7 @@ function hurtPlayer(dmg, x, z) {
 function autoPlay() { // 自動：先走出城門，再找最近的怪
   const go = (x, z) => { P.autoYaw = Math.atan2(x - P.pos.x, z - P.pos.z); }, p = P.pos; P.autoYaw = undefined; P.autoV = 1;
   if (world === street) { // 街道上：附近有怪就打，沒有就跟上你的位置
-    const A = street.nav.pos, q = nearest(10); if (!q || Math.hypot(q.pos.x - A.x, q.pos.z - A.z) > street.leash + 1) { const d = Math.hypot(A.x - p.x, A.z - p.z); P.follow = d > (P.follow ? .15 : .5); if (P.follow) { go(A.x, A.z); P.autoV = clamp(d * .26, .14, 1); } return; }
+    const A = street.nav.pos, q = nearest(10); if (!q || outside(q.pos)) { const d = Math.hypot(A.x - p.x, A.z - p.z); P.follow = d > (P.follow ? .15 : .5); if (P.follow) { go(A.x, A.z); P.autoV = clamp(d * .26, .14, 1); } return; }
   }
   if (!inField()) { if (p.z < -5 && Math.abs(p.x) < 3) go(p.x < 0 ? -4 : 4, p.z + 2); else if (Math.abs(p.x) > 1.2 && p.z > GATE_Z - 2) go(0, GATE_Z - 2.4); else go(0, p.z < GATE_Z - 2 ? GATE_Z - 1.8 : GATE_Z + 3); return; }
   const e = nearest(40); if (!e) { go(0, 14); return; } const d = Math.hypot(e.pos.x - p.x, e.pos.z - p.z), near = enemies.filter(q => q.st !== 'dead' && Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < 3.6).length;
@@ -358,9 +364,9 @@ function autoPlay() { // 自動：先走出城門，再找最近的怪
 
 /* ---------- 怪物行為 ---------- */
 function updateEnemies(dt) {
-  let attackers = enemies.filter(e => e.st === 'atk').length;
+  let attackers = enemies.filter(e => e.st === 'atk').length; const bring = world === street && P.st !== 'dead' && pace.state(time).mode !== 'car'; // 坐車時不把怪帶著走
   for (let i = enemies.length - 1; i >= 0; i--) {
-    const e = enemies[i], K = e.K, dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 1; e.t += dt; e.at += dt; e.atkCd -= dt; e.grit -= dt; e.seen -= dt; let sx = 0, sz = 0, mv = false;
+    const e = enemies[i], K = e.K; if (bring && !['dead', 'hurt'].includes(e.st) && e.y <= 0 && outside(e.pos)) recall(e); const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 1; e.t += dt; e.at += dt; e.atkCd -= dt; e.grit -= dt; e.seen -= dt; let sx = 0, sz = 0, mv = false;
     if (e.y > 0 || e.vy > 0) { e.vy -= 24 * dt; e.y += e.vy * dt; if (e.y <= 0) { e.y = 0; if (e.vy < -5) { dust(e.pos.x, e.pos.z, 4, 2.2); if (e.st === 'dead' && !e.fell) { e.fell = true; e.vy = 2.4; } else e.vy = 0; } else e.vy = 0; } }
     if (e.st !== 'dead') e.alpha = Math.min(1, e.alpha + dt * 2.5); if (e.slow > 0) e.slow -= dt; if (e.poison && e.st !== 'dead') poisonTick(e, dt);
     if (e.quest && e.st === 'chase') { // 副本和王的怪被地形擋住 8 秒，就移到你旁邊，避免打不完
@@ -377,7 +383,7 @@ function updateEnemies(dt) {
     } else if (e.st === 'hurt') { e.stun -= dt; if (e.stun <= 0 && e.y <= 0) { e.st = 'chase'; e.atkCd = Math.max(e.atkCd, R(.1, .4)); } }
     else if (e.st === 'dead') { if (e.t > .8) e.alpha = Math.max(0, 1 - (e.t - .8) / .5); if (e.t > 1.35) { enemies.splice(i, 1); continue; } }
     if (e.slow > 0) { sx *= .45; sz *= .45; }
-    if (e.st !== 'dead' && d > 26 && !e.quest) { endWarn(e); enemies.splice(i, 1); continue; }
+    if (e.st !== 'dead' && d > 26 && !e.quest && !bring) { endWarn(e); enemies.splice(i, 1); continue; }
     if (e.st !== 'dead') { for (const o of enemies) if (o !== e && o.st !== 'dead') { const ox = e.pos.x - o.pos.x, oz = e.pos.z - o.pos.z, q = Math.hypot(ox, oz), m = (e.r + o.r) * 1.2; if (q < m && q > .001) { const f = (m - q) * 5; sx += ox / q * f; sz += oz / q * f; } } const m = e.r + .5; if (d < m && P.st !== 'dash') { sx -= dx / d * (m - d) * 14; sz -= dz / d * (m - d) * 14; } }
     const f = Math.exp(-(e.y > 0 ? 1.8 : 7) * dt); e.vel.x *= f; e.vel.z *= f; e.pos.x += (e.vel.x + sx) * dt; e.pos.z += (e.vel.z + sz) * dt; world.collide(e.pos, e.r * .8); if (world === town && e.pos.z < GATE_Z + 2.4) e.pos.z = GATE_Z + 2.4; e.sq = Math.max(0, e.sq - dt * 6.5);
     const A = atlas[K.img].anims; if (e.st === 'atk') { const h = A.atk.hit; e.a = 'atk'; e.f = e.t < e.wind ? Math.min(h - 1, e.t / e.wind * h | 0) : Math.min(A.atk.n - 1, h + ((e.t - e.wind) / .09 | 0)); } else if (e.st === 'hurt') { e.a = 'hurt'; e.f = e.stun > .22 ? 0 : 1; } else if (e.st === 'dead') { e.a = 'dead'; e.f = Math.min(A.dead.n - 1, e.t / .1 | 0); } else if (mv) { e.a = 'move'; e.f = (e.at * 1000 / 75 | 0) % A.move.n; } else { e.a = 'idle'; e.f = (e.at * 1000 / 160 | 0) % A.idle.n; }

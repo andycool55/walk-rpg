@@ -1,7 +1,7 @@
 // 想改遊戲，先看這個檔案：版本、人物圖、鏡頭、手感、怪物都在這裡
 // 改完存檔，重新整理就看得到；進度存檔不會因為改數值而壞掉
 
-export const VERSION = '2026-12-31 r'; // 顯示在開始畫面，用來確認手機上是不是最新版
+export const VERSION = '2026-12-31 s'; // 顯示在開始畫面，用來確認手機上是不是最新版
 
 /* 職業、技能、主角的圖：看 js/jobs.js */
 
@@ -36,6 +36,7 @@ export const PLACES = [
 /* ========== 手感參數：要調打擊感，改這裡 ========== */
 export const TUNE = {
   speed: 5, maxEnemies: 13, hp: 600,
+  recall: [3, 5], // 路上的怪離開戰鬥圈（離你的位置 10）時，馬上瞬移到離角色多遠的地方：[最近, 最遠]
   // ms = 每一格停留毫秒；stop = 命中停頓秒數，shake = 震動，knock = 擊退，pop = 浮空
   combo: [
     { anim: 'atk1', ms: [55, 45, 40, 50, 50, 55, 110], range: 2.7, arc: 1.5, dmg: 1, knock: 4.5, pop: 0, stop: .06, shake: .2, tilt: .22, dir: 1 },
