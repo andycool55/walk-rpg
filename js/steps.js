@@ -43,5 +43,5 @@ export function initSteps(toast, input, onStep, onStart, onStop, hasGps) {
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on) awake(); });
   if (total) { box.hidden = false; show(); }
-  return { stop, auto, isOn: () => on, total: () => total, counting: () => heard };
+  return { stop, auto, add, isOn: () => on, total: () => total, counting: () => heard };
 }
