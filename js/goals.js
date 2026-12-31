@@ -24,7 +24,7 @@ export const TASKS = [
   { id: 'change', name: '轉職', how: '做完轉職任務，再到「技能」轉職。', need: 1, now: s => s.hero.job === 'novice' ? 0 : 1, open: 'skill', gift: { gear: { slot: 'weapon', n: 1 } } },
   { id: 'dungeon', name: '完成 1 次副本', how: '走到「副本」定點，站好再按「挑戰」。', need: 1, now: s => s.f.n.dungeon, open: 'spot', gift: { mats: { blade: 2, plate: 4 } } },
   { id: 'boss', name: '打倒 1 次王', how: '走到「王出現」定點，站好再按「挑戰」。', need: 1, now: bosses, open: 'spot', gift: { mats: { blade: 4, plate: 4 } } },
-  { id: 'lv10', name: '角色升到 10 級', how: '10 級可以穿石殼裝備，比行旅強很多。', need: 10, now: s => s.lv, gift: { gear: { slot: 'weapon', n: 1 } } },
+  { id: 'lv10', name: '角色升到 10 級', how: '等級越高，攻擊和體力越高，也會遇到新的怪。', need: 10, now: s => s.lv, gift: { gear: { slot: 'weapon', n: 1 } } },
 ];
 
 /* ========== 每日目標 ==========  手機的日期換天就重來，漏掉不處罰。三個都完成再給 ALL */
