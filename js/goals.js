@@ -2,6 +2,7 @@
 import { KINDS } from './config.js';
 import { MATS, SLOTS, today } from './gear.js';
 import { cardName, seen } from './cards.js';
+import { trialView } from './jobs.js';
 
 /* ========== 獎勵的寫法 ==========  mats 材料 { blade 煉刃石, plate 煉甲石 }，gear 裝備 { slot 部位, n 卡片格 }（等級照角色目前的），card 卡片 */
 const sumDex = (g, f) => KINDS.reduce((n, K) => n + f(seen(g, K.img), K), 0);
@@ -19,8 +20,8 @@ export const TASKS = [
   { id: 'card', name: '插上 1 張卡片', how: '到「裝備」點有 ◇ 的那件，再按「插卡」。', need: 1, now: s => s.gear.bag.some(p => p.c.length) ? 1 : 0, open: 'gear', gift: { mats: { plate: 3 } } },
   { id: 'spot', name: '走到任何一個定點', how: '小地圖上的黃點就是。下面「附近的定點」有距離。', need: 1, now: s => s.f.n.spots, open: 'spot', gift: { gear: { slot: 'head', n: 1 } } },
   { id: 'lv5', name: '角色升到 5 級', how: '等級越高，會遇到新的怪。', need: 5, now: s => s.lv, gift: { mats: { blade: 2, plate: 3 } } },
-  { id: 'job10', name: '旅人職業升到 10 級', how: '每打倒一隻怪給 1 點職業經驗。滿 10 級就能轉職。', need: 10, now: s => s.hero.job === 'novice' ? s.hero.prog.novice.lv : 10, gift: { mats: { blade: 3, plate: 3 } } },
-  { id: 'change', name: '轉職', how: '走到「特殊事件」定點，再到「技能」選職業。', need: 1, now: s => s.hero.job === 'novice' ? 0 : 1, open: s => s.hero.pass ? 'skill' : 'spot', gift: { gear: { slot: 'weapon', n: 1 } } },
+  { id: 'job10', name: '旅人職業升到 10 級', how: '每打倒一隻怪給 1 點職業經驗。滿 10 級就能接轉職任務。', need: 10, now: s => s.hero.job === 'novice' ? s.hero.prog.novice.lv : 10, gift: { mats: { blade: 3, plate: 3 } } },
+  { id: 'change', name: '轉職', how: '做完轉職任務，再到「技能」轉職。', need: 1, now: s => s.hero.job === 'novice' ? 0 : 1, open: 'skill', gift: { gear: { slot: 'weapon', n: 1 } } },
   { id: 'dungeon', name: '完成 1 次副本', how: '走到「副本」定點，站好再按「挑戰」。', need: 1, now: s => s.f.n.dungeon, open: 'spot', gift: { mats: { blade: 2, plate: 4 } } },
   { id: 'boss', name: '打倒 1 次王', how: '走到「王出現」定點，站好再按「挑戰」。', need: 1, now: bosses, open: 'spot', gift: { mats: { blade: 4, plate: 4 } } },
   { id: 'lv10', name: '角色升到 10 級', how: '10 級可以穿石殼裝備，比行旅強很多。', need: 10, now: s => s.lv, gift: { gear: { slot: 'weapon', n: 1 } } },
@@ -72,9 +73,9 @@ export function check(s) {
 }
 const num = n => Math.floor(n).toLocaleString('en-US'); export { num };
 export const featAt = (F, i) => F.plus ? '+' + F.at[i] : `${num(F.at[i])} ${F.unit}`;
-/* ---------- 畫面左邊要顯示的下一個目標 ----------  新手任務做完後，換成今天最接近完成的；今天也做完了，就換最接近的成就 */
+/* ---------- 畫面左邊要顯示的下一個目標 ----------  能轉職時先顯示轉職任務（內容在 jobs.js），再來是新手任務；做完後換成今天最接近完成的；今天也做完了，就換最接近的成就 */
 export function next(s) {
-  const f = s.f, T = TASKS[f.task], near = l => l.sort((a, b) => b.now / b.need - a.now / a.need)[0]; if (T) return { tag: `新手任務 ${f.task + 1} / ${TASKS.length}`, name: T.name, how: T.how, open: typeof T.open === 'function' ? T.open(s) : T.open, now: Math.min(T.now(s), T.need), need: T.need, gift: T.gift };
+  const f = s.f, T = TASKS[f.task], near = l => l.sort((a, b) => b.now / b.need - a.now / a.need)[0]; const J = trialView(s.hero); if (J) return J; if (T) return { tag: `新手任務 ${f.task + 1} / ${TASKS.length}`, name: T.name, how: T.how, open: T.open, now: Math.min(T.now(s), T.need), need: T.need, gift: T.gift };
   return near(DAILY.filter(D => !f.day.done.includes(D.id)).map(D => ({ tag: '今日目標', name: D.name, now: f.day[D.id], need: D.need, gift: D.gift })))
     || near(FEATS.filter(F => (f.got[F.id]) < F.at.length).map(F => { const i = f.got[F.id]; return { tag: '成就', name: `${F.name} ${featAt(F, i)}`, now: F.now(s), need: F.at[i], gift: featGift(i) }; }));
 }

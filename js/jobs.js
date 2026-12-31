@@ -60,14 +60,24 @@ export const SKILLS = {
 export const poisonOf = v => .12 + (v - 1.2) * .2; // 淬毒刃：跟著技能等級從每秒 12% 到 30%
 export const valueAt = (id, lv) => lv > 0 ? SKILLS[id].v[0] + SKILLS[id].v[1] * (lv - 1) : 0;
 
-/* ========== 進度 ==========  h = { job, prog: { 職業: { lv, exp } }, sk: { 技能: 等級 }, pass } */
-export const fresh = () => ({ job: 'novice', prog: { novice: { lv: 1, exp: 0 } }, sk: {}, pass: false });
+/* ========== 轉職任務 ==========  旅人 10 級後在技能頁接。每個職業一件事，再加上「走到特殊事件定點」，順序不拘，都做完就能轉職
+   kind：steps 走路（快慢都算）、fast 快走或跑步、spot 走到王或副本定點（到了就算，不用打）；need = 要多少 */
+export const TRIALS = {
+  sword: { name: '踏實的腳步', kind: 'steps', need: 600, text: '走 600 步，快慢都可以' },
+  thief: { name: '輕快的腳步', kind: 'fast', need: 300, text: '快走或跑步 300 步' },
+  mage: { name: '尋找魔力', kind: 'spot', need: 1, text: '走到「王出現」或「副本」定點，不用打' },
+};
+export const TEMPLE = '走到「特殊事件」定點';
+
+/* ========== 進度 ==========  h = { job, prog: { 職業: { lv, exp } }, sk: { 技能: 等級 }, pass 可以轉職了, trial 轉職任務 { to 職業, n 做了多少, at 到過特殊事件 } } */
+export const fresh = () => ({ job: 'novice', prog: { novice: { lv: 1, exp: 0 } }, sk: {}, pass: false, trial: null });
 const int = (v, a, b) => Math.min(b, Math.max(a, Math.floor(+v) || 0));
 export function restore(old) { // 讀存檔；怪怪的資料一律修正，點數不夠的技能清掉
   const h = fresh(); if (!old || !Object.hasOwn(JOBS, old.job)) return h; h.job = old.job; h.pass = !!old.pass;
   for (const j in JOBS) if (old.prog?.[j]) h.prog[j] = { lv: int(old.prog[j].lv, 1, JOBS[j].max), exp: Math.max(0, +old.prog[j].exp || 0) };
   if (h.job !== 'novice') h.prog.novice = { lv: JOBS.novice.max, exp: 0 }; h.prog[h.job] ??= { lv: 1, exp: 0 };
   for (const id in SKILLS) if (old.sk?.[id]) h.sk[id] = int(old.sk[id], 0, SKILLS[id].max);
+  const t = old.trial; if (ready(h) && t && Object.hasOwn(TRIALS, t.to)) { h.trial = { to: t.to, n: int(t.n, 0, TRIALS[t.to].need), at: !!t.at }; h.pass = passed(h); } // 沒有任務但 pass 是 true：舊版已經到過定點的人，直接選職業
   for (const j in JOBS) if (left(h, j) < 0) reset(h, j); return h;
 }
 export const level = (h, id) => h.sk[id] || 0;
@@ -86,6 +96,18 @@ export function reset(h, j) { for (const id of JOBS[j].skills) delete h.sk[id]; 
 export function addExp(h, n) { // 回傳升了幾級
   const p = h.prog[h.job], J = JOBS[h.job]; let up = 0; if (p.lv >= J.max) return 0; p.exp += n; while (p.lv < J.max && p.exp >= J.need(p.lv)) { p.exp -= J.need(p.lv); p.lv++; up++; } if (p.lv >= J.max) p.exp = 0; return up;
 }
-export const ready = h => h.job === 'novice' && h.prog.novice.lv >= JOBS.novice.max; // 等級夠了，可以去定點轉職
-export function change(h, j) { if (!ready(h) || !h.pass || !FIRST.includes(j)) return false; h.job = j; h.prog[j] ??= { lv: 1, exp: 0 }; h.pass = false; return true; }
+export const ready = h => h.job === 'novice' && h.prog.novice.lv >= JOBS.novice.max; // 等級夠了，可以接轉職任務
+const passed = h => h.trial.at && h.trial.n >= TRIALS[h.trial.to].need;
+export function accept(h, j) { // 接任務，也可以換一個：職業那件事重算，到過特殊事件的會留著
+  if (!ready(h) || (h.pass && !h.trial) || !FIRST.includes(j) || h.trial?.to === j) return false; h.trial = { to: j, n: 0, at: !!h.trial?.at }; h.pass = false; return true;
+}
+function gain(h, f) { if (!h.trial || h.pass) return ''; const t = h.trial, a = t.n, b = t.at, T = TRIALS[t.to]; f(t, T); if (t.n > T.need) t.n = T.need; h.pass = passed(h); return h.pass ? 'pass' : (a < T.need && t.n >= T.need) || t.at !== b ? 'part' : ''; }
+export const march = (h, n, fast) => gain(h, (t, T) => { if (T.kind === 'steps' || (T.kind === 'fast' && fast)) t.n += n; }); // 走了 n 步。回傳 part 做完一件、pass 全部做完、空字串沒變
+export const visit = (h, event) => gain(h, (t, T) => { if (event === 'treasure') t.at = true; else if (T.kind === 'spot') t.n++; }); // 走到定點
+export function trialView(h) { // 目標框、目標頁、技能頁共用：現在該做什麼
+  if (!ready(h)) return null; const t = h.trial, T = t && TRIALS[t.to], tag = '轉職任務'; if (h.pass) return { tag, name: '任務完成，去轉職', how: t ? `到「技能」轉職成${JOBS[t.to].name}。` : '到「技能」選職業。', open: 'skill', now: 1, need: 1 };
+  if (!t) return { tag, name: '選一個職業接任務', how: '到「技能」選劍士、盜賊或法師。', open: 'skill', now: 0, need: 1 }; if (t.n < T.need) return { tag, name: T.kind === 'spot' ? '走到王或副本定點' : T.text.split('，')[0], how: `${T.text}。${t.at ? '' : '另外也要' + TEMPLE + '。'}`, open: T.kind === 'spot' ? 'spot' : undefined, now: t.n, need: T.need };
+  return { tag, name: TEMPLE, how: '走到就能轉職。', open: 'spot', now: 0, need: 1 };
+}
+export function change(h, j) { if (!ready(h) || !h.pass || !FIRST.includes(j) || (h.trial && h.trial.to !== j)) return false; h.job = j; h.prog[j] ??= { lv: 1, exp: 0 }; h.pass = false; h.trial = null; return true; }
 export const skillsOf = (h, type) => JOBS[h.job].skills.filter(id => SKILLS[id].type === type);
