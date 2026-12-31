@@ -26,13 +26,14 @@ jobs:
       - run: npm run sync
       - name: 編譯給模擬器
         run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim -quiet CODE_SIGNING_ALLOWED=NO build
-      - name: 在模擬 iPhone 上試玩
-        run: bash test/simulator.sh build/sim/Build/Products/Debug-iphonesimulator/App.app build/out
       - name: 編譯給真的 iPhone（未簽章）
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/dev -quiet CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build
-          mkdir -p build/ipa/Payload && cp -R build/dev/Build/Products/Release-iphoneos/App.app build/ipa/Payload/
+          mkdir -p build/ipa/Payload build/out && cp -R build/dev/Build/Products/Release-iphoneos/App.app build/ipa/Payload/
           (cd build/ipa && zip -qry ../out/walk-rpg-unsigned.ipa Payload) && ls -la build/out
+      - name: 在模擬 iPhone 上試玩
+        timeout-minutes: 20
+        run: bash test/simulator.sh build/sim/Build/Products/Debug-iphonesimulator/App.app build/out
       - name: 截圖縮小後印在記錄裡（方便遠端檢查）
         if: always()
         run: for f in build/out/*.png; do [ -f "$f" ] || continue; sips -s format jpeg -s formatOptions 60 --resampleWidth 390 "$f" --out /tmp/s.jpg >/dev/null; echo "SHOT-BEGIN $(basename "$f")"; base64 -i /tmp/s.jpg | fold -w 200; echo SHOT-END; done
