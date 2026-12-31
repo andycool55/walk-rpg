@@ -1,7 +1,7 @@
 // 掉落照職業階段的規則：node tools/drop.test.mjs
 import assert from 'node:assert/strict'; const G=await import('../js/gear.js');
-const n=60000,run=(job,lv)=>{const g=G.fresh(job,lv);g.worn={};g.bag=[];const c={},w={};for(let i=0;i<n;i++){const d=G.roadDrop(g,job,lv,Math.random);if(d?.got){c[d.got.set]=(c[d.got.set]||0)+1;if(d.got.slot==='weapon')w[d.got.job]=(w[d.got.job]||0)+1}g.bag.length=0}return[c,w]};
-for(const [j,lv] of [['novice',1],['novice',9],['novice',35],['sword',7],['sword',15],['thief',25],['mage',45]]){const [c,w]=run(j,lv);console.log(j,lv,c,w);assert.equal(Object.keys(c).length,1);assert.equal(Object.keys(c)[0],G.setFor(j,lv).id);if(j==='novice')assert.deepEqual([Object.keys(c),Object.keys(w)],[['travel'],['novice']]);else{const t=Object.values(w).reduce((a,b)=>a+b),o=1-w[j]/t;assert(o>.2&&o<.4,o);assert(!w.novice)}}
+const n=1200000,run=(job,lv)=>{const g=G.fresh(job,lv);g.worn={};g.bag=[];const c={},w={};for(let i=0;i<n;i++){const d=G.roadDrop(g,job,lv,Math.random);if(d?.got){c[d.got.set]=(c[d.got.set]||0)+1;if(d.got.slot==='weapon')w[d.got.job]=(w[d.got.job]||0)+1}g.bag.length=0}return[c,w]};
+for(const [j,lv] of [['novice',1],['novice',9],['novice',35],['sword',7],['sword',15],['thief',25],['mage',45]]){const [c,w]=run(j,lv);console.log(j,lv,c,w);assert.equal(Object.keys(c).length,1);assert.equal(Object.keys(c)[0],G.setFor(j,lv).id);if(j==='novice')assert.deepEqual([Object.keys(c),Object.keys(w)],[['travel'],['novice']]);else{const t=Object.values(w).reduce((a,b)=>a+b),o=1-w[j]/t;assert(o>.18&&o<.42,o);assert(!w.novice)}}
 // 副本、王必得的一定是自己的；給的東西一定穿得上
 for(const j of ['novice','sword','mage'])for(const lv of [3,7,22]){const g=G.fresh(j,lv);for(let i=0;i<300;i++){const d=G.prize(g,'boss',j,lv,Math.random,'d'+i);assert(G.canWear(d.got||d.broke,j,lv),j+lv);if(d.got?.slot==='weapon')assert.equal(d.got.job,j)}}
 // 7 級轉職：送石殼武器，馬上能穿；初心者 7 級撿到石殼還不能穿

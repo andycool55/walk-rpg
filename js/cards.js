@@ -15,7 +15,7 @@ export const CARDS = {
   captain: { slot: 'weapon', title: '隊長', foe: .15 },
 };
 /* ========== 掉落 ==========  [怪物等級到幾級為止, 每隻機率, 最多打幾隻一定拿到]；副本的怪一隻抵 spot 隻 */
-export const CARD_DROP = { road: [[5, .01, 200], [19, .004, 500], [1e9, .002, 1000]], boss: [.05, 20], spot: 5 };
+export const CARD_DROP = { road: [[5, .005, 400], [19, .0015, 1300], [1e9, .0008, 2600]], boss: [.05, 20], spot: 13 };
 export const PULL = 600; // 到「特殊事件」定點後，幾秒內可以免費拆卡
 
 const kind = k => KINDS.find(K => K.img === k);

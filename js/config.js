@@ -1,7 +1,7 @@
 // 想改遊戲，先看這個檔案：版本、人物圖、鏡頭、手感、怪物都在這裡
 // 改完存檔，重新整理就看得到；進度存檔不會因為改數值而壞掉
 
-export const VERSION = '2026-12-31 p'; // 顯示在開始畫面，用來確認手機上是不是最新版
+export const VERSION = '2026-12-31 q'; // 顯示在開始畫面，用來確認手機上是不是最新版
 
 /* 職業、技能、主角的圖：看 js/jobs.js */
 
@@ -30,7 +30,7 @@ export const DEMO = { name: '台北市區', lat: 25.0408, lon: 121.5215 };
 export const PLACES = [
   { node: 'park', name: '公園', label: '王出現', where: '中央大道往西', event: 'boss' },
   { node: 'station', name: '車站', label: '副本', where: '鐘樓街往北再往東', event: 'dungeon', count: 14, atOnce: 6 },
-  { node: 'temple', name: '小廟', label: '特殊事件', where: '鐘樓街往南', event: 'treasure', exp: 60 },
+  { node: 'temple', name: '小廟', label: '特殊事件', where: '鐘樓街往南', event: 'treasure', exp: 180 },
 ];
 
 /* ========== 手感參數：要調打擊感，改這裡 ========== */
@@ -45,8 +45,9 @@ export const TUNE = {
   ],
   // 傷害和冷卻跟著技能等級走，寫在 js/jobs.js；這裡是招式的時間和範圍
   spin: { time: 1.5, hits: 10, range: 3.1 }, dash: { dist: 6, time: .22 }, ult: { range: 6.5 },
+  // 步調（擁有者訂的，2026-12-31）：一天走 1 萬步，加上每日目標、任務和據點，約 5 天能一轉、再 30 天能二轉。改這裡、jobs.js 的 need 或 goals.js 的 xp 後，用 node tools/playtest/plan.mjs 重算天數
   // 角色等級：need = 升下一級要多少經驗，atk = 每級多起始攻擊的幾成，hpUp = 每級多幾點體力，maxLv = 最高等級
-  need: lv => 150 * lv, atk: .1, hpUp: 50, maxLv: 99,
+  need: lv => 10 * Math.min(30 * lv * (lv + 1), 1900 + 15 * lv), atk: .1, hpUp: 50, maxLv: 99,
   // 難度。road = 路上的怪，看「怪物自己的等級」：[怪物等級, 體力, 傷害]，中間的等級自動平均；形狀參考 RO（前面很弱，後面越來越快變強），再乘下面的 harder
   // spot = 副本的怪，看角色等級；王只用 bossUp
   foe: {
@@ -85,5 +86,5 @@ export const KINDS = [
   { img: 'golem', name: '岩塊巨人', lv: 34, hp: 1.35, dmg: 1, speed: 1.6, exp: 10, r: .7, col: [.65, .62, .6], sight: 7, bone: true },
   { img: 'imp', name: '赤角鬼', lv: 37, hp: 1, dmg: 1.15, speed: 2.7, exp: 10, r: .52, col: [.95, .35, .3], sight: 9 },
   { img: 'dragon', name: '翠鱗幼龍', lv: 40, hp: 1.15, dmg: 1.1, speed: 2.5, exp: 10, r: .65, col: [.25, .75, .6], sight: 10 },
-  { img: 'captain', name: '骷髏隊長', hp: 7500, dmg: 95, speed: 2.5, exp: 90, r: .8, col: [.95, .9, .78], sight: 12, bone: true, boss: true },
+  { img: 'captain', name: '骷髏隊長', hp: 7500, dmg: 95, speed: 2.5, exp: 270, r: .8, col: [.95, .9, .78], sight: 12, bone: true, boss: true },
 ];

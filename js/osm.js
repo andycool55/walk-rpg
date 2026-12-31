@@ -41,7 +41,7 @@ function fit(r) { let best = null; for (let i = 0; i < r.length; i++) { const a 
 const KIND = [
   { event: 'boss', label: '王出現', is: p => p.class === 'park' || p.class === 'garden' || p.subclass === 'park' || p.class === 'stadium', any: '公園' },
   { event: 'dungeon', label: '副本', count: 14, atOnce: 6, is: p => p.class === 'railway' || p.class === 'bus' || p.class === 'school' || p.class === 'college', any: '車站' },
-  { event: 'treasure', label: '特殊事件', exp: 60, is: p => p.class === 'place_of_worship' || p.class === 'library' || p.class === 'museum' || p.subclass === 'convenience', any: '小廟' },
+  { event: 'treasure', label: '特殊事件', exp: 180, is: p => p.class === 'place_of_worship' || p.class === 'library' || p.class === 'museum' || p.subclass === 'convenience', any: '小廟' },
 ];
 
 // now：走路途中換地圖時傳進來。keep = 目前的定點 { event, name, at: [經緯度換算的位置] }，離你還近的就留著；skip = 剛打完的定點名稱，先不要再挑
