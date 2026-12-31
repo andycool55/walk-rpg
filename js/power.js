@@ -28,6 +28,7 @@ export function initPower({ toast, tick, info, ready, ring, onDark }) {
   return {
     set, isDark: () => dark, note(s, sub) { said = sub ? `${s} ${sub}` : s; }, smooth: () => smooth, setSmooth(v) { smooth = v; setPref({ smooth: v }); },
     rate: manual => rateOf({ smooth, manual, touch: (performance.now() - touched) / 1000 }),
-    hint() { if (pref().hint) return; setPref({ hint: 1 }); toast('按「省電」可以關掉畫面繼續走'); }, // 第一次走路時提醒一次
+    pref: k => pref()[k], keep(k, v) { if (pref()[k] !== v) setPref({ [k]: v }); },
+    once(k, s) { if (pref()[k]) return; setPref({ [k]: 1 }); toast(s); }, // 只提醒一次的話，看過就不再說
   };
 }
