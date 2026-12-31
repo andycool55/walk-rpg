@@ -1,4 +1,4 @@
-# 技術說明（對應版本 2027-01-01 c）
+# 技術說明（對應版本 2027-01-01 e）
 
 純網頁遊戲：Three.js 0.188.0＋ES modules，沒有打包步驟，不需要 `npm install`（Three.js 已放在 `vendor/`）。遊戲讀的 `vendor/three.min.js` 是原始檔壓縮成一個檔，內容全部保留；換 Three.js 版本時重做：`npx esbuild vendor/three.module.js --bundle --minify --format=esm --legal-comments=inline --target=safari15 --outfile=vendor/three.min.js`。新增 `js/` 檔案時，`index.html` 的 `modulepreload` 要補一行（`tools/preload.test.mjs` 會檢查）。
 下面的路徑以儲存庫最上層為準。開發電腦上，這些檔案放在 `public/` 底下，工具兩種排法都認得。
@@ -187,7 +187,7 @@ app 會先設好 `self.appNative`（計步、螢幕、存檔）並換掉 `naviga
 - 網頁在鎖定螢幕或切到背景時不能計步和定位。app 查得到鎖螢幕時的步數，但目前刻意不算進遊戲。
 - app 的系統計步要隔幾秒才回報，開始走後會慢一點才出怪；實際慢多少要在真的 iPhone 上量。
 - 騎腳踏車時，如果踩踏的晃動每分鐘 60 次以上，會被當成跑步。
-- 手機拿得很穩、晃動很小時，可能少算很多步（模擬結果）。要在真的 iPhone 上走 100 步對照。
+- 手機拿得很穩、晃動很小時會少算步數。戶外由 `walk.js` 的 `Missed` 用 GPS 距離補回約七成（模擬結果），沒有 GPS 的室內補不了。要在真的 iPhone 上走 100 步對照。
 - 搖手機會被當成走路。坐車時若每分鐘晃動 60 次以上且時速低於 18 公里，也可能被當成走路或跑步。
 - 建築是用長方形近似，會縮小以免壓到路；複雜外形會失真。隧道和地下道不畫。
 - 路名是用附近的名稱比對，常顯示「小路」。
@@ -198,4 +198,4 @@ app 會先設好 `self.appNative`（計步、螢幕、存檔）並換掉 `naviga
 
 - 依 iPhone 實測結果調整計步、GPS 和定點距離。
 - 正式 iPhone App：專案在 `app/`，看 [app/README.md](app/README.md)。上架需要 Apple 開發者帳號（每年 99 美元），尚未付費。
-- 盜賊和法師的二轉、弓手、商店等都還沒做；目前有四個基本職業、兩個二轉、15 種怪和一個王。
+- 弓手、商店等都還沒做；目前有四個基本職業、六個二轉、15 種怪和一個王。
