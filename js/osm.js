@@ -40,7 +40,7 @@ function fit(r) { let best = null; for (let i = 0; i < r.length; i++) { const a 
 /* ---------- 真實地點 → 定點。同類只取最近的一個 ---------- */
 const KIND = [
   { event: 'boss', label: '王出現', is: p => p.class === 'park' || p.class === 'garden' || p.subclass === 'park' || p.class === 'stadium', any: '公園' },
-  { event: 'dungeon', label: '副本', count: 10, atOnce: 4, is: p => p.class === 'railway' || p.class === 'bus' || p.class === 'school' || p.class === 'college', any: '車站' },
+  { event: 'dungeon', label: '副本', count: 14, atOnce: 6, is: p => p.class === 'railway' || p.class === 'bus' || p.class === 'school' || p.class === 'college', any: '車站' },
   { event: 'treasure', label: '特殊事件', exp: 60, is: p => p.class === 'place_of_worship' || p.class === 'library' || p.class === 'museum' || p.subclass === 'convenience', any: '小廟' },
 ];
 

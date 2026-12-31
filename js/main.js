@@ -46,8 +46,8 @@ const frameAt = (ms, t) => { t *= 1000; for (let i = 0; i < ms.length; i++) { if
 function spawnEnemy(boss = false) { // 王不會隨機出現，留給「走到定點」觸發
   const st = world === street, px = st ? P.pos.x : clamp(P.pos.x, -9, 9), pz = st ? P.pos.z : Math.max(P.pos.z, 12); let k = 3, x, z, t = 0; if (!boss) { let n = R(0, 12); k = 0; while ((n -= KINDS[k].w) > 0) k++; }
   const K = KINDS[k]; do { const a = R(0, 6.283), r = st ? R(3.5, 8.5) : R(5, 11); x = px + Math.cos(a) * r; z = pz + Math.sin(a) * r; } while (++t < 40 && !world.canSpawn(x, z, K.r + .2));
-  if (t >= 40) return null; const hp = K.hp * (1 + (P.lv - 1) * .12);
-  enemies.push({ k, K, hp, maxHp: hp, pos: new THREE.Vector3(x, 0, z), vel: new THREE.Vector3(), y: 0, vy: 0, yaw: R(0, 6.283), st: 'spawn', t: 0, at: R(0, 1), stun: 0, flash: 0, sq: 0, r: K.r, atkCd: R(.6, 2), strafe: R(-1, 1), warn: null, aggro: !!K.boss, wt: 0, wx: 0, wz: 0, alpha: 0, fell: false, seen: 0, slow: 0, poison: null });
+  if (t >= 40) return null; const hp = K.hp * (1 + (P.lv - 1) * TUNE.foe.hpUp);
+  enemies.push({ k, K, hp, maxHp: hp, pos: new THREE.Vector3(x, 0, z), vel: new THREE.Vector3(), y: 0, vy: 0, yaw: R(0, 6.283), st: 'spawn', t: 0, at: R(0, 1), stun: 0, flash: 0, sq: 0, r: K.r, atkCd: R(.2, .9), strafe: R(-1, 1), warn: null, aggro: !!K.boss, wt: 0, wx: 0, wz: 0, alpha: 0, fell: false, seen: 0, slow: 0, poison: null, grit: 0 });
   { fx.pl.add({ mode: CIRCLE, x, z, size: 1.3 * (K.boss ? 1.8 : 1), life: .9, color: K.boss ? 0xff5a4a : 0xb58cff, gain: 1.1 }); if (K.boss) { sfx.spawn(); } } return enemies[enemies.length - 1];
 }
 function hitFx(x, y, z, dx, dz, heavy, crit, col = [1, .95, .7]) {
@@ -60,10 +60,10 @@ function hurtEnemy(e, mul, o) {
   if (e.st === 'dead' || e.alpha < .5) return false; const crit = Math.random() < (o.crit ?? .2) + critUp(), dmg = Math.round(R(88, 124) * mul * power(o) * (crit ? 1.9 : 1)); e.hp -= dmg; e.aggro = true; e.seen = 4;
   let dx = e.pos.x - o.x, dz = e.pos.z - o.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; if (o.dir !== undefined) { dx = dx * .5 + Math.sin(o.dir) * .5; dz = dz * .5 + Math.cos(o.dir) * .5; }
   const h = (e.K.boss ? 1.3 : .7) + e.y; hitFx(e.pos.x - dx * .2, h, e.pos.z - dz * .2, dx, dz, o.heavy, crit, e.K.col); nums.add(e.pos.x, h + (e.K.boss ? 1.2 : .7), e.pos.z, dmg, crit ? 'crit' : 'hit');
-  const w = e.K.boss ? .2 : e.st === 'atk' && !o.heavy ? .3 : 1; e.vel.x = dx * o.knock * w; e.vel.z = dz * o.knock * w; if (o.pop && w === 1) e.vy = o.pop * R(.85, 1.15);
+  const firm = e.grit > 0 && (e.K.boss || !o.heavy), w = e.K.boss ? .2 : (e.st === 'atk' || firm) && !o.heavy ? .3 : 1; e.vel.x = dx * o.knock * w; e.vel.z = dz * o.knock * w; if (o.pop && w === 1) e.vy = o.pop * R(.85, 1.15);
   e.flash = 1; e.sq = 1; combo++; comboT = 2.4; P.sp = Math.min(100, P.sp + (o.gain ?? 2.2)); stop(o.stop * (crit ? 1.35 : 1)); shake(o.shake * (crit ? 1.25 : 1)); sfx.hit(o.heavy); if (crit) sfx.crit();
   const cb = $('combo'); cb.style.opacity = 1; cb.firstElementChild.textContent = combo; if (!CALM) cb.firstElementChild.animate([{ transform: 'scale(1.4)' }, { transform: 'scale(1)' }], { duration: 150, easing: 'steps(3)' });
-  if (e.hp <= 0) killEnemy(e, dx, dz, o); else if ((!e.K.boss && e.st !== 'atk') || o.heavy) { /* 怪物出手時只有重擊能打斷 */ endWarn(e); e.st = 'hurt'; e.t = 0; e.stun = o.heavy ? .7 : .38; e.yaw = Math.atan2(-dx, -dz); }
+  if (e.hp <= 0) killEnemy(e, dx, dz, o); else if (!firm && ((!e.K.boss && e.st !== 'atk') || o.heavy)) { /* 怪物出手時只有重擊能打斷；剛被打斷過的會撐住 */ endWarn(e); e.grit = e.K.boss ? TUNE.foe.bossGrit : TUNE.foe.grit; e.st = 'hurt'; e.t = 0; e.stun = o.heavy ? .7 : .38; e.yaw = Math.atan2(-dx, -dz); }
   if (e.st !== 'dead') { if (o.slow) e.slow = o.slow; if (o.poison) e.poison = { v: o.poison, t: 5, n: .5 }; if (o.normal && Math.random() < sk('t_double')) hurtEnemy(e, mul, { ...o, normal: false, stop: 0, shake: 0, x: o.x, z: o.z }); } return true;
 }
 // 中毒：每半秒扣一次血，不會打斷動作
@@ -118,15 +118,16 @@ function dust(x, z, n, s, r0 = .3) { for (let i = 0; i < n; i++) { const a = R(0
 
 /* ---------- 現實走路 → 生怪：不走就不會有新的怪 ---------- */
 // 走越快越密集；坐車時就算有晃動也不生怪
+const pack = () => P.lv >= TUNE.foe.packAt[1] ? 3 : P.lv >= TUNE.foe.packAt[0] ? 2 : 1; // 一次出幾隻；平均每步出怪量不變
 let bank = 0, sim = null, simStep = 0, walk = null; const pace = new Pace(), alive = () => enemies.filter(e => e.st !== 'dead').length;
 function walked(n, meters = n * PACE.stride(pace.state(time).cadence)) {
   if (!running) return; pace.add(n, meters, time); const s = pace.state(time); if (s.mode !== 'car' && s.level && P.st !== 'dead') P.hp = Math.min(P.maxHp, P.hp + P.maxHp * sk('s_march') * n / 10); if (!live()) places.moved(meters, s.mode); if (s.mode === 'car' || !s.level) { bank = 0; return; }
-  if (world !== street) return; bank += n / s.level.perEnemy; while (bank >= 1) { if (alive() >= TUNE.maxEnemies) { bank = .9; break; } bank--; spawnEnemy(); }
+  if (world !== street) return; bank += n / s.level.perEnemy; const g = pack(); while (bank >= g) { if (alive() >= TUNE.maxEnemies) { bank = g - .1; break; } bank -= g; for (let i = 0; i < g; i++) spawnEnemy(); }
 }
 function setSim(s) { sim = s; pace.reset(); simStep = 0; if (s) { walk.stop(); walk.auto(true); $('steps').hidden = false; toast('模擬' + s.name); } $('simt').textContent = s ? '（模擬）' : ''; }
 function simulate(dt) { if (!sim) return; simStep += sim.cadence / 60 * dt; const n = Math.floor(simStep); simStep -= n; walked(n, sim.kmh / 3.6 * dt); }
 function paceHud() {
-  const s = pace.state(time), busy = world !== street; txt($('next'), busy ? '' : s.mode === 'car' ? '坐車中，不出怪' : s.mode === 'still' ? '沒有在走，不出怪' : `${s.level.name} ${s.kmh.toFixed(1)} 公里/時，再 ${Math.max(1, Math.ceil((1 - bank) * s.level.perEnemy))} 步出怪`); if (!busy) { if (live()) places.near(s.mode); else places.label(s.mode); }
+  const s = pace.state(time), busy = world !== street; txt($('next'), busy ? '' : s.mode === 'car' ? '坐車中，不出怪' : s.mode === 'still' ? '沒有在走，不出怪' : `${s.level.name} ${s.kmh.toFixed(1)} 公里/時，再 ${Math.max(1, Math.ceil((pack() - bank) * s.level.perEnemy))} 步出${pack() > 1 ? ` ${pack()} 隻` : ''}怪`); if (!busy) { if (live()) places.near(s.mode); else places.label(s.mode); }
 }
 // 切換地圖：平常在街道，打王和副本時進到草原
 function enterWorld(w, x, z) { for (const e of enemies) endWarn(e); enemies.length = 0; ghosts.length = shots.length = later.length = 0; world.root.visible = false; world = w; w.root.visible = true; w.enter(); renderer.shadowMap.needsUpdate = true; P.pos.set(x, 0, z); P.y = 0; if (P.st !== 'dead') { endSpin(); setSt('move'); } P.follow = false; look.x = x; look.z = z; if (!CALM && running) $('white').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }); }
@@ -225,7 +226,7 @@ function blast(x, z, dmg) { // 大招落地：劍行者和術行者共用
 }
 function updatePlayer(dt) {
   P.auto = input.auto && P.st !== 'dead'; if (P.auto) autoPlay(); P.t += dt; P.inv -= dt; P.aid -= dt; const cool = dt * (1 + (sk('m_calm') && !['still', 'car'].includes(pace.state(time).mode) ? sk('m_calm') : 0)); for (const k in P.cd) P.cd[k] -= cool; if (P.chain > 0) P.chain -= dt; const st = P.st, w = want(), press = input.press; let mx = 0, mz = 0;
-  if (P.st !== 'dead' && !enemies.some(e => e.aggro)) P.hp = Math.min(P.maxHp, P.hp + 14 * dt);
+  if (P.st !== 'dead' && !enemies.some(e => e.aggro)) P.hp = Math.min(P.maxHp, P.hp + P.maxHp * TUNE.foe.heal * dt);
   const act = can => { // 大招和位移技能可以打斷普通攻擊，其他的要等這一下打完
     if (P.st === 'dead') return true; const busy = st === 'ult' || (st === 'spin' && P.spin.flurry) || (st === 'cast' && P.cast.reach === 9); if (press.ult > 0 && ultId && !busy) { if (useSkill(ultId)) { press.ult = 0; return true; } }
     for (let i = 0; i < 3; i++) { const id = skillIds[i]; if (!(press['sk' + i] > 0) || !id || busy) continue; const move = id === 's_dash' || id === 't_blink'; if ((can || (move && st !== 'dash')) && useSkill(id)) { press['sk' + i] = 0; return true; } }
@@ -283,7 +284,7 @@ function autoPlay() { // 自動：先走出城門，再找最近的怪
 function updateEnemies(dt) {
   let attackers = enemies.filter(e => e.st === 'atk').length;
   for (let i = enemies.length - 1; i >= 0; i--) {
-    const e = enemies[i], K = e.K, dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 1; e.t += dt; e.at += dt; e.atkCd -= dt; e.seen -= dt; let sx = 0, sz = 0, mv = false;
+    const e = enemies[i], K = e.K, dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 1; e.t += dt; e.at += dt; e.atkCd -= dt; e.grit -= dt; e.seen -= dt; let sx = 0, sz = 0, mv = false;
     if (e.y > 0 || e.vy > 0) { e.vy -= 24 * dt; e.y += e.vy * dt; if (e.y <= 0) { e.y = 0; if (e.vy < -5) { dust(e.pos.x, e.pos.z, 4, 2.2); if (e.st === 'dead' && !e.fell) { e.fell = true; e.vy = 2.4; } else e.vy = 0; } else e.vy = 0; } }
     if (e.st !== 'dead') e.alpha = Math.min(1, e.alpha + dt * 2.5); if (e.slow > 0) e.slow -= dt; if (e.poison && e.st !== 'dead') poisonTick(e, dt);
     if (e.st === 'spawn') { if (e.t > .5) e.st = 'chase'; }
@@ -293,8 +294,8 @@ function updateEnemies(dt) {
       if (!e.aggro) { if ((e.wt -= dt) < 0) { e.wt = R(1.2, 3); const a = R(0, 6.283), go = Math.random() < .6; e.wx = go ? Math.sin(a) : 0; e.wz = go ? Math.cos(a) : 0; } if (e.wx || e.wz) { mv = true; e.yaw += angDiff(Math.atan2(e.wx, e.wz), e.yaw) * (1 - Math.exp(-6 * dt)); sx = e.wx * K.speed * .45 * hop; sz = e.wz * K.speed * .45 * hop; } }
       else { e.yaw += angDiff(Math.atan2(dx, dz), e.yaw) * (1 - Math.exp(-9 * dt)); if (d > reach) { mv = true; const s = K.speed * hop * (d < 4 && attackers >= 3 ? .4 : 1); sx = dx / d * s + dz / d * e.strafe * .5; sz = dz / d * s - dx / d * e.strafe * .5; } else if (e.atkCd <= 0 && attackers < 3) { attackers++; e.st = 'atk'; e.t = 0; e.done = false; const f = K.boss ? 1.4 : .9; e.ax = e.pos.x + Math.sin(e.yaw) * f; e.az = e.pos.z + Math.cos(e.yaw) * f; e.ar = K.boss ? 2.2 : 1.25; e.wind = K.boss ? .9 : .62; e.warn = fx.pl.add({ mode: WARN, x: e.ax, z: e.az, y: .06, size: e.ar, life: e.wind, color: 0xff4a36, gain: 1, alpha: .85 }); } }
     } else if (e.st === 'atk') {
-      if (!e.done && e.t >= e.wind) { e.done = true; e.warn = null; sfx.swing(.7); if (K.boss) { sfx.boom(); shake(.5); fx.pl.add({ mode: RING, x: e.ax, z: e.az, size: 3.2, life: .4, color: 0xffa070, gain: 1 }); dust(e.ax, e.az, 10, 5); } if (Math.hypot(P.pos.x - e.ax, P.pos.z - e.az) < e.ar + .15 && P.y < .8) hurtPlayer(Math.round(K.dmg * R(.85, 1.15) * (1 + (P.lv - 1) * .08)), e.pos.x, e.pos.z); } if (e.t > e.wind + .5) { e.st = 'chase'; e.atkCd = R(1.2, 2.8); }
-    } else if (e.st === 'hurt') { e.stun -= dt; if (e.stun <= 0 && e.y <= 0) { e.st = 'chase'; e.atkCd = Math.max(e.atkCd, R(.4, 1)); } }
+      if (!e.done && e.t >= e.wind) { e.done = true; e.warn = null; sfx.swing(.7); if (K.boss) { sfx.boom(); shake(.5); fx.pl.add({ mode: RING, x: e.ax, z: e.az, size: 3.2, life: .4, color: 0xffa070, gain: 1 }); dust(e.ax, e.az, 10, 5); } if (Math.hypot(P.pos.x - e.ax, P.pos.z - e.az) < e.ar + .15 && P.y < .8) hurtPlayer(Math.round(K.dmg * R(.85, 1.15) * (1 + (P.lv - 1) * TUNE.foe.dmgUp)), e.pos.x, e.pos.z); } if (e.t > e.wind + .5) { e.st = 'chase'; e.atkCd = R(...TUNE.foe.rest); }
+    } else if (e.st === 'hurt') { e.stun -= dt; if (e.stun <= 0 && e.y <= 0) { e.st = 'chase'; e.atkCd = Math.max(e.atkCd, R(.1, .4)); } }
     else if (e.st === 'dead') { if (e.t > .8) e.alpha = Math.max(0, 1 - (e.t - .8) / .5); if (e.t > 1.35) { enemies.splice(i, 1); continue; } }
     if (e.slow > 0) { sx *= .45; sz *= .45; }
     if (e.st !== 'dead' && d > 26 && !e.quest) { endWarn(e); enemies.splice(i, 1); continue; }
