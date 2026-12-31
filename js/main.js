@@ -43,16 +43,23 @@ const shake = v => trauma = Math.min(1, Math.max(trauma, v) + v * .15), stop = v
 const frameAt = (ms, t) => { t *= 1000; for (let i = 0; i < ms.length; i++) { if (t < ms[i]) return i; t -= ms[i]; } return ms.length - 1; }, sum = (ms, n = ms.length) => ms.slice(0, n).reduce((a, b) => a + b, 0) / 1000;
 
 /* ---------- 怪物 ---------- */
-// 怪物強度：路上照 TUNE.foe.road，副本和王另外算
-function tough(boss) {
-  const F = TUNE.foe, up = P.lv - 1; if (boss) return [1 + up * F.bossUp.hpUp, 1 + up * F.bossUp.dmgUp]; if (quest) return [F.spot.hp * (1 + up * F.spot.hpUp), F.spot.dmg * (1 + up * F.spot.dmgUp)];
-  const T = F.road, i = T.findIndex(r => r[0] > P.lv); if (i < 0) return T[T.length - 1].slice(1); const [a, b] = [T[i - 1], T[i]], k = (P.lv - a[0]) / (b[0] - a[0]); return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const ROAD = KINDS.filter(k => !k.boss), BOSS = KINDS.find(k => k.boss), TOP = Math.max(...ROAD.map(k => k.lv)), over = () => Math.max(0, P.lv - TOP); // over：角色超過最高等的怪幾級，怪就跟著升幾級
+// 遇到每種怪的機率（合計 1）：跟角色等級越接近越高，往兩邊遞減
+function odds(lv = P.lv) { const [a, b, m] = TUNE.foe.spread, s = Math.min(m, a + b * (lv - 1)), c = Math.min(lv, TOP), w = ROAD.map(k => Math.exp(-((k.lv - c) ** 2) / (2 * s * s))), n = w.reduce((x, y) => x + y, 0); return w.map(x => x / n); }
+// 只載入這個等級遇得到的怪（下一級的也先載好），手機比較省記憶體；沒載好的先不出
+const nearKinds = lv => ROAD.filter((k, i) => odds(lv)[i] > .002 || odds(lv + 1)[i] > .002).map(k => k.img), addBatch = n => batches[n] ??= new SpriteBatch(scene, n, 24, 2);
+const loadKinds = () => Promise.all(nearKinds(P.lv).filter(n => !batches[n]).map(n => loadSprites([n]).then(() => addBatch(n)))).catch(e => console.warn('怪物圖載入失敗', e));
+// 怪物強度 [體力, 傷害]：路上照怪物自己的等級，副本和王照角色等級
+function tough(K, lv) {
+  const F = TUNE.foe, up = P.lv - 1; if (K.boss) return [K.hp * (1 + up * F.bossUp.hpUp), K.dmg * (1 + up * F.bossUp.dmgUp)]; if (quest) return [K.hp * F.spot.hp * (1 + up * F.spot.hpUp), K.dmg * F.spot.dmg * (1 + up * F.spot.dmgUp)];
+  const T = F.road, i = T.findIndex(r => r[0] > lv); if (i < 0) return [K.hp * T.at(-1)[1], K.dmg * T.at(-1)[2]]; const [a, b] = [T[i - 1], T[i]], k = (lv - a[0]) / (b[0] - a[0]); return [K.hp * (a[1] + (b[1] - a[1]) * k), K.dmg * (a[2] + (b[2] - a[2]) * k)];
 }
+function pickKind() { const w = odds().map((x, i) => batches[ROAD[i].img] ? x : 0), n = w.reduce((a, b) => a + b, 0); let r = Math.random() * n, i = 0; while (i < w.length - 1 && (r -= w[i]) > 0) i++; return n ? ROAD[i] : null; }
 function spawnEnemy(boss = false) { // 王不會隨機出現，留給「走到定點」觸發
-  const st = world === street, px = st ? P.pos.x : clamp(P.pos.x, -9, 9), pz = st ? P.pos.z : Math.max(P.pos.z, 12); let k = 3, x, z, t = 0; if (!boss) { const W = KINDS.map(q => quest || P.lv >= q.from ? q.w : 0); let n = R(0, W.reduce((a, b) => a + b, 0)); k = 0; while ((n -= W[k]) > 0) k++; }
-  const K = KINDS[k]; do { const a = R(0, 6.283), r = st ? R(3.5, 8.5) : R(5, 11); x = px + Math.cos(a) * r; z = pz + Math.sin(a) * r; } while (++t < 40 && !world.canSpawn(x, z, K.r + .2));
-  if (t >= 40) return null; const [hpK, dmgK] = tough(boss), hp = K.hp * hpK;
-  enemies.push({ k, K, hp, maxHp: hp, pos: new THREE.Vector3(x, 0, z), vel: new THREE.Vector3(), y: 0, vy: 0, yaw: R(0, 6.283), st: 'spawn', t: 0, at: R(0, 1), stun: 0, flash: 0, sq: 0, r: K.r, atkCd: R(.2, .9), strafe: R(-1, 1), warn: null, aggro: !!K.boss, wt: 0, wx: 0, wz: 0, alpha: 0, fell: false, seen: 0, slow: 0, poison: null, grit: 0, lost: 0, dmg: K.dmg * dmgK });
+  const st = world === street, px = st ? P.pos.x : clamp(P.pos.x, -9, 9), pz = st ? P.pos.z : Math.max(P.pos.z, 12), K = boss ? BOSS : pickKind(); let x, z, t = 0; if (!K) return null;
+  do { const a = R(0, 6.283), r = st ? R(3.5, 8.5) : R(5, 11); x = px + Math.cos(a) * r; z = pz + Math.sin(a) * r; } while (++t < 40 && !world.canSpawn(x, z, K.r + .2));
+  if (t >= 40) return null; const lv = boss ? P.lv : K.lv + over(), [hp, dmg] = tough(K, lv);
+  enemies.push({ K, lv, hp, maxHp: hp, pos: new THREE.Vector3(x, 0, z), vel: new THREE.Vector3(), y: 0, vy: 0, yaw: R(0, 6.283), st: 'spawn', t: 0, at: R(0, 1), stun: 0, flash: 0, sq: 0, r: K.r, atkCd: R(.2, .9), strafe: R(-1, 1), warn: null, aggro: !!K.boss, wt: 0, wx: 0, wz: 0, alpha: 0, fell: false, seen: 0, slow: 0, poison: null, grit: 0, lost: 0, dmg });
   { fx.pl.add({ mode: CIRCLE, x, z, size: 1.3 * (K.boss ? 1.8 : 1), life: .9, color: K.boss ? 0xff5a4a : 0xb58cff, gain: 1.1 }); if (K.boss) { sfx.spawn(); } } return enemies[enemies.length - 1];
 }
 function hitFx(x, y, z, dx, dz, heavy, crit, col = [1, .95, .7]) {
@@ -76,9 +83,9 @@ function poisonTick(e, dt) { const p = e.poison; p.t -= dt; if ((p.n -= dt) <= 0
 function killEnemy(e, dx, dz, o) {
   endWarn(e); e.st = 'dead'; e.t = 0; kills++; if (e.K.bone) sfx.bone(); else sfx.pop(); const w = e.K.boss ? .4 : 1; e.vel.x = dx * Math.max(o.knock * 1.3, 6) * w; e.vel.z = dz * Math.max(o.knock * 1.3, 6) * w; e.vy = Math.max(o.pop || 0, 3.5) * w; e.yaw = Math.atan2(-dx, -dz);
   for (let i = 0; i < 6; i++) fx.p.add({ x: e.pos.x, y: .6, z: e.pos.z, vx: R(-2, 2), vz: R(-2, 2), vy: R(1, 4), drag: 2, g: -1.5, s0: .13, s1: .05, t: -R(.2, .5), life: R(.5, 1), type: GLOW, r: 1, gr: .95, b: .6 });
-  if (e.K.boss) { stop(.2); slowT = .5; shake(.8); P.sp = 100; } gainExp(e.K.exp); gainJob(JOB_EXP.kill + (e.K.boss ? JOB_EXP.boss : 0)); questKill(e);
+  if (e.K.boss) { stop(.2); slowT = .5; shake(.8); P.sp = 100; } gainExp(expOf(e)); gainJob(JOB_EXP.kill + (e.K.boss ? JOB_EXP.boss : 0)); questKill(e);
 }
-const need = TUNE.need;
+const need = TUNE.need, expOf = e => { const [k, a, b] = TUNE.foe.expDiff; return e.K.boss ? e.K.exp : Math.round(e.K.exp * clamp(1 + k * (e.lv - P.lv), a, b)); };
 /* ---------- 職業和技能（規則在 jobs.js） ---------- */
 let hero = J.fresh(), page = null; const sk = id => J.value(hero, id), job = () => JOBS[hero.job];
 const MASTER = { sword: 's_master', thief: null, mage: 'm_master' }, BODY = { sword: 's_body' };
@@ -87,7 +94,9 @@ const critUp = () => hero.job === 'thief' && ['walk', 'run'].includes(pace.state
 function refresh(full) { // 等級、職業或被動技能改變後，重算攻擊和體力
   const old = P.maxHp; P.atk = 1 + TUNE.atk * (P.lv - 1); P.maxHp = Math.round((TUNE.hp + TUNE.hpUp * (P.lv - 1)) * (job().hp || 1) * (1 + sk('n_body') + (BODY[hero.job] ? sk(BODY[hero.job]) : 0))); if (full) P.hp = P.maxHp; else P.hp = clamp(P.hp / old * P.maxHp, P.st === 'dead' ? 0 : 1, P.maxHp);
 }
-const saveHero = () => save({ lv: P.lv, exp: P.exp, ...hero });
+let real = null; // 試玩別的角色等級時，記住原本的等級和經驗；存檔只存原本的
+const saveHero = () => save({ ...(real || { lv: P.lv, exp: P.exp }), ...hero });
+function testLv(lv) { if (quest || homeT > 0) return toast('先打完現在這一場'); if (lv) real ??= { lv: P.lv, exp: P.exp }; else if (!real) return toast('現在就是原本的等級'); P.lv = lv || real.lv; P.exp = lv ? 0 : real.exp; if (!lv) real = null; for (const e of enemies) endWarn(e); enemies.length = 0; refresh(true); loadKinds(); toast(lv ? `試玩 Lv ${lv}，不會存檔` : `回到 Lv ${P.lv}`); }
 function gainJob(n) {
   const up = J.addExp(hero, n); if (!up) return; saveHero(); toast(J.ready(hero) ? '可以轉職了！走到「特殊事件」定點' : `${job().name} 職業 ${hero.prog[hero.job].lv} 級，技能點 +${up}`); page?.mark(); page?.draw(); buttons(); sfx.ready();
   fx.pl.add({ mode: CIRCLE, x: P.pos.x, z: P.pos.z, size: 1.9, life: 1.2, color: 0xc79aff, gain: 1, follow: P.pos });
@@ -111,7 +120,7 @@ function buttons() { // 按鈕跟著職業換圖示；還沒學的不顯示
   const u = $('ult'); u.hidden = !ultId || !sk(ultId); if (ultId && u._id !== ultId) { u._id = ultId; drawIcon(u.querySelector('canvas'), SKILLS[ultId].icon); u.setAttribute('aria-label', '大招：' + SKILLS[ultId].name); }
 }
 function gainExp(n) {
-  P.exp += n; if (P.exp < need(P.lv)) return saveHero(); while (P.exp >= need(P.lv)) { P.exp -= need(P.lv); P.lv++; } refresh(true); saveHero(); toast(`升級了！ Lv ${P.lv}`); levelFx();
+  P.exp += n; if (P.exp < need(P.lv)) return saveHero(); while (P.exp >= need(P.lv)) { P.exp -= need(P.lv); P.lv++; } loadKinds(); refresh(true); saveHero(); toast(`升級了！ Lv ${P.lv}`); levelFx();
 }
 function levelFx() {
   sfx.level();
@@ -340,7 +349,7 @@ function drawSprites() {
   doll.begin(); for (const k in batches) batches[k].begin(); let n = 0; const blob = (x, z, s, y) => { if (n >= 40) return; s *= Math.max(.35, 1 - y * .18); blobs.setMatrixAt(n++, M.makeScale(s, 1, s).setPosition(x, .035, z)); }; pickFrame();
   for (const g of ghosts) doll.put(g.a, dirOf(g.yaw, camYaw), g.i, g.x, g.y, g.z, { bias: -.25, tint: [.45, .75, 1], tk: .75, alpha: .62 - g.t * 2 });
   const blink = P.inv > .4 && P.st === 'move' && P.inv < 2.6 && !(time * 12 & 1); doll.put(P.anim, dirOf(P.yaw, camYaw), P.f, P.pos.x, P.y, P.pos.z, { flash: P.flash, alpha: blink ? .5 : 1, bias: P.st === 'dead' ? 1.2 : 0 }); blob(P.pos.x, P.pos.z, 1.02, P.y); nums.bars.length = 0; if (running && P.st !== 'dead') nums.bars.push({ x: P.pos.x, y: P.y, z: P.pos.z, dy: 12, w: 46, v: P.hp / P.maxHp, v2: P.sp / 100, c: P.hp / P.maxHp < .3 ? '#ff5a48' : '#4fdc58' });
-  for (const e of enemies) { const jit = hitstop > 0 && e.flash > .6 ? Math.sin(time * 130 + e.pos.z) * .06 : 0; batches[e.K.img].put(`${e.a || 'idle'}/${dirOf(e.yaw, camYaw)}/${e.f || 0}`, e.pos.x + jit, e.y, e.pos.z, { flash: e.flash * .9, alpha: e.alpha, bias: e.st === 'dead' ? 1.2 : 0, sq: Math.sin(e.sq * Math.PI) * .16, tint: e.slow > 0 ? [.45, .8, 1] : [.45, 1, .35], tk: e.slow > 0 ? .4 : e.poison ? .35 : 0 }); if (e.alpha > .5) blob(e.pos.x, e.pos.z, e.r * 1.75, e.y); if (e.st !== 'dead' && (e.seen > 0 || e.K.boss)) nums.bars.push({ x: e.pos.x, y: 0, z: e.pos.z, dy: 9, w: e.K.boss ? 74 : 36, v: e.hp / e.maxHp, c: '#ff6a4a' }); }
+  for (const e of enemies) { const jit = hitstop > 0 && e.flash > .6 ? Math.sin(time * 130 + e.pos.z) * .06 : 0; batches[e.K.img].put(`${e.a || 'idle'}/${dirOf(e.yaw, camYaw)}/${e.f || 0}`, e.pos.x + jit, e.y, e.pos.z, { flash: e.flash * .9, alpha: e.alpha, bias: e.st === 'dead' ? 1.2 : 0, sq: Math.sin(e.sq * Math.PI) * .16, tint: e.slow > 0 ? [.45, .8, 1] : [.45, 1, .35], tk: e.slow > 0 ? .4 : e.poison ? .35 : 0 }); if (e.alpha > .5) blob(e.pos.x, e.pos.z, e.r * 1.75, e.y); if (e.st !== 'dead' && (e.seen > 0 || e.K.boss)) nums.bars.push({ x: e.pos.x, y: 0, z: e.pos.z, dy: 9, w: e.K.boss ? 74 : 36, v: e.hp / e.maxHp, c: '#ff6a4a', t: `Lv${e.lv} ${e.K.name}`, tc: e.lv - P.lv > 3 ? '#ffb09a' : P.lv - e.lv > 3 ? '#c9d2e4' : '#ffffff' }); }
   blobs.count = n; blobs.instanceMatrix.needsUpdate = true; doll.end(); for (const k in batches) batches[k].end();
 }
 function step(rdt) {
@@ -361,20 +370,21 @@ function frame(t) {
 
 /* ---------- 開始 ---------- */
 async function boot() {
-  const old = load(); hero = J.restore(old); resize(); initInput(); drawIcon($('atk').querySelector('canvas'), 'atk'); const barI = $('go').firstElementChild, label = $('go').lastElementChild; await loadSprites([...KINDS.map(k => k.img), ...Object.values(job().layers)], k => barI.style.transform = `scaleX(${k * .8})`); await new Promise(r => setTimeout(r, 20)); town = buildTown(scene); street = buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter();
+  const old = load(); hero = J.restore(old); resize(); initInput(); drawIcon($('atk').querySelector('canvas'), 'atk'); const barI = $('go').firstElementChild, label = $('go').lastElementChild; await loadSprites([BOSS.img, ...nearKinds(clamp(old.lv | 0, 1, 99)), ...Object.values(job().layers)], k => barI.style.transform = `scaleX(${k * .8})`); await new Promise(r => setTimeout(r, 20)); town = buildTown(scene); street = buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter();
   const bc = document.createElement('canvas'); bc.width = bc.height = 24; const bg = bc.getContext('2d'); for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { const q = Math.hypot(x - 11.5, y - 11.5) / 12; if (q < 1) { bg.fillStyle = q < .72 ? '#140e2873' : '#140e2840'; bg.fillRect(x, y, 1, 1); } } const bt = new THREE.CanvasTexture(bc); bt.magFilter = THREE.NearestFilter;
   blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false }), 40); blobs.frustumCulled = false; blobs.renderOrder = 1; scene.add(blobs);
-  fx = { p: new Particles(scene), pl: new Planes(scene, 34), sp: new Spikes(scene) }; batches = Object.fromEntries(KINDS.map(k => [k.img, new SpriteBatch(scene, k.img, 24, 2)]));
+  fx = { p: new Particles(scene), pl: new Planes(scene, 34), sp: new Spikes(scene) }; batches = {}; for (const n of [BOSS.img, ...nearKinds(clamp(old.lv | 0, 1, 99))]) addBatch(n);
   P = { pos: new THREE.Vector3(street.nav.pos.x, 0, street.nav.pos.z), autoV: 1, follow: false, vel: new THREE.Vector3(), yaw: .45, y: 0, lv: 1, exp: 0, atk: 1, hp: TUNE.hp, maxHp: TUNE.hp, sp: 40, st: 'move', t: 0, step: 0, chain: 0, inv: 0, flash: 0, cd: {}, aid: 0, hits: new Set(), dust: 0, walk: 0, anim: 'idle', f: 0, lx: 0, lz: 0 };
   P.lv = clamp(old.lv | 0, 1, 99); P.exp = clamp(+old.exp || 0, 0, need(P.lv) - 1); dress(); refresh(true);
   $('ver').textContent = '版本 ' + VERSION; walk = initSteps(toast, input, n => walked(n), () => { setSim(null); gps.start(); }, () => { gps.stop(); pace.reset(); }, HAS_GPS); places = initPlaces({ toast, getNav: () => street.nav, maps: MAPS, busy: () => !!quest || homeT > 0, onArrive: arrive, isWalking: () => walk.isOn() || !!sim, setSim, getSim: () => sim, onJump: goHome }); look.set(P.pos.x, 1, P.pos.z); zoom = zoomT = .8;
   page = initSkills({ hero: () => hero, portrait, onChange: changeJob, onLearn: id => { if (!J.learn(hero, id)) return; refresh(); saveHero(); buttons(); page.mark(); sfx.ready(); }, onReset: () => { for (const j of J.active(hero)) J.reset(hero, j); refresh(); saveHero(); buttons(); page.mark(); } }); page.mark();
   places.addTest('職業測試', '會直接改你的進度', [...Object.entries(JOBS).map(([j, o]) => [o.tag, () => testJob(j)]), ['職業 +1 級', () => testLevel(1)], ['職業滿級', () => testLevel(99)]]);
+  places.addTest('角色等級試玩', '看不同等級會遇到什麼怪，不會存檔', [...[1, 10, 20, 25, 30, 40].map(n => [n + ' 級', () => testLv(n)]), ['回到原本', () => testLv(0)]]);
   // 先畫一次所有特效並產生陰影，避免第一次放招時卡頓；陰影是固定的，之後不再重算
   const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } }); step(.016); for (const o of hid) o.visible = false; renderer.shadowMap.needsUpdate = true; renderer.shadowMap.autoUpdate = false; label.textContent = '點一下開始'; barI.style.transform = 'scaleX(1)';
   const go = () => { if (running) return; initAudio(); running = true; zoomT = 1; document.body.classList.remove('wait'); $('start').style.opacity = 0; $('start').style.pointerEvents = 'none'; setTimeout(() => $('start').remove(), 450); }; $('start').addEventListener('click', go);
   $('auto').addEventListener('click', () => { input.auto = !input.auto; $('auto').setAttribute('aria-pressed', input.auto); }); let snd = true; $('snd').addEventListener('click', () => { snd = !snd; setSound(snd); $('snd').setAttribute('aria-pressed', snd); }); $('north').addEventListener('click', () => { camT = Math.round(camYaw / 6.2832) * 6.2832; input.zoom = 1; });
   document.addEventListener('visibilitychange', () => suspend(document.hidden)); addEventListener('pointerdown', () => running && initAudio());
-  self.game = { J, get hero() { return hero; }, testJob, testLevel, useSkill, changeJob, refresh, buttons, arrive, step, walked, setSim, pace, gps, loadMap, get street() { return street; }, where: () => world === street ? 'street' : 'town', quest: () => quest, spawnEnemy, P, enemies, input, TUNE, renderer, world, go, turn: a => { camT = camYaw = a; }, info: () => ({ fps: Math.round(fps), quality, kills, combo, st: P.st, hp: P.hp, lv: P.lv, x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), n: enemies.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, town: world.tris, pace: pace.state(time).mode }) }; requestAnimationFrame(frame);
+  self.game = { J, get hero() { return hero; }, testJob, testLevel, useSkill, changeJob, refresh, buttons, arrive, step, walked, setSim, pace, gps, loadMap, get street() { return street; }, where: () => world === street ? 'street' : 'town', quest: () => quest, spawnEnemy, odds, testLv, loadKinds, tough, ROAD, batches: () => Object.keys(batches), P, enemies, input, TUNE, renderer, world, go, turn: a => { camT = camYaw = a; }, info: () => ({ fps: Math.round(fps), quality, kills, combo, st: P.st, hp: P.hp, lv: P.lv, x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), n: enemies.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, town: world.tris, pace: pace.state(time).mode }) }; requestAnimationFrame(frame);
 }
 boot().catch(e => { console.error(e); $('go').lastElementChild.textContent = '載入失敗：' + e.message; });

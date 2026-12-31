@@ -1,4 +1,4 @@
-# 技術說明（對應版本 2026-12-31 c）
+# 技術說明（對應版本 2026-12-31 d）
 
 純網頁遊戲：Three.js 0.188.0＋ES modules，沒有打包步驟，不需要 `npm install`（Three.js 已放在 `vendor/`）。
 下面的路徑以儲存庫最上層為準。開發電腦上，這些檔案放在 `public/` 底下，工具兩種排法都認得。
@@ -60,9 +60,11 @@
 | 跑步 | 7 公里以上 | 4 |
 
 - 時速低於 0.8 公里算停下。場上最多 13 隻。角色 10 級起一次出 2 隻、25 級起一次出 3 隻，步數也跟著乘 2、乘 3，平均怪量不變。
-- 強度：路上看 `TUNE.foe.road` 表，副本用 `spot`，王用 `bossUp`，都跟角色等級走。副本和王的怪被地形擋住 8 秒會移到主角旁邊。
+- 強度：路上看 `TUNE.foe.road` 表，照怪物自己的等級；副本用 `spot`、王用 `bossUp`，照角色等級。副本和王的怪被地形擋住 8 秒會移到主角旁邊。
 - 金帽菇角色 3 級起、小骷髏 7 級起才在路上出現；副本不限。
-- 出現比重：芽芽凍 5、金帽菇 4、小骷髏 3。骷髏隊長是王，只在定點出現。
+- 遇到哪種怪：`main.js` 的 `odds()`，以角色等級為中心的常態分布，寬度看 `TUNE.foe.spread`；怪物等級在 `KINDS` 的 `lv`。`game.odds(25)` 可以看 25 級的機率。骷髏隊長是王，只在定點出現。
+- 怪物圖只載入目前和下一級遇得到的（機率 0.2% 以上），升級時補載；還沒載好的怪不會出現。
+- 加新怪：在 `tools/monsters.js` 加造型 → 用 `bake2.html?only=名字` 產圖 → `pack-sprites` → 在 `KINDS` 加一行。
 - 計步要連續 4 步才開始算（會補算），避免拿起手機也被算。
 - 有 GPS 時，速度取「GPS」和「步數估計」中較大的。沒有動作感應時，用 GPS 移動距離每 0.7 公尺換算一步，這些步數不計入畫面上的總步數。
 
@@ -89,7 +91,7 @@
 
 1. 在儲存庫最上層執行 `node tools/strip-glb.mjs`，從 `assets-src/` 產生 `assets-src/stripped/`（只需一次）。
 2. 執行 `node tools/bake-server.mjs`。
-3. 用瀏覽器開 http://localhost:5174/tools/bake2.html ，等到顯示「完成」，約一分鐘，分頁要保持在前景。只做一部分可加 `?only=hero,novice,thief,mage,slime,shroom,skel,captain` 中的幾個。**會直接覆蓋 `sprites/`，手修過的圖要先備份。**
+3. 用瀏覽器開 http://localhost:5174/tools/bake2.html ，等到顯示「完成」，約一分鐘，分頁要保持在前景。只做一部分可加 `?only=hero,novice,thief,mage,slime,shroom,skel,captain`，或 `tools/monsters.js` 裡的名字（例如 `bee,wolf`）。**會直接覆蓋 `sprites/`，手修過的圖要先備份。**
 4. 執行 `node tools/pack-sprites.mjs`，更新 `js/sprite-data.js`。
 5. 檢查：http://localhost:5174/tools/sheet.html?who=hero&anims=idle,atk1
 
@@ -131,4 +133,4 @@
 - 依 iPhone 實測結果調整計步、GPS 和定點距離。
 - 主角圖是否換成更精細的版本，尚未決定。
 - 正式 iPhone App：需要 Apple 開發者帳號（每年 99 美元），尚未決定。
-- 二轉、弓手、裝備、換裝、商店、任務等系統都還沒做；目前有四個職業、三種怪和一個王。
+- 二轉、弓手、裝備、換裝、商店、任務等系統都還沒做；目前有四個職業、15 種怪和一個王。
