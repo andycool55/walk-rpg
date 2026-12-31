@@ -1,7 +1,7 @@
 // 音效全部即時合成，不需要音檔
 let ctx, out, noiseBuf, on = true;
 export function initAudio() {
-  if (ctx) { ctx.resume(); return; }
+  if (ctx) { if (!resting) ctx.resume(); return; }
   const C = self.AudioContext || self.webkitAudioContext; if (!C) return;
   ctx = new C(); ctx.resume();
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 6; comp.attack.value = .002; comp.release.value = .12;
@@ -9,9 +9,11 @@ export function initAudio() {
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 }
 export const setSound = v => { on = v; if (out) out.gain.value = v ? .7 : 0; };
-export const suspend = v => { if (ctx) v ? ctx.suspend() : ctx.resume(); };
+let quiet = false, idle = 0; export const hush = v => { quiet = v; }; // 省電畫面只留升級和到定點的提示音
+const rest = () => { clearTimeout(idle); idle = setTimeout(() => { if (ctx?.state === 'running') { ctx.suspend(); resting = true; } }, 4000); }; let resting = false; // 4 秒沒有聲音就讓音效休息，下次要播時再叫醒
+export const suspend = v => { if (!ctx) return; clearTimeout(idle); resting = !v; if (v) ctx.suspend(); }; // 回到畫面時不急著叫醒，要播才醒
 const last = {};
-const gate = (k, ms) => { if (!ctx || !on || ctx.state !== 'running') return false; const t = performance.now(); if (t - (last[k] || 0) < ms) return false; last[k] = t; return true; };
+const gate = (k, ms) => { if (!ctx || !on || (quiet && k !== 'lv' && k !== 'rd')) return false; if (resting) { resting = false; ctx.resume(); } else if (ctx.state !== 'running') return false; rest(); const t = performance.now(); if (t - (last[k] || 0) < ms) return false; last[k] = t; return true; };
 function env(v, a, d) { const g = ctx.createGain(), t = ctx.currentTime; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); g.connect(out); return g; }
 function noise(type, f0, f1, q, v, a, d) {
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), t = ctx.currentTime; s.buffer = noiseBuf; f.type = type; f.Q.value = q;
