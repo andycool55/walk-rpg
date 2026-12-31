@@ -1,6 +1,7 @@
 // 怪物：把動作輸出成 8 方向點陣圖（縮小、限色、描邊，存成 PNG）。四個職業的角色圖在 bake-hero.js。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { monsters } from './monsters.js';
 
 const CELL = 224, SS = 4, PPU = 54, AX = 112, AY = 164, PITCH = 30 * Math.PI / 180; // 每公尺 54 像素，腳底錨點 (112,164)
 const log = t => document.getElementById('log').textContent = t, V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -108,9 +109,9 @@ async function bakeSkeleton(file, name, scale, boss) {
 }
 function eyes(d, at, col, big) { for (const s of [-1, 1]) { const p = at(s), view = cam.getWorldDirection(V(0, 0, 0)).negate(); if (p.n.dot(view) < .28) continue; const [x, y] = proj(p.p); const h = 4, w = 2; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (w < 3 || (j && j < h - 1) || i === 1) put(d, x + i, y + j - 2, col); put(d, x + (w > 2 ? 1 : 0), y - 1, 'ffffff'); } if (big > 1) { const m = at(0); if (m.n.dot(cam.getWorldDirection(V(0, 0, 0)).negate()) > .4) { const [x, y] = proj(m.p); for (const [i, j] of [[-2, 2], [-1, 3], [0, 3], [1, 3], [2, 2]]) put(d, x + 1 + i, y + j, col); } } }
 async function bakeCritter(name, build) {
-  const { root, pose, at, eye, big } = build(), S = new Sheet(name, 36); root.scale.setScalar(.8); scene.add(root);
+  const { root, pose, at, eye, big, scale = .8 } = build(), S = new Sheet(name, 36); root.scale.setScalar(scale); scene.add(root);
   const A = { idle: { n: 6, loop: true }, move: { n: 8, loop: true }, atk: { n: 6, hit: 3 }, hurt: { n: 2 }, dead: { n: 5 } };
-  for (const [n, a] of Object.entries(A)) { log(name + ' ' + n); S.meta.anims[n] = a; for (let i = 0; i < a.n; i++) { pose(n, i / a.n, i); root.updateMatrixWorld(true); for (let d = 0; d < 8; d++) { setDir(d); const o = outline(shot(), .45); if (!(n === 'dead' && i > 2)) eyes(o, at, n === 'hurt' || n === 'dead' ? '7a1f2b' : eye, big); S.add(`${n}/${d}/${i}`, o); } } await new Promise(r => setTimeout(r)); }
+  for (const [n, a] of Object.entries(A)) { log(name + ' ' + n); S.meta.anims[n] = a; for (let i = 0; i < a.n; i++) { pose(n, i / a.n, i); root.updateMatrixWorld(true); for (let d = 0; d < 8; d++) { setDir(d); const o = outline(shot(), .45); if (eye && !(n === 'dead' && i > 2)) eyes(o, at, n === 'hurt' || n === 'dead' ? '7a1f2b' : eye, big); S.add(`${n}/${d}/${i}`, o); } } await new Promise(r => setTimeout(r)); }
   scene.remove(root); return S.save();
 }
 const mesh = (g, c, p, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(tag(g), c.isMaterial ? c : toon({ color: c })); m.position.set(x, y, z); m.frustumCulled = false; p.add(m); return m; };
@@ -128,8 +129,9 @@ const shroom = () => { // 金帽菇（原創）
 };
 
 try {
-  const out = []; const only = new URLSearchParams(location.search).get('only') || 'slime,shroom,skel,captain';
+  const MON = monsters({ paint, tag, lathe }), out = []; const only = (new URLSearchParams(location.search).get('only') || ['slime,shroom,skel,captain', ...Object.keys(MON)].join()).split(',');
   if (only.includes('slime')) out.push(await bakeCritter('slime', slime)); if (only.includes('shroom')) out.push(await bakeCritter('shroom', shroom));
   if (only.includes('skel')) out.push(await bakeSkeleton('Skeleton_Minion', 'skeleton', .95)); if (only.includes('captain')) out.push(await bakeSkeleton('Skeleton_Warrior', 'captain', 1.3, true));
+  for (const k in MON) if (only.includes(k)) out.push(await bakeCritter(k, MON[k]));
   log('完成：' + out.join('　'));
 } catch (e) { log('錯誤：' + e.message); console.error(e); }
