@@ -190,6 +190,7 @@
 | `app/` | iPhone app 的外殼，把這個遊戲包進去；看 [app/README.md](app/README.md) |
 | `.github/workflows/iphone-app.yml` | 用雲端 Mac 編譯 app，並在模擬 iPhone 上試玩 |
 | `js/power.js` | 每秒畫幾格、省電畫面 |
+| `js/ground-bake.js` | 街道地面先畫成小方塊存起來重複用，省掉約三分之二的繪圖。改了地面或光線的畫法會自動套用；如果遊戲中途會變（例如日夜），變的時候要呼叫 `street.bake.reset()` |
 | `js/ground-paint.js`、`js/ground-worker.js` | 地面和石頭的畫法；草原的大地面進遊戲後才在背景畫，開遊戲時不用等 |
 | `vendor/`、`licenses/` | Three.js（MIT；遊戲讀壓縮過的 `three.min.js`，產圖工具讀原始檔）和 KayKit（CC0）授權 |
 
