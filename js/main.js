@@ -114,6 +114,7 @@ let real = null; // 試玩別的角色等級時，記住原本的等級、經驗
 const saveHero = () => save({ lv: (real || P).lv, exp: (real || P).exp, ...hero, ...G.pack(real?.gear || gear) });
 function testLv(lv) { if (quest || homeT > 0) return toast('先打完現在這一場'); if (lv) real ??= { lv: P.lv, exp: P.exp, gear }; else if (!real) return toast('現在就是原本的等級'); P.lv = lv || real.lv; P.exp = lv ? 0 : real.exp; gear = lv ? G.fresh(hero.job, lv, true) : real.gear; if (!lv) { real = null; fit(); saveHero(); } for (const e of enemies) endWarn(e); enemies.length = 0; refresh(true); bagPage.draw(); loadKinds(); toast(lv ? `試玩 Lv ${lv}，穿當時的裝備，不會存檔` : `回到 Lv ${P.lv}`); }
 function gainJob(n) {
+  if (real) return; // 試玩等級時不動真的職業進度
   const up = J.addExp(hero, n); if (!up) return; saveHero(); J.ready(hero) ? toast('可以轉職了！', '走到「特殊事件」定點，選劍士、盜賊或法師') : toast(`${job().name} 職業 ${hero.prog[hero.job].lv} 級，技能點 +${up}`); page?.mark(); page?.draw(); buttons(); sfx.ready();
   fx.pl.add({ mode: CIRCLE, x: P.pos.x, z: P.pos.z, size: 1.9, life: 1.2, color: 0xc79aff, gain: 1, follow: P.pos });
 }
@@ -143,7 +144,7 @@ function buttons() { // 按鈕跟著職業換圖示；還沒學的不顯示
   const u = $('ult'); u.hidden = !ultId || !sk(ultId); if (ultId && u._id !== ultId) { u._id = ultId; drawIcon(u.querySelector('canvas'), SKILLS[ultId].icon); u.setAttribute('aria-label', '大招：' + SKILLS[ultId].name); }
 }
 function gainExp(n) {
-  P.exp += n; if (P.exp < need(P.lv)) return saveHero(); const lv0 = P.lv; while (P.exp >= need(P.lv)) { P.exp -= need(P.lv); P.lv++; } loadKinds(); refresh(true); saveHero(); toast(`升級了！ Lv ${P.lv}`, news(lv0)); levelFx();
+  P.exp += n; if (P.lv >= TUNE.maxLv) P.exp = Math.min(P.exp, need(P.lv) - 1); if (P.exp < need(P.lv)) return saveHero(); const lv0 = P.lv; while (P.lv < TUNE.maxLv && P.exp >= need(P.lv)) { P.exp -= need(P.lv); P.lv++; } loadKinds(); refresh(true); saveHero(); toast(`升級了！ Lv ${P.lv}`, news(lv0)); levelFx();
 }
 function news(lv0) { // 升級帶來什麼：數值、新裝備、新怪
   const n = P.lv - lv0, s = G.setAt(P.lv), a = odds(lv0), k = ROAD.filter((K, i) => a[i] < .06 && odds()[i] >= .06); return [`攻擊 +${Math.round(TUNE.atk * 100 * n)}、體力 +${TUNE.hpUp * n}`, s.lv > lv0 ? `可以穿${s.name}裝備了` : '', k.length ? `開始遇到${k.map(K => K.name).join('、')}` : ''].filter(Boolean).join('，');
@@ -167,7 +168,7 @@ function walked(n, meters = n * PACE.stride(pace.state(time).cadence)) {
 function setSim(s) { if (!s && sim) endTrip(); sim = s; pace.reset(); simStep = 0; if (s) { walk.stop(); startTrip(true); walk.auto(true); $('steps').hidden = false; toast('模擬' + s.name); } $('simt').textContent = s ? '（模擬）' : ''; }
 function simulate(dt) { if (!sim) return; simStep += sim.cadence / 60 * dt; const n = Math.floor(simStep); simStep -= n; walked(n, sim.kmh / 3.6 * dt); }
 function paceHud() {
-  const s = pace.state(time), busy = world !== street; txt($('next'), busy ? '' : s.mode === 'car' ? '坐車中，不出怪' : P.tired ? '沒體力，休息一下，先不出怪' : s.mode === 'still' ? '沒有在走，不出怪' : `${s.level.name} ${s.kmh.toFixed(1)} 公里/時，再 ${Math.max(1, Math.ceil((pack() - bank) * s.level.perEnemy / (stash > 0 ? 2 : 1)))} 步出${pack() > 1 ? ` ${pack()} 隻` : ''}怪`); if (!busy) { if (live()) places.near(s.mode); else places.label(s.mode); }
+  const s = pace.state(time), busy = world !== street; txt($('next'), busy ? '' : s.mode === 'car' ? (s.kmh < .8 ? '停下來了，下車走幾步才出怪' : '坐車中，不出怪') : P.tired ? '沒體力，休息一下，先不出怪' : s.mode === 'still' ? '沒有在走，不出怪' : `${s.level.name} ${s.kmh.toFixed(1)} 公里/時，再 ${Math.max(1, Math.ceil((pack() - bank) * s.level.perEnemy / (stash > 0 ? 2 : 1)))} 步出${pack() > 1 ? ` ${pack()} 隻` : ''}怪`); if (!busy) { if (live()) places.near(s.mode); else places.label(s.mode); }
 }
 /* ---------- 目標：任務、每日、成就（規則在 goals.js） ---------- */
 let feat = null, goalPage = null, showResult = null, feated = '', checkT = 0, trip = null, tripWait = null; // trip = 這一趟走路，結束時結算
@@ -184,7 +185,7 @@ function checkGoals(first) { // 有完成的就發獎勵；試玩等級和打王
 }
 function startTrip(isSim) { if (trip) endTrip(); trip = { sim: isSim, steps: 0, meters: 0, t: time, kills, combo: 0, lv: P.lv, job: hero.job, jl: hero.prog[hero.job].lv, loot: {}, done: [] }; }
 function endTrip() { if (!trip) return; checkGoals(); const t = trip; trip = null; if (t.steps < 20) return; const r = { ...t, sec: time - t.t, kills: kills - t.kills, lv: [t.lv, P.lv], job: t.job === hero.job ? [t.jl, hero.prog[hero.job].lv] : [1, hero.prog[hero.job].lv], day: feat.day.steps, next: F.next(goalState()) }; if (quest || homeT > 0) tripWait = r; else showResult(r); } // 還在打王就等打完再顯示
-function autoBtn() { const b = $('auto'), t = world !== street; b.disabled = t; txt(b, t ? '手動' : '自動'); b.setAttribute('aria-pressed', !t && input.auto); if ($('leave').hidden === !!quest) { $('leave').hidden = !quest; $('leave').textContent = '離開據點'; } $('quest').classList.toggle('off', t); }
+function autoBtn() { const b = $('auto'), t = world !== street; b.disabled = t; document.body.classList.toggle('fight', t); /* 小螢幕打王時，用不到的按鈕先收起來 */ txt(b, t ? '手動' : '自動'); b.setAttribute('aria-pressed', !t && input.auto); if ($('leave').hidden === !!quest) { $('leave').hidden = !quest; $('leave').textContent = '離開據點'; } $('quest').classList.toggle('off', t); }
 function cta() { // 中下方的大按鈕：沒在走路時是「開始走路」，到定點時是「挑戰」
   const p = quest || homeT > 0 || P.st === 'dead' ? null : places.face(), go = !p && !quest && homeT <= 0 && !walk.isOn() && !sim, b = $('cta'); b.hidden = !p && !go; b.classList.toggle('fight', !!p); if (p) { txt(b.firstElementChild, `挑戰${p.event === 'boss' ? '王' : '副本'}：${p.name}`); txt(b.lastElementChild, '先停下來，看看四周再按'); } else if (go) { txt(b.firstElementChild, '開始走路'); txt(b.lastElementChild, '真的走，怪物才會出現'); }
 }
@@ -198,13 +199,13 @@ const goHome = () => { enterWorld(street, street.nav.pos.x, street.nav.pos.z); i
 /* ---------- 真實地圖和 GPS ---------- */
 let loading = false, retryT = 0; const live = () => !!(gps.id !== null && !sim && world === street && street.proj && street.nav.target);
 function swapStreet(map) { const old = street, inTown = world === town; street = buildStreet(scene, map, town, renderer); places.use(street.places); $('credit').hidden = !map.real; if (inTown) street.root.visible = false; else goHome(); old.dispose(); }
-async function loadMap(lat, lon) { // 抓地圖、蓋街道；失敗就留在原本的地圖
-  if (loading) return false; loading = true; toast('載入地圖中…'); try { const m = await fetchMap(lat, lon, GPS.mapSize); await new Promise(r => setTimeout(r, 60)); if (quest || homeT > 0) return false; swapStreet(m); return true; } catch (e) { console.warn(e); toast(/沒有可以走/.test(e.message) ? e.message : '地圖載入失敗，請檢查網路'); retryT = time + 15; return false; } finally { loading = false; }
+async function loadMap(lat, lon, moving) { // 抓地圖、蓋街道；失敗就留在原本的地圖
+  if (loading) return false; loading = true; toast('載入地圖中…'); try { const m = await fetchMap(lat, lon, GPS.mapSize, moving && street.proj ? places.now(street.raw, street.proj) : undefined); await new Promise(r => setTimeout(r, 60)); if (quest || homeT > 0) return false; swapStreet(m); return true; } catch (e) { console.warn(e); toast(/沒有可以走/.test(e.message) ? e.message : '地圖載入失敗，請檢查網路'); retryT = time + 15; return false; } finally { loading = false; }
 }
 async function onFix(f) {
   if (sim) return; pace.setGps(f.kmh, time); const go = () => { const [x, z] = street.toLocal(f.lat, f.lon); street.nav.follow(x, z); };
   const far = !street.proj || (([x, z]) => Math.max(Math.abs(x), Math.abs(z)))(street.proj.to(f.lat, f.lon)) > street.half - 110;
-  if (far && !loading && !quest && homeT <= 0 && time > retryT && (!street.proj || pace.state(time).mode !== 'car')) { if (await loadMap(f.lat, f.lon) && !sim) { go(); goHome(); toast(street.nav.road); } return; }
+  if (far && !loading && !quest && homeT <= 0 && time > retryT && (!street.proj || pace.state(time).mode !== 'car')) { if (await loadMap(f.lat, f.lon, true) && !sim) { go(); goHome(); toast(street.nav.road); } return; }
   if (street.proj && !(far && pace.state(time).mode === 'car')) go();
   if (!walk.counting() && f.kmh > 1.5 && f.kmh < 15 && f.dt > 0) { const m = f.kmh / 3.6 * f.dt; walked(m / .7); } // 沒有動作感應時，用移動距離換算步數
 }
@@ -425,7 +426,7 @@ async function boot() {
   blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false }), 40); blobs.frustumCulled = false; blobs.renderOrder = 1; scene.add(blobs);
   fx = { p: new Particles(scene), pl: new Planes(scene, 34), sp: new Spikes(scene) }; batches = {}; for (const n of [BOSS.img, ...nearKinds(clamp(old.lv | 0, 1, 99))]) addBatch(n);
   P = { pos: new THREE.Vector3(street.nav.pos.x, 0, street.nav.pos.z), autoV: 1, follow: false, vel: new THREE.Vector3(), yaw: .45, y: 0, lv: 1, exp: 0, atk: 1, hp: TUNE.hp, maxHp: TUNE.hp, sp: 40, st: 'move', t: 0, step: 0, chain: 0, inv: 0, flash: 0, cd: {}, aid: 0, hits: new Set(), dust: 0, walk: 0, anim: 'idle', f: 0, lx: 0, lz: 0 };
-  P.lv = clamp(old.lv | 0, 1, 99); P.exp = clamp(+old.exp || 0, 0, need(P.lv) - 1); const bag = G.restore(old, hero.job, P.lv); gear = bag.gear; feat = F.restore(old); feated = JSON.stringify(old.feat); fit(); dress(); refresh(true);
+  P.lv = clamp(old.lv | 0, 1, TUNE.maxLv); P.exp = clamp(+old.exp || 0, 0, need(P.lv) - 1); const bag = G.restore(old, hero.job, P.lv); gear = bag.gear; feat = F.restore(old); feated = JSON.stringify(old.feat); fit(); dress(); refresh(true);
   $('ver').textContent = '版本 ' + VERSION; walk = initSteps(toast, input, n => walked(n), () => { setSim(null); startTrip(false); gps.start(); }, () => { gps.stop(); pace.reset(); endTrip(); }, HAS_GPS); places = initPlaces({ toast, getNav: () => street.nav, maps: MAPS, busy: () => !!quest || homeT > 0, onArrive: arrive, onVisit: () => { if (!real) F.count(feat, 'spots'); }, prefer: () => J.ready(hero) && !hero.pass ? 'treasure' : '', isWalking: () => walk.isOn() || !!sim, setSim, getSim: () => sim, onJump: goHome }); look.set(P.pos.x, 1, P.pos.z); zoom = zoomT = .8;
   page = initSkills({ hero: () => hero, portrait, onChange: changeJob, onLearn: id => { if (!J.learn(hero, id)) return; refresh(); saveHero(); buttons(); page.mark(); sfx.ready(); }, onReset: () => { for (const j of J.active(hero)) J.reset(hero, j); refresh(); saveHero(); buttons(); page.mark(); } }); page.mark();
   showResult = initResult(); goalPage = initGoals({ state: goalState, spots: () => places.list(!live()), onTitle: t => { feat.title = t; saveFeat(); nameTag(); }, onOpen: k => { page.open(k === 'skill'); bagPage.open(k === 'gear'); }, onGo: p => places.go(p) });

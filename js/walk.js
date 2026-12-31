@@ -2,19 +2,20 @@
 import { PACE } from './config.js';
 
 export class Pace {
-  constructor() { this.log = []; this.carT = -1e9; this.gps = null; }
+  constructor() { this.reset(); }
   // steps = 新增步數，meters = 新增距離，t = 秒
-  add(steps, meters, t) { this.log.push([t, steps, meters]); }
+  add(steps, meters, t) { this.log.push([t, steps, meters]); this.since += steps; }
   setGps(kmh, t) { this.gps = { kmh, t }; }
-  reset() { this.log = []; this.carT = -1e9; this.gps = null; }
+  reset() { this.log = []; this.carT = -1e9; this.car = false; this.since = 0; this.gps = null; } // since = 上次像在坐車之後走了幾步
   state(t) {
     const S = PACE.window; while (this.log.length && this.log[0][0] < t - S) this.log.shift();
     let n = 0, m = 0; for (const q of this.log) { n += q[1]; m += q[2]; }
-    const span = this.log.length ? Math.min(S, Math.max(2, t - this.log[0][0])) : S, cadence = n / span * 60, gps = this.gps && t - this.gps.t < 8 ? this.gps.kmh : null;
+    // 第一筆的步子是在它之前走的，要把那段時間也算進去，不然剛起步會被當成跑步
+    const L = this.log, f = L[0], gap = L.length > 1 && n > f[1] ? (L.at(-1)[0] - f[0]) / (n - f[1]) : .5, span = f ? Math.max(2, t - f[0] + Math.max(0, f[1] - .5) * gap) : S, cadence = n / span * 60, gps = this.gps && t - this.gps.t < 8 ? this.gps.kmh : null;
     const kmh = gps === null ? m / span * 3.6 : Math.max(gps, cadence * PACE.stride(cadence) * .06); // 有 GPS 時以 GPS 為主；在室內走動時用腳步補
-    // 坐車：快到不像在跑，或移動很快卻幾乎沒有腳步。紅燈停下後再等幾秒才恢復
-    const move = gps === null ? kmh : gps; if (move > PACE.carKmh || (move > PACE.carNoStepKmh && cadence < PACE.carCadence)) this.carT = t;
-    const mode = t - this.carT < PACE.carHold ? 'car' : kmh < .8 ? 'still' : PACE.levels.find(l => kmh < l.under).id;
+    // 坐車：快到不像在跑，或移動很快卻幾乎沒有腳步。停紅燈、到站或塞車時還是算坐車，要下車走幾步才恢復
+    const move = gps === null ? kmh : gps; if (move > PACE.carKmh || (move > PACE.carNoStepKmh && cadence < PACE.carCadence)) { this.carT = t; this.car = true; this.since = 0; } else if (this.car && t - this.carT >= PACE.carHold && this.since >= PACE.carSteps) this.car = false;
+    const mode = this.car ? 'car' : kmh < .8 ? 'still' : PACE.levels.find(l => kmh < l.under).id;
     return { kmh, cadence, mode, level: PACE.levels.find(l => l.id === mode) };
   }
 }

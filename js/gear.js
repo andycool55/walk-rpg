@@ -71,6 +71,11 @@ export function wear(g, p, job, lv) { if (!p || !canWear(p, job, lv)) return fal
 export function better(g, p, job, lv) {
   if (!canWear(p, job, lv) || isWorn(g, p)) return false; let w = wornOf(g, p.slot); if (w && !canWear(w, job, lv)) w = null; if (!w) return true; if (p.slot === 'charm' && p.kind !== w.kind) return false; const a = valueOf(p), b = valueOf(w); return a > b || (a === b && p.n > w.n);
 }
+// 現在的數值沒有比較高，但是強化到安全等級後會比穿著的好（高一套的 +0 常常這樣）。回傳要升到 +幾；不是就回傳 0
+export function promising(g, p, job, lv) {
+  if (p.slot === 'charm' || !canWear(p, job, lv) || isWorn(g, p) || better(g, p, job, lv)) return 0; const w = wornOf(g, p.slot), at = (q, r) => valueOf({ ...q, r }); if (!w || !canWear(w, job, lv) || at(p, Math.max(p.r, safeOf(p))) <= at(w, Math.max(w.r, safeOf(w)))) return 0;
+  for (let r = p.r + 1; r <= safeOf(p); r++) if (at(p, r) > valueOf(w)) return r; return 0;
+}
 export function wearBest(g, job, lv) { let n = 0; for (const s in SLOTS) { let best = null; for (const p of g.bag) if (p.slot === s && better(g, p, job, lv) && (!best || (p.kind === best.kind && (valueOf(p) - valueOf(best) || p.n - best.n) > 0))) best = p; if (best && wear(g, best, job, lv)) n++; } return n; }
 
 /* ---------- 強化 ---------- */
@@ -89,7 +94,8 @@ export function addMats(g, m) { for (const k in m) g.mats[k] = (g.mats[k] || 0) 
 export function salvage(g, p) { if (!g.bag.includes(p) || isWorn(g, p) || p.lock) return null; g.bag.splice(g.bag.indexOf(p), 1); const m = worth(p); addMats(g, m); toBag(g, p); return m; }
 // 可以放心一次分解的：沒穿、沒鎖、沒強化過、沒插卡，數值和卡片格都沒有比穿著的好，也不是別的職業的武器
 export function junk(g, job, lv) {
-  return g.bag.filter(p => { if (isWorn(g, p) || p.lock || p.r || p.c.length) return false; if (p.slot === 'weapon' && p.job !== job) return p.job === 'novice'; const w = wornOf(g, p.slot); if (!w || !canWear(w, job, lv) || !canWear(p, job, lv)) return false; return (p.slot !== 'charm' || p.kind === w.kind) && valueOf(p) <= valueOf(w) && p.n <= w.n; });
+  const keep = new Set(); for (const s in SLOTS) { const l = g.bag.filter(p => p.slot === s && promising(g, p, job, lv)).sort((a, b) => tier(b) - tier(a) || b.n - a.n); if (l[0]) keep.add(l[0]); } // 強化後會更好的，每個部位留一件
+  return g.bag.filter(p => { if (keep.has(p)) return false; if (isWorn(g, p) || p.lock || p.r || p.c.length) return false; if (p.slot === 'weapon' && p.job !== job) return p.job === 'novice'; const w = wornOf(g, p.slot); if (!w || !canWear(w, job, lv) || !canWear(p, job, lv)) return false; return (p.slot !== 'charm' || p.kind === w.kind) && valueOf(p) <= valueOf(w) && p.n <= w.n; });
 }
 
 /* ---------- 掉落 ---------- */

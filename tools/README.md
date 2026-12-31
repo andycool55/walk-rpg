@@ -13,6 +13,18 @@
 
 預覽遊戲：`node server.mjs`，開 http://localhost:5173
 
+## 自動試玩
+
+先執行 `node server.mjs`，再到 `tools/playtest/` 執行。需要 Playwright 和 Chromium。遊戲不會載入這些檔案。
+
+- `node career.cjs sword normal 3000 41 10`：職業、玩法、每天步數、最高等級、天數。看升級速度、倒下次數和材料
+- `node manual.cjs sword 8`：用新手、普通、熟練三種反應手動打副本和王
+- `node road.cjs sword 9,20`：路上每 1,000 步倒下幾次
+- `node mech.cjs`：卡片和被動技能的實際效果是否等於說明
+- `node save.cjs`：舊存檔、壞存檔、匯出和匯入。「匯入還原」和「換回匯入前」會印 ✗：前者只是欄位順序不同，後者是測試自己把等級改低、遊戲補送一把能用的武器
+- `node shots.cjs`：各種手機尺寸的截圖和按鈕重疊（圖存在目前的資料夾，不要提交）
+- `node pace.mjs`：走路、跑步、公車、塞車的判斷
+
 ## 來源和授權
 
 - `assets-src/Knight.glb`：KayKit Character Pack: Adventurers 1.0，Kay Lousberg，CC0（`licenses/LICENSE-KayKit-Adventurers.txt`）
