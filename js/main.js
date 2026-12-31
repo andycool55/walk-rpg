@@ -193,7 +193,7 @@ function award(g) { // 發獎勵，回傳拿到什麼
   const d = g.gear ? G.give(gear, g.gear, hero.job, P.lv) : {}; if (g.mats) { G.addMats(gear, g.mats); d.mats = { ...g.mats }; } if (g.card) { gear.cards[g.card] = (gear.cards[g.card] || 0) + 1; d.card = g.card; } for (const s of namesOf(d)) keep(...s); const x = F.xpOf(g); if (x) { gainExp(x.exp); gainJob(x.job); } return d;
 }
 function checkGoals(first) { // 有完成的就發獎勵；試玩等級和打王時先不算。first：舊玩家第一次開，一次補發
-  if (real || quest) return; F.rollDay(feat); const l = F.check(goalState()); if (l.length) {
+  if (real || quest) return; if (F.rollDay(feat)) goalPage.draw(); const l = F.check(goalState()); if (l.length) {
     const word = { task: '任務完成', day: '今日目標', stamp: '走路印章', feat: '成就' }, all = {}; for (const x of l) { const d = award(x.gift); if (trip) trip.done.push(x.name); if (first) { for (const [s, n] of namesOf(d)) all[s] = (all[s] || 0) + n; continue; } lines(d); if (d.card) loot('card', C.colorOf(d.card), C.cardName(d.card)); toast(`${word[x.kind]}：${x.name}`, `${x.title ? `稱號「${x.title}」，` : ''}拿到${[...F.xpText(x.gift), listOf(d)].filter(Boolean).join('、')}`); sfx.level(); }
     if (first) setTimeout(() => toast(`補發 ${l.length} 個目標的獎勵`, Object.entries(all).slice(0, 4).map(([s, n]) => n > 1 ? `${s} ×${n}` : s).join('、') + (Object.keys(all).length > 4 ? ' 等' : '')), 1200); saveHero(); nameTag(); bagPage.mark(); bagPage.draw();
   } saveFeat(); goalPage.mark();
