@@ -6,7 +6,6 @@ APP=$1; OUT=$2; ID=io.github.andycool55.walkrpg; HERE=$(cd "$(dirname "$0")" && 
 say() { echo "[$(date +%T)] $*"; }
 limit() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV or die' "$s" "$@"; }
 try() { say "${*:2}"; limit "$@" </dev/null || { say "失敗或逾時（$1 秒）"; return 1; }; }
-shot() { limit 120 xcrun simctl io "$DEV" screenshot "$OUT/$1.png" </dev/null 2>&1 | tail -2; ls -la "$OUT/$1.png" || say "截圖失敗：$1"; }
 # 用一般的 iPhone（不用摺疊機），新版 iOS 優先；卡住時換舊版
 DEVS=$(limit 120 xcrun simctl list devices available -j | python3 -c "
 import json,sys
@@ -25,13 +24,11 @@ say 模擬定位; xcrun simctl location "$DEV" start --speed=1.4 --interval=1 25
 FAILED=0
 for PHASE in play restore; do
   LOG="$OUT/$PHASE.log"; : > "$LOG"; limit 30 xcrun simctl terminate "$DEV" "$ID" >/dev/null 2>&1; say "執行 $PHASE"
-  SIMCTL_CHILD_WALK_TEST_JS=$(sed "s/__PHASE__/$PHASE/" "$HERE/simulator.js") perl -e 'alarm 380; exec @ARGV' xcrun simctl launch --console "$DEV" "$ID" </dev/null > "$LOG" 2>&1 &
-  PID=$!; SHOTS=""; END=$((SECONDS + 360))
+  SIMCTL_CHILD_WALK_SHOT_DIR="$OUT" SIMCTL_CHILD_WALK_TEST_JS=$(sed "s/__PHASE__/$PHASE/" "$HERE/simulator.js") perl -e 'alarm 380; exec @ARGV' xcrun simctl launch --console "$DEV" "$ID" </dev/null > "$LOG" 2>&1 &
+  PID=$!; END=$((SECONDS + 360))
   while [ $SECONDS -lt $END ]; do
-    for S in $(grep -ao 'WALKTEST SHOT [a-z]*' "$LOG" | awk '{print $3}'); do case " $SHOTS " in *" $S "*) ;; *) shot "$S"; SHOTS="$SHOTS $S";; esac; done
     grep -aqE 'WALKTEST (DONE|FAIL 測試中斷)' "$LOG" && break; sleep 1
   done
-  grep -aq 'WALKTEST DONE' "$LOG" || shot "stuck-$PHASE"
   kill $PID 2>/dev/null; say "== $PHASE"; grep -a 'WALKTEST' "$LOG"
   if ! grep -aq 'WALKTEST DONE' "$LOG" || grep -aq 'WALKTEST FAIL' "$LOG"; then FAILED=1; say "-- 完整記錄"; tail -c 6000 "$LOG"; fi
 done
