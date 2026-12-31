@@ -64,8 +64,8 @@ function tough(K, lv) {
 function pickKind() { if (quest?.hunt) return batches[quest.hunt.img] ? quest.hunt : null; const w = odds().map((x, i) => batches[ROAD[i].img] ? x : 0), n = w.reduce((a, b) => a + b, 0); let r = Math.random() * n, i = 0; while (i < w.length - 1 && (r -= w[i]) > 0) i++; return n ? ROAD[i] : null; }
 function spawnEnemy(boss = false) { // 王不會隨機出現，留給「走到定點」觸發
   const st = world === street, px = st ? P.pos.x : clamp(P.pos.x, -9, 9), pz = st ? P.pos.z : Math.max(P.pos.z, 12), K = boss ? BOSS : pickKind(); let x, z, t = 0; if (!K) return null;
-  do { const a = R(0, 6.283), r = st ? R(3.5, 8.5) : R(5, 11); x = px + Math.cos(a) * r; z = pz + Math.sin(a) * r; } while (++t < 40 && !world.canSpawn(x, z, K.r + .2));
-  if (t >= 40) return null; const lv = boss ? P.lv : K.lv + over(), [hp, dmg] = tough(K, lv);
+  do { const a = R(0, 6.283), r = st ? R(3.5, 8.5) : R(5, 11); x = px + Math.cos(a) * r; z = pz + Math.sin(a) * r; } while (++t < 80 && !world.canSpawn(x, z, K.r + .2, t > 40)); // 先找路面，找不到就用草地
+  if (t >= 80) return null; const lv = boss ? P.lv : K.lv + over(), [hp, dmg] = tough(K, lv);
   enemies.push({ K, lv, hp, maxHp: hp, pos: new THREE.Vector3(x, 0, z), vel: new THREE.Vector3(), y: 0, vy: 0, yaw: R(0, 6.283), st: 'spawn', t: 0, at: R(0, 1), stun: 0, flash: 0, sq: 0, r: K.r, atkCd: R(.2, .9), strafe: R(-1, 1), warn: null, aggro: !!K.boss, wt: 0, wx: 0, wz: 0, alpha: 0, fell: false, seen: 0, slow: 0, poison: null, grit: 0, lost: 0, dmg });
   { fx.pl.add({ mode: CIRCLE, x, z, size: 1.3 * (K.boss ? 1.8 : 1), life: .9, color: K.boss ? 0xff5a4a : 0xb58cff, gain: 1.1 }); if (K.boss) { sfx.spawn(); } } return enemies[enemies.length - 1];
 }
@@ -170,7 +170,7 @@ const pack = () => P.lv >= TUNE.foe.packAt[1] ? 3 : P.lv >= TUNE.foe.packAt[0] ?
 let bank = 0, stash = 0, sim = null, simStep = 0, walk = null; const pace = new Pace(), alive = () => enemies.filter(e => e.st !== 'dead').length;
 function walked(n, meters = n * PACE.stride(pace.state(time).cadence)) {
   if (!running) return; pace.add(n, meters, time); const s = pace.state(time); if (s.mode !== 'car' && s.level) { if (!real) { F.count(feat, 'steps', n); trialStep(J.march(hero, n, s.level.id !== 'slow')); } if (trip) { trip.steps += n; trip.meters += meters; } } if (s.mode !== 'car' && s.level && P.st !== 'dead') P.hp = Math.min(P.maxHp, P.hp + P.maxHp * (sk('s_march') + worn.heal) * n / 10); if (!live()) places.moved(meters, s.mode); if (s.mode === 'car' || !s.level) { bank = 0; return; }
-  if (world !== street) { stash = Math.min(TUNE.maxEnemies, stash + n / s.level.perEnemy); return; } /* 打王時走的步數先存著，回到街道後出怪加倍，直到用完 */ if (P.tired || P.st === 'dead') { bank = 0; return; } { const a = n / s.level.perEnemy, b = Math.min(stash, a); stash -= b; bank += a + b; } const g = pack(); while (bank >= g) { if (alive() >= TUNE.maxEnemies) { bank = g - .1; break; } bank -= g; for (let i = 0; i < g; i++) spawnEnemy(); }
+  if (world !== street) { stash = Math.min(TUNE.maxEnemies, stash + n / s.level.perEnemy); return; } /* 打王時走的步數先存著，回到街道後出怪加倍，直到用完 */ if (P.tired || P.st === 'dead') { bank = 0; return; } { const a = n / s.level.perEnemy, b = Math.min(stash, a); stash -= b; bank += a + b; } const g = pack(); while (bank >= g) { if (alive() >= TUNE.maxEnemies) { bank = g - .1; break; } bank -= g; for (let i = 0; i < g; i++) if (!spawnEnemy()) stash = Math.min(TUNE.maxEnemies, stash + 1); /* 沒地方站就先存著 */ }
 }
 function setSim(s) { if (!s && sim) endTrip(); sim = s; pace.reset(); simStep = 0; if (s) { walk.stop(); startTrip(true); walk.auto(true); $('steps').hidden = false; toast('模擬' + s.name); } $('simt').textContent = s ? '（模擬）' : ''; }
 function simulate(dt) { if (!sim) return; simStep += sim.cadence / 60 * dt; const n = Math.floor(simStep); simStep -= n; walked(n, sim.kmh / 3.6 * dt); }
@@ -364,7 +364,7 @@ function updateEnemies(dt) {
     if (e.y > 0 || e.vy > 0) { e.vy -= 24 * dt; e.y += e.vy * dt; if (e.y <= 0) { e.y = 0; if (e.vy < -5) { dust(e.pos.x, e.pos.z, 4, 2.2); if (e.st === 'dead' && !e.fell) { e.fell = true; e.vy = 2.4; } else e.vy = 0; } else e.vy = 0; } }
     if (e.st !== 'dead') e.alpha = Math.min(1, e.alpha + dt * 2.5); if (e.slow > 0) e.slow -= dt; if (e.poison && e.st !== 'dead') poisonTick(e, dt);
     if (e.quest && e.st === 'chase') { // 副本和王的怪被地形擋住 8 秒，就移到你旁邊，避免打不完
-      if ((e.lost = d > 3 && e.seen <= 0 && P.st !== 'dead' ? e.lost + dt : 0) > 8) { e.lost = 0; for (let t = 0; t < 40; t++) { const a = R(0, 6.283), r = R(2, 4), x = P.pos.x + Math.cos(a) * r, z = P.pos.z + Math.sin(a) * r; if (!world.canSpawn(x, z, e.r + .2)) continue; e.pos.set(x, 0, z); e.alpha = 0; fx.pl.add({ mode: CIRCLE, x, z, size: 1.3, life: .9, color: 0xb58cff, gain: 1.1 }); break; } }
+      if ((e.lost = d > 3 && e.seen <= 0 && P.st !== 'dead' ? e.lost + dt : 0) > 8) { e.lost = 0; for (let t = 0; t < 40; t++) { const a = R(0, 6.283), r = R(2, 4), x = P.pos.x + Math.cos(a) * r, z = P.pos.z + Math.sin(a) * r; if (!world.canSpawn(x, z, e.r + .2, t > 20)) continue; e.pos.set(x, 0, z); e.alpha = 0; fx.pl.add({ mode: CIRCLE, x, z, size: 1.3, life: .9, color: 0xb58cff, gain: 1.1 }); break; } }
     }
     if (e.st === 'spawn') { if (e.t > .5) e.st = 'chase'; }
     else if (e.st === 'chase') {
