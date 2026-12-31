@@ -10,10 +10,10 @@ export const NEED2 = l => Math.round(60 + 105 * l + 2.5 * l * l);
 export const JOBS2 = {
   blade: { open: true, name: '烈風劍豪', tag: '騎士', from: 'sword', hp: 1, about: '出手快、傷害高，反擊也痛。', skills: ['b_quick', 'b_pierce', 'b_wave', 'b_crit', 'b_counter', 'b_march', 'b_ult'], trial: { kind: 'dungeonDay', need: 5, unit: '次', text: '同一天完成 5 次副本' } },
   guard: { open: true, name: '磐石守衛', tag: '十字軍', from: 'sword', hp: 1.25, about: '拿盾擋攻擊，最不容易倒下。', skills: ['g_bash', 'g_shield', 'g_cross', 'g_block', 'g_reflect', 'g_march', 'g_ult'], trial: { kind: 'bossClean', need: 3, unit: '次', text: '打倒 3 次王，而且那三次都沒有倒下' } },
-  shade: { name: '無影刺', tag: '刺客', from: 'thief', hp: 1, about: '爆擊和毒更強，單挑最快。', skills: ['a_sonic', 'a_fog', 'a_burst', 'a_katar', 'a_vital', 'a_cloak', 'a_ult'], trial: { kind: 'fastDay', need: 8000, unit: '步', text: '同一天快走或跑步 8,000 步，中間可以休息' } },
-  drifter: { name: '浪跡客', tag: '流氓', from: 'thief', hp: 1.05, about: '削弱怪物，還能偷學別的職業的招式。', skills: ['r_back', 'r_strip', 'r_raid', 'r_loot', 'r_copy', 'r_stalk', 'r_ult'], trial: { kind: 'visits', need: 15, unit: '次', text: '走到定點 15 次，三種定點都至少 3 次' } },
-  star: { name: '星火術師', tag: '巫師', from: 'mage', hp: .8, about: '大範圍魔法，一次清掉一群。', skills: ['w_ball', 'w_storm', 'w_mire', 'w_focus', 'w_nova', 'w_march', 'w_ult'], trial: { kind: 'ringDays', need: 3, unit: '天', text: '同一天把三種定點都走到，做到 3 天' } },
-  scholar: { name: '秘文學者', tag: '賢者', from: 'mage', hp: .9, about: '普通攻擊附加屬性，還會自己放魔法。', skills: ['e_endow', 'e_quake', 'e_break', 'e_auto', 'e_free', 'e_march', 'e_ult'], trial: { kind: 'walkDays', need: 3, unit: '天', text: '有 3 天各走滿 8,000 步，不用連續' } },
+  shade: { open: true, name: '無影刺', tag: '刺客', from: 'thief', hp: 1, about: '爆擊和毒更強，單挑最快。', skills: ['a_sonic', 'a_fog', 'a_burst', 'a_katar', 'a_vital', 'a_cloak', 'a_ult'], trial: { kind: 'fastDay', need: 8000, unit: '步', text: '同一天快走或跑步 8,000 步，中間可以休息' } },
+  drifter: { open: true, name: '浪跡客', tag: '流氓', from: 'thief', hp: 1.05, about: '削弱怪物，還能偷學別的職業的招式。', skills: ['r_back', 'r_strip', 'r_raid', 'r_loot', 'r_copy', 'r_stalk', 'r_ult'], trial: { kind: 'visits', need: 15, unit: '次', text: '走到定點 15 次，三種定點都至少 3 次' } },
+  star: { open: true, name: '星火術師', tag: '巫師', from: 'mage', hp: .8, about: '大範圍魔法，一次清掉一群。', skills: ['w_ball', 'w_storm', 'w_mire', 'w_focus', 'w_nova', 'w_march', 'w_ult'], trial: { kind: 'ringDays', need: 3, unit: '天', text: '同一天把三種定點都走到，做到 3 天' } },
+  scholar: { open: true, name: '秘文學者', tag: '賢者', from: 'mage', hp: .9, about: '普通攻擊附加屬性，還會自己放魔法。', skills: ['e_endow', 'e_quake', 'e_break', 'e_auto', 'e_free', 'e_march', 'e_ult'], trial: { kind: 'walkDays', need: 3, unit: '天', text: '有 3 天各走滿 8,000 步，不用連續' } },
 };
 
 /* ========== 二轉技能 ==========  格式和 jobs.js 的 SKILLS 一樣，多了：w = 第二個數值（格式同 v）；dur = 持續秒數；req 可以寫一轉的技能。怎麼發動寫在 skills2.js，參考了哪個 RO 技能寫在 docs/JOB2-PLAN.md */

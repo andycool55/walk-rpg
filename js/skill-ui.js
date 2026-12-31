@@ -1,11 +1,11 @@
 // 技能頁：看職業等級、用技能點升級技能、轉職
-import { JOBS, SKILLS, FIRST, TRIALS, TRIAL2, TEMPLE, textAt, level, left, points, lack, canLearn, active, ready, ready2, isSecond, routes, known, steps2 } from './jobs.js';
+import { JOBS, SKILLS, FIRST, TRIALS, TRIAL2, TEMPLE, textAt, level, left, points, lack, canLearn, active, ready, ready2, isSecond, routes, known, steps2, own, COPY, copied, rank } from './jobs.js';
 import { drawIcon } from './icons.js';
 const $ = id => document.getElementById(id), TYPE = { active: '主動', passive: '被動', ult: '大招' };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
-// hero() = 目前的進度（jobs.js 的格式）；onLearn、onReset、onAccept（接轉職任務）、onChange（轉職）、onCarry（帶哪三招）由 main.js 處理；portrait(job, canvas) 畫出職業的樣子
-export function initSkills({ hero, onLearn, onReset, onAccept, onChange, onCarry, portrait }) {
+// hero() = 目前的進度（jobs.js 的格式）；onLearn、onReset、onAccept（接轉職任務）、onChange（轉職）、onCarry（帶哪三招）、onCopy（偷學哪一招）由 main.js 處理；portrait(job, canvas) 畫出職業的樣子
+export function initSkills({ hero, onLearn, onReset, onAccept, onChange, onCarry, onCopy, portrait }) {
   const panel = $('skills'), body = $('skillrows'), btn = $('skillb'); let sure = 0, picked = null, slot = -1;
   const open = v => { panel.hidden = !v; btn.setAttribute('aria-pressed', v); sure = 0; picked = null; slot = -1; if (v) { draw(); body.scrollTop = 0; } };
   // 整頁只有這裡可以上下捲，其他地方的拖曳都給遊戲用
@@ -35,9 +35,13 @@ export function initSkills({ hero, onLearn, onReset, onAccept, onChange, onCarry
     else if (routes(h.job).length) body.append(el('p', 'tipbox', `職業 ${TRIAL2.from} 級可以接二轉任務，${JOBS[h.job].max} 級轉職成${routes(h.job).map(j => JOBS[j].name).join('或')}。`));
   }
   function loadout(h) { // 帶哪三招和哪個大招：先按格子，再按要放的技能
-    const hd = el('div', 'jobhd'), box = el('div', 'load'), all = active(h).flatMap(j => JOBS[j].skills).filter(id => level(h, id)), put = (id, i, on) => { const b = el('button', on ? 'on' : ''); if (id) b.append(icon(id), el('small', '', SKILLS[id].name)); else b.append(el('small', '', '空的')); b.addEventListener('click', () => { slot = slot === i ? -1 : i; draw(); }); return b; };
+    const hd = el('div', 'jobhd'), box = el('div', 'load'), put = (id, i, on) => { const b = el('button', on ? 'on' : ''); if (id) b.append(icon(id), el('small', '', SKILLS[id].name)); else b.append(el('small', '', '空的')); b.addEventListener('click', () => { slot = slot === i ? -1 : i; draw(); }); return b; };
     hd.append(el('b', '', '帶的技能'), el('span', '', '按一格來換')); body.append(hd, box); [0, 1, 2].forEach(i => box.append(put(h.load[i], i, slot === i))); box.append(put(h.ult, 3, slot === 3)); if (slot < 0) return;
-    const l = all.filter(id => SKILLS[id].type === (slot === 3 ? 'ult' : 'active') && id !== (slot === 3 ? h.ult : h.load[slot])), pick = el('div', 'load pick'); for (const id of l) { const b = el('button'); b.append(icon(id), el('small', '', SKILLS[id].name)); b.addEventListener('click', () => { onCarry(id, slot); slot = -1; draw(); }); pick.append(b); } body.append(l.length ? pick : el('p', 'trial', '沒有別的可以換，先學新的技能。'));
+    const l = own(h, slot === 3 ? 'ult' : 'active').filter(id => id !== (slot === 3 ? h.ult : h.load[slot])), pick = el('div', 'load pick'); for (const id of l) { const b = el('button'); b.append(icon(id), el('small', '', SKILLS[id].name)); b.addEventListener('click', () => { onCarry(id, slot); slot = -1; draw(); }); pick.append(b); } body.append(l.length ? pick : el('p', 'trial', '沒有別的可以換，先學新的技能。'));
+  }
+  function copyRow(h) { // 偷師：選要偷學哪一招
+    const now = copied(h); if (!now) return; const box = el('div', 'load pick'); for (const id of COPY) { const b = el('button', id === now ? 'on' : ''); b.append(icon(id), el('small', '', SKILLS[id].name)); b.addEventListener('click', () => { onCopy(id); draw(); }); box.append(b); }
+    body.append(el('p', 'trial', `偷學「${SKILLS[now].name}」，威力 ${rank(h, now)} 級：${textAt(now, rank(h, now))}。按下面可以換：`), box);
   }
   function draw() {
     if (panel.hidden) return; const h = hero(), top = body.scrollTop; body.replaceChildren();
@@ -53,7 +57,7 @@ export function initSkills({ hero, onLearn, onReset, onAccept, onChange, onCarry
       }
     }
     if (h.load) loadout(h); if (h.job !== 'novice' && !isSecond(h.job)) second(h);
-    for (const j of [...active(h)].reverse()) { const J = JOBS[j], p = h.prog[j], hd = el('div', 'jobhd'); hd.append(el('b', '', `${J.name}（${J.tag}）`), el('span', '', `職業 ${p.lv} 級`), el('strong', left(h, j) > 0 ? 'has' : '', `剩 ${left(h, j)} 點`)); body.append(hd, ...J.skills.map(id => skillRow(h, id))); }
+    for (const j of [...active(h)].reverse()) { const J = JOBS[j], p = h.prog[j], hd = el('div', 'jobhd'); hd.append(el('b', '', `${J.name}（${J.tag}）`), el('span', '', `職業 ${p.lv} 級`), el('strong', left(h, j) > 0 ? 'has' : '', `剩 ${left(h, j)} 點`)); body.append(hd); for (const id of J.skills) { body.append(skillRow(h, id)); if (id === 'r_copy') copyRow(h); } }
     if (isSecond(h.job)) second(h);
     const rs = el('button', 'reset', sure ? '再按一次，全部重點' : '重置技能點（測試期間免費）'); rs.addEventListener('click', () => { if (!sure) { sure = 1; draw(); return; } sure = 0; onReset(); draw(); }); body.append(rs); body.scrollTop = top;
   }
