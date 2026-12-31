@@ -7,13 +7,13 @@ say() { echo "[$(date +%T)] $*"; }
 limit() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV or die' "$s" "$@"; }
 try() { say "${*:2}"; limit "$@" </dev/null || { say "失敗或逾時（$1 秒）"; return 1; }; }
 shot() { limit 120 xcrun simctl io "$DEV" screenshot "$OUT/$1.png" </dev/null 2>&1 | tail -2; ls -la "$OUT/$1.png" || say "截圖失敗：$1"; }
-# 每個 iOS 版本挑一台 iPhone，新版優先；新版的模擬器卡住時換舊版
+# 用一般的 iPhone（不用摺疊機），新版 iOS 優先；卡住時換舊版
 DEVS=$(limit 120 xcrun simctl list devices available -j | python3 -c "
 import json,sys
 v=json.load(sys.stdin)['devices']
-for k in sorted((k for k in v if 'iOS' in k),reverse=True):
-    d=[x for x in v[k] if x['name'].startswith('iPhone')]; d=[x for x in d if x['name']=='iPhone 17'] or d
-    if d: print(d[0]['udid']); print(k,d[0]['name'],file=sys.stderr)")
+d=[(x['name']=='iPhone 17',k,x) for k in v if 'iOS' in k for x in v[k] if x['name'].startswith('iPhone') and 'Duo' not in x['name']]
+d=[q for q in d if q[0]] or d
+for _,k,x in sorted(d,key=lambda q:q[1],reverse=True): print(x['udid']); print(k,x['name'],file=sys.stderr)")
 prepare() { # 開機、安裝、允許定位
   limit 60 xcrun simctl boot "$1"; try 420 xcrun simctl bootstatus "$1" -b && try 240 xcrun simctl install "$1" "$APP" || return 1
   for _ in 1 2; do try 120 xcrun simctl privacy "$1" grant location "$ID" && return 0; done; return 1
