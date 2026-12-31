@@ -14,13 +14,13 @@ const BUILD = {
   await p.evaluate(async lv => { const g = game; g.hold = true; g.renderer.render = () => { }; g.testLv(lv); await g.loadKinds(); }, +lv);
   for (const j of only ? only.split(',') : Object.keys(BUILD)) {
     if (mode === 'all' && !BUILD[j][1]) continue; await p.evaluate(j => game.testJob(j), j); await p.waitForTimeout(300); if (await p.evaluate(j => game.hero.job !== j, j)) { console.log(j, '還沒開放'); continue; }
-    const out = []; for (let k = 0; k < +runs; k++) out.push(await p.evaluate(({ B: [a, two, load, ult], N, lv, mode, jl, k }) => {
+    const out = []; for (let k = 0; k < +runs; k++) out.push(await p.evaluate(async ({ B: [a, two, load, ult], N, lv, mode, jl, k }) => {
       const g = game, { J, P } = g, h = g.hero, S = J.SKILLS, all = mode === 'all'; for (const q in h.sk) delete h.sk[q]; h.prog[h.job] = { lv: all ? 40 : jl, exp: 0 };
       if (all) for (const j of J.active(h)) for (const q of J.JOBS[j].skills) h.sk[q] = S[q].max; else { Object.assign(h.sk, N, a); for (let go = true; go;) { go = false; for (const q in two) if (J.level(h, q) < two[q] && J.canLearn(h, q)) { h.sk[q] = J.level(h, q) + 1; go = true; } } }
       const acts = all ? J.JOBS[h.job].skills.filter(q => S[q].type === 'active') : load; J.pack(h, acts, ult || null); g.testLv(lv); g.refresh(true); g.buttons();
       for (let i = 0; i < 600 && (g.where() !== 'street' || P.st === 'dead'); i++) g.step(.033); g.enemies.length = 0; P.tired = false; P.hp = P.maxHp; P.sp = 40; P.cd = {}; P.aid = 0;
       g.autoSpot = true; g.setSim({ name: '快走', kmh: 5.4, cadence: 120 }); g.input.auto = true; const road = mode === 'road', used = new Set(), k0 = g.info().kills; let t = 0, t0 = null, dead = 0, was = false, hits = 0, hp = P.hp, sp = P.sp;
-      if (!road) g.arrive({ event: mode === 'boss' || (all && k % 2) ? 'boss' : 'dungeon', name: 'x', node: 0, count: 14, atOnce: 6 }); const q0 = g.quest(); if (q0) q0.lives = 99;
+      if (!road) g.arrive({ event: mode === 'boss' || (all && k % 2) ? 'boss' : 'dungeon', name: 'x', node: 0, count: 14, atOnce: 6 }); await g.loadBoss?.(); const q0 = g.quest(); if (q0) q0.lives = 99;
       while (road ? t < 90 : g.quest() && t < 300) { g.step(.033); t += .033; P.exp = 0; if (sp - P.sp > 50) used.add(h.ult); sp = P.sp; for (const q in P.cd) used.add(q); if (t0 === null && g.enemies.some(e => e.hp < e.maxHp)) t0 = t; const d = P.st === 'dead'; if (d && !was) dead++; was = d; if (P.hp < hp - 1) hits++; hp = P.hp; }
       return { t: t - (road ? 0 : t0), dead, hits, kills: g.info().kills - k0, used: [...used], miss: all ? [...acts, h.ult].filter(q => !used.has(q)) : [] };
     }, { B: BUILD[j], N, lv: +lv, mode, jl: +jl, k })); const avg = k => (out.reduce((s, o) => s + o[k], 0) / out.length).toFixed(1), miss = out[0].miss.filter(q => out.every(o => o.miss.includes(q))); if (miss.length) bad++;
