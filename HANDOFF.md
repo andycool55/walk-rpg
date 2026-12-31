@@ -163,7 +163,7 @@ GitHub Pages 從 `claude/project-thread-39oxac` 分支的根目錄發布，**不
 
 ## 8. 還沒做完的事
 
-- 裝備、強化、卡片：規劃在 [docs/EQUIPMENT-PLAN.md](docs/EQUIPMENT-PLAN.md)，分四步做。擁有者已決定強化失敗退 1 級、裝備不會壞。
+- 裝備、強化、卡片：規劃在 [docs/EQUIPMENT-PLAN.md](docs/EQUIPMENT-PLAN.md)，分四步做。擁有者已決定強化失敗退 1 級、裝備不會壞；卡片先不做種族和屬性相剋。
 - 在真的 iPhone 上測：計步準確度、GPS 位置、坐車判斷、流暢度。
 - 二轉：6 個職業、42 個技能的規劃在 [docs/JOB2-PLAN.md](docs/JOB2-PLAN.md)，分五步做，數值草稿和試打工具在 `tools/second-jobs/`。
 - 弓手還沒做。
