@@ -17,7 +17,7 @@ import { initPlaces } from './places.js';
 import { Pace, Missed, Gps, HAS_GPS } from './walk.js';
 import { fetchMap } from './osm.js';
 import { buildStreet, SCALE } from './street.js';
-import { buildArena } from './arena.js';
+import { buildArena, VENUE } from './arena.js';
 import { MAP } from './map-data.js';
 import * as J from './jobs.js';
 import { initSecond } from './skills2.js';
@@ -90,7 +90,7 @@ function makeElite(e) { const k = RD.pickElite(); e.elite = k; e.hp = e.maxHp = 
 function eliteKill(e) { const d = RD.eliteLoot(road, gear, e.elite, hero.job, P.lv); if (!real) F.count(feat, 'elite'); E.wave(e.pos.x, e.pos.z, 7, e.elite.col, .6); sfx.level(); toss(e, d); got(d); toast(`打倒${e.elite.name}${e.K.name}！`, `拿到${listOf(d)}`); }
 function dropChest() { if (chest) return; if (!batches.chest) { if (!chestT) chestT = loadKind('chest').catch(() => { }).finally(() => { chestT = null; }); return; } const q = spot(P.pos.x, P.pos.z, 3.5, 6.5, .5); if (!q) return; chest = { pos: new THREE.Vector3(q.x, 0, q.z), t: 0, open: 0, yaw: R(0, 6.283) }; E.spawn(q.x, q.z); E.glints(q.x, q.z, 10, .6, [1, .9, .5], { spread: .6 }); sfx.ready(); toast('路邊有寶箱！', '走過去就會打開'); }
 function updateChest(dt) {
-  if (!chest) return; if (world !== street) { if (!chest.open) road.chest = 0; chest = null; return; } const c = chest; c.t += dt; if (c.open) { if ((c.open += dt) > 2.4) chest = null; return; }
+  if (!chest) return; if (world !== street) { if (!chest.open) road.chest = 0; chest = null; return; } const c = chest; c.t += dt; if (c.open) { if ((c.open += dt) > 2.4) chest = null; return; } if (Math.random() < dt * 4) E.glints(c.pos.x, c.pos.z, 1, .7, [1, .9, .5], { spread: 0 });
   if (outside(c.pos)) { const q = spot(P.pos.x, P.pos.z, 2, 4, .5); if (q) c.pos.set(q.x, 0, q.z); } if (Math.random() < dt * 2) E.glints(c.pos.x, c.pos.z, 1, .4, [1, .9, .5], { spread: .2 });
   if (P.st === 'dead' || Math.hypot(c.pos.x - P.pos.x, c.pos.z - P.pos.z) > 1.35 && c.t < 45) return; /* 45 秒還走不到就直接打開，不會白白錯過 */ c.open = .01; const d = RD.openChest(road, gear, hero.job, P.lv); if (!real) F.count(feat, 'chest'); E.wave(c.pos.x, c.pos.z, 5, [1, .88, .5], .5); E.glints(c.pos.x, c.pos.z, 14, .5, [1, .9, .5], { spread: .8 }); sfx.forge(); toss(c, d); got(d); gainExp(RD.CHEST.xp * 10); gainJob(RD.CHEST.xp); toast('打開寶箱！', `拿到${listOf(d)}`);
 }
@@ -280,7 +280,7 @@ function banner(s, sub = '', cls = '') { // 畫面中間的大字：進場、王
 }
 function arrive(p) {
   if (p.event === 'treasure') { P.hp = P.maxHp; P.sp = 100; E.level(P.pos); sfx.level(); toast(`體力全滿，經驗 +${p.exp}`); gear.pull = Date.now() + C.PULL * 1000; if (gear.bag.some(q => q.c.length)) toast('10 分鐘內可以到「裝備」拆卡片'); bagPage.draw(); gainExp(p.exp); gainJob(JOB_EXP.treasure); return; }
-  const held = toastQ.splice(0); /* 還沒播的訊息等打完再播，不要擋住手動戰鬥 */ const A = arenaOf(p.event !== 'boss' ? 'dungeon' : C.kingOf(gear, P.lv)?.img === 'frostking' ? 'frost' : 'boss'); enterWorld(A, ...A.start); banner(A.name, p.event === 'boss' ? '王就在這裡' : `打倒 ${p.count} 隻怪物`); if (C.bossKills(gear) + feat.n.dungeon < 3) toast('這裡要自己打！', `左邊移動，右邊攻擊。看到紅圈就走開，倒下 ${TUNE.foe.lives} 次失敗`); else toast('據點只能手動打', `倒下 ${TUNE.foe.lives} 次就失敗`);
+  const held = toastQ.splice(0); /* 還沒播的訊息等打完再播，不要擋住手動戰鬥 */ const A = arenaOf(p.event !== 'boss' ? 'dungeon' : VENUE[C.kingOf(gear, P.lv)?.img] || 'boss'); enterWorld(A, ...A.start); banner(A.name, p.event === 'boss' ? '王就在這裡' : `打倒 ${p.count} 隻怪物`); if (C.bossKills(gear) + feat.n.dungeon < 3) toast('這裡要自己打！', `左邊移動，右邊攻擊。看到紅圈就走開，倒下 ${TUNE.foe.lives} 次失敗`); else toast('據點只能手動打', `倒下 ${TUNE.foe.lives} 次就失敗`);
   const hunt = p.event === 'dungeon' ? C.huntOf(gear, P.lv) : null, king = p.event === 'boss' ? C.kingOf(gear, P.lv) : null;
   quest = { p, hunt, king, left: p.event === 'boss' ? 1 : p.count, kills: 0, total: p.event === 'boss' ? 1 : p.count, t: 1.2, held, lives: TUNE.foe.lives };
   if (king) loadBoss(king); if (hunt && !batches[hunt.img]) { const q = quest; loadSprites([hunt.img]).then(() => addBatch(hunt.img)).catch(() => { q.hunt = null; }); } // 選的怪太低等時圖還沒載入，載不到就打平常的怪
@@ -429,7 +429,7 @@ function updateEnemies(dt) {
       if (!e.done && e.t >= e.wind) { e.done = true; e.warn = null; sfx.swing(.7); if (K.boss) { sfx.boom(); shake(.5); E.bossHit(e.ax, e.az); } if (Math.hypot(P.pos.x - e.ax, P.pos.z - e.az) < e.ar + .15 && P.y < .8) hurtPlayer(Math.round(e.dmg * X.foeDmg(e) * R(.85, 1.15)), e.pos.x, e.pos.z, e); } if (e.t > e.wind + .5) { e.st = 'chase'; e.atkCd = R(...TUNE.foe.restCd); }
     } else if (e.st === 'hurt') { e.stun -= dt; if (e.stun <= 0 && e.y <= 0) { e.st = 'chase'; e.atkCd = Math.max(e.atkCd, R(.1, .4)); } }
     else if (e.st === 'dead') { if (e.t > .8) e.alpha = Math.max(0, 1 - (e.t - .8) / .5); if (e.t > 1.35) { enemies.splice(i, 1); continue; } }
-    if (e.slow > 0) { sx *= .45; sz *= .45; } e.hv = Math.max(e.hp / e.maxHp, (e.hv ?? 1) - dt * (e.t > 0 ? .45 : 0)); if (e.rage && e.st !== 'dead' && Math.random() < dt * 7) E.fume(e.pos.x, e.pos.z);
+    if (e.slow > 0) { sx *= .45; sz *= .45; } e.hv = Math.max(e.hp / e.maxHp, (e.hv ?? 1) - dt * (e.t > 0 ? .45 : 0)); if (e.rage && e.st !== 'dead' && Math.random() < dt * 7) E.fume(e.pos.x, e.pos.z); if (e.elite && e.st !== 'dead' && Math.random() < dt * 5) E.glints(e.pos.x, e.pos.z, 1, .8, e.elite.col, { spread: 0 });
     if (e.st !== 'dead' && d > 26 && !e.quest && !bring) { endWarn(e); enemies.splice(i, 1); continue; }
     if (e.st !== 'dead') { for (const o of enemies) if (o !== e && o.st !== 'dead') { const ox = e.pos.x - o.pos.x, oz = e.pos.z - o.pos.z, q = Math.hypot(ox, oz), m = (e.r + o.r) * 1.2; if (q < m && q > .001) { const f = (m - q) * 5; sx += ox / q * f; sz += oz / q * f; } } const m = e.r + .5; if (d < m && P.st !== 'dash') { sx -= dx / d * (m - d) * 14; sz -= dz / d * (m - d) * 14; } }
     const f = Math.exp(-(e.y > 0 ? 1.8 : 7) * dt); e.vel.x *= f; e.vel.z *= f; e.pos.x += (e.vel.x + sx) * dt; e.pos.z += (e.vel.z + sz) * dt; world.collide(e.pos, e.r * .8); e.sq = Math.max(0, e.sq - dt * 6.5);
