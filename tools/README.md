@@ -19,7 +19,7 @@
 
 - `node plan.mjs 10000 40 1,1,1 6`：不用瀏覽器，幾秒算出幾天轉職、幾天練滿、材料夠不夠。改經驗或掉落後先跑這個。前面加 `SECOND=blade` 會在一轉練滿後二轉，繼續算下去
 - `node career.cjs sword normal 10000 41 6`：職業、玩法、每天步數、最高等級、天數。看升級速度、倒下次數和材料
-- `node manual.cjs sword 8`：用新手、普通、熟練三種反應手動打副本和王
+- `node manual.cjs sword 8 30 boss`：用新手、普通、熟練三種反應手動打副本和王（後面兩個可以不寫：等級、只打王或副本）。會躲王的招式
 - `node road.cjs sword 11:4,18:21`（角色等級:職業等級）：路上每 1,000 步倒下幾次
 - `node second.cjs boss 45 6 blade,guard`：二轉試打，也可以用 `dungeon`、`road`，或 `all` 檢查每一招都放得出來
 - `node monkey.cjs 1 30 390 664 blade`：亂按測試（種子、秒、寬、高、職業），按畫面上看得到的按鈕幾千次，看有沒有程式錯誤、NaN 或負的材料

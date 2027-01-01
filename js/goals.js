@@ -1,7 +1,7 @@
 // 目標的全部設定和規則：新手任務、每日目標、成就和稱號。要改內容、數量、獎勵，改這個檔案就好（這裡只有資料和規則，不碰畫面）
 import { KINDS } from './config.js';
 import { MATS, SLOTS, today } from './gear.js';
-import { bossKills, cardName, seen } from './cards.js';
+import { KINGS, bossKills, cardName, seen } from './cards.js';
 import { SKILLS, JOBS, root, isSecond, trialView } from './jobs.js';
 
 /* ========== 獎勵的寫法 ==========  mats 材料 { blade 煉刃石, plate 煉甲石 }，gear 裝備 { slot 部位, n 卡片格 }（等級照角色目前的），card 卡片，xp 經驗：抵打倒幾隻怪（職業經驗 +xp，角色經驗 +xp × 10） */
@@ -53,9 +53,10 @@ export const FEATS = [
   { id: 'lv', name: '角色等級', unit: '級', now: s => s.lv, at: [10, 15, 20, 25, 30, 35, 40, 50, 60, 80, 99], title: ['初出茅廬', '小有名氣', '身經百戰', '獨當一面', '名震一方', '一代高手', '頂尖強者', '超凡強者', '街頭英雄', '英雄之王', '活傳說'] },
   { id: 'job', name: '一轉職業等級', unit: '級', now: s => s.hero.job === 'novice' ? 0 : s.hero.prog[root(s.hero.job)].lv, at: [5, 10, 15, 20, 25, 30, 35, 40], title: ['職業新人', '職業好手', '熟練好手', '職業老手', '職業菁英', '職業高手', '職業大師', '登峰造極'] },
   { id: 'job2', name: '二轉職業等級', unit: '級', now: s => Math.max(0, ...Object.keys(JOBS).filter(isSecond).map(j => s.hero.prog[j]?.lv || 0)), at: [1, 10, 20, 30, 40], title: ['二轉達成', '進階好手', '進階高手', '進階大師', '獨步天下'] },
-  { id: 'kinds', name: '遇過的怪物', unit: '種', now: s => sumDex(s.gear, d => d.k ? 1 : 0), at: [3, 6, 10, 16, 20, 24], title: ['好奇的人', '觀察家', '怪物通', '怪物博士', '怪物學者', '圖鑑之主'] },
-  { id: 'cards', name: '收集卡片', unit: '種', now: s => sumDex(s.gear, d => d.n ? 1 : 0), at: [3, 8, 16, 24], title: ['卡片新手', '卡片玩家', '卡片大師', '卡片之王'] },
+  { id: 'kinds', name: '遇過的怪物', unit: '種', now: s => sumDex(s.gear, d => d.k ? 1 : 0), at: [3, 6, 10, 16, 20, 24, 26], title: ['好奇的人', '觀察家', '怪物通', '怪物博士', '怪物學者', '圖鑑之主', '萬怪全書'] },
+  { id: 'cards', name: '收集卡片', unit: '種', now: s => sumDex(s.gear, d => d.n ? 1 : 0), at: [3, 8, 16, 24, 26], title: ['卡片新手', '卡片玩家', '卡片大師', '卡片之王', '全卡收藏家'] },
   { id: 'boss', name: '打倒王', unit: '次', now: bosses, at: [1, 5, 20, 50], title: ['初戰告捷', '隊長剋星', '王者獵人', '不敗戰士'] },
+  { id: 'kings', name: '打倒過的王', unit: '種', now: s => KINGS.filter(K => seen(s.gear, K.img).k).length, at: [2, 3, 4], title: ['挑戰者', '王者剋星', '四王征服者'] },
   { id: 'frost', name: '打倒霜翼龍王', unit: '次', now: s => seen(s.gear, 'frostking').k, at: [1, 10, 30], title: ['屠龍者', '龍之剋星', '冰原霸主'] },
   { id: 'dungeon', name: '完成副本', unit: '次', now: s => s.f.n.dungeon, at: [1, 5, 20, 50], title: ['副本新兵', '副本常客', '副本專家', '副本之主'] },
   { id: 'elite', name: '打倒菁英怪', unit: '隻', now: s => s.f.n.elite, at: [1, 10, 50, 200], title: ['菁英獵手', '菁英剋星', '硬骨頭專家', '菁英終結者'] },
