@@ -161,6 +161,8 @@
 - 重畫：`python3 tools/bake-fx.py 預覽.png`，兩秒完成，需要 numpy 和 Pillow。亂數種子固定，重跑結果相同。
 - 加一種圖：寫一個回傳畫格的函式，放進 `SETS`。
 - 二轉技能的演出也在 `js/skill-fx.js`（「二轉」那一段：`gale`、`bulwark`、`toxic`、`mire`、`blizzard`、`seal`、`domain` 等），`js/skills2.js` 只管傷害和時間，畫面一律呼叫 `E.名稱()`。大範圍的旋風底色要用暗一點的顏色，`alpha` 不超過 .5，不然角色和怪物會被蓋成一片白。
+- 頭上的表情泡泡：`E.emote(名稱, 位置, 頭頂高度)`，名稱有 `bang`（發現你）、`ask`（跟丟了）、`angry`、`sweat`（累了）、`dots`、`sleep`（發呆）、`note`（打贏你）、`heart`（撿到好東西）。圖是自己畫的，不要換成 RO 原本的表情。怪物的表情由 `main.js` 的 `feel()` 控制，一次只冒一個。
+- 王的血條在 `js/hud.js` 的 `boss()`：王在角色前面時放腳下，在角色後面時放頭上，才不會蓋住角色。王剩一半體力時會「生氣」，只是樣子，不會變強。
 - 使用：在 `js/skill-fx.js` 用 `S.add({ id: '名稱', ... })`，參數說明在 `js/fx-sprites.js`。貼地的用 `FLAT`，站在地上的用 `STAND`，拉長的用 `LINE`。
 
 ### 穿在身上的裝備
