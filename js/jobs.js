@@ -111,7 +111,7 @@ export const active = h => h.job === 'novice' ? ['novice'] : isSecond(h.job) ? [
 export const COPY = ['sword', 'mage'].flatMap(j => JOBS[j].skills.filter(id => SKILLS[id].type === 'active')); // 「偷師」可以選的招式
 export const copied = h => h.job === 'drifter' && level(h, 'r_copy') ? h.copy || COPY[0] : null; // 現在偷學的是哪一招
 export const rank = (h, id) => active(h).some(j => JOBS[j].skills.includes(id)) ? level(h, id) : id === copied(h) ? valueAt('r_copy', level(h, 'r_copy')) : 0; // 這招現在有幾級的威力
-export const value = (h, id, k) => valueAt(id, rank(h, id), k);
+export const value = (h, id, k) => id ? valueAt(id, rank(h, id), k) : 0; // 空著的格子（null）就是 0
 export function copy(h, id) { if (!copied(h) || !COPY.includes(id)) return false; const i = h.load.indexOf(copied(h)); h.copy = id; if (i >= 0) h.load[i] = id; else pack(h); return true; } // 換一招偷學，原本帶著的那格直接換掉
 export const left = (h, j) => (h.prog[j]?.lv ?? 1) - 1 - JOBS[j].skills.reduce((n, id) => n + level(h, id), 0); // 還沒用的點數，各職業分開算
 export const points = h => active(h).reduce((n, j) => n + left(h, j), 0);
