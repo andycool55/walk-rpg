@@ -21,7 +21,7 @@ export function initBoss({ fx, WARN, E, sfx, shake, toast, hurt, inside, rnd = M
     start(e, p, d, now) { // 開始一招；回傳 false 就照平常追著你打
       if (now < (e.ready ??= now + 2.5)) return false; const id = choose(e, d, now); if (!id) return false; const m = MOVES[id]; (e.used ??= {})[id] = now; e.ready = now + 3; e.st = 'atk'; e.t = 0; e.done = false; e.wind = m.wind;
       e.zones = m.at(e.pos, p, rnd).map(([x, z, r, late, k]) => ({ x, z, r, k, t: m.wind + late, warn: fx.pl.add({ mode: WARN, x, z, y: .06, size: r, life: m.wind + late, color: 0xff4a36, gain: 1, alpha: .85 }) }));
-      e.end = Math.max(...e.zones.map(q => q.t)) + m.tail; if (!told.has(id)) { told.add(id); toast(m.name, '離開紅圈再反擊'); } return true;
+      E.windup?.(e.pos, e.r, m.wind); e.end = Math.max(...e.zones.map(q => q.t)) + m.tail; if (!told.has(id)) { told.add(id); toast(m.name, '離開紅圈再反擊'); } return true;
     },
     step(e) { // 出招中，每一格叫一次：時間到的圈打下去。回傳 true = 整招結束
       for (const q of e.zones) { if (q.hit || e.t < q.t) continue; q.hit = true; q.warn = null; if (!e.done) { e.done = true; sfx.boom(); shake(.45); } else sfx.ice?.(); E.icefall(q.x, q.z, q.r); if (inside(q.x, q.z, q.r)) hurt(q.k, e); }

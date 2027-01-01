@@ -110,7 +110,10 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 @media (max-height:640px) and (orientation:portrait){#toast{top:calc(268px + env(safe-area-inset-top))}}
 @media (max-height:640px) and (orientation:portrait){#combo{top:calc(262px + env(safe-area-inset-top))}#loot{top:calc(296px + env(safe-area-inset-top))}}
 @media (max-height:640px){#quest .meter,#quest small:last-child{display:none}}
-@media (max-height:640px) and (orientation:portrait){#cta{left:calc(10px + env(safe-area-inset-left));transform:none;min-width:0;width:calc(100% - 155px);padding:10px 6px}#cta b{font-size:18px;overflow:hidden;text-overflow:ellipsis}#cta small{white-space:normal}body.fight :is(#walk,#testb,#darkb,#skillb,#gearb){display:none}#btns button{height:41px}}
+@media (max-height:640px) and (orientation:portrait){#cta{left:calc(10px + env(safe-area-inset-left));transform:none;min-width:0;width:calc(100% - 155px);padding:10px 6px}#cta b{font-size:18px;overflow:hidden;text-overflow:ellipsis}#cta small{white-space:normal}#btns button{height:41px}}
+/* 打王和副本時只留「回正」和「音效」，訊息往上移，才看得到王和自己 */
+body.fight :is(#walk,#testb,#darkb,#skillb,#gearb,#auto){display:none}
+@media (orientation:portrait){body.fight #toast{top:calc(250px + env(safe-area-inset-top));left:50%;max-width:calc(100% - 24px)}body.fight #toast.major{padding:7px 16px 8px;font-size:18px}body.fight #toast small{font-size:13px;margin-top:1px}}
 @media (max-height:480px) and (orientation:landscape){#leave{left:calc(196px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));max-width:108px;padding:0 8px;white-space:normal}}
 @media (max-height:360px) and (orientation:landscape){#mapw{width:84px}#map{width:82px;height:82px}}
 @media (max-width:350px){#steps{max-width:172px}#steps i{display:none}}
