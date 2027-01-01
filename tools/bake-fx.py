@@ -267,10 +267,37 @@ def mud():  # 泥沼
     for i, (d, l) in enumerate(((.27, .55), (.19, .42), (.10, .27))): c[..., i] = d + (l - d) * np.floor(np.clip(v * 1.25 - .1, 0, 1) * 5) / 5
     rim = ss(.72, .8, r) * ss(.92, .86, r); c[..., :3] *= (1 - .5 * rim)[..., None]; sh = (v > .68) & (r < .74); c[sh, :3] = (.78, .68, .48); c[..., 3] = ss(.94, .86, r) * .93; return c
 
+def emote():  # 頭上的表情泡泡：驚嘆、疑問、生氣、流汗、沉默、想睡、音符、開心
+    K, W = (44, 36, 62, 255), (255, 253, 246, 255); H = lambda s: tuple(int(s[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+    R, B, G, Y, P = H('e23c34'), H('3f83e0'), H('7a7f98'), H('f2a51e'), H('f0608e')
+    def bub(icon):
+        def fn(d, k):
+            E = lambda x0, y0, x1, y1, f: d.ellipse([x0 * k, y0 * k, x1 * k, y1 * k], fill=f); Q = lambda p, f: d.polygon([(a * k, b * k) for a, b in p], fill=f); Ln = lambda p, w, f: (d.line([(a * k, b * k) for a, b in p], fill=f, width=int(w * k), joint='curve'), [E(a - w / 2, b - w / 2, a + w / 2, b + w / 2, f) for a, b in (p[0], p[-1])])
+            E(3, 2, 69, 56, K); Q([(26, 50), (36, 68), (46, 50)], K); E(6, 5, 66, 53, H('d9d3e6')); E(6, 5, 66, 50, W); Q([(30, 49), (36, 62), (42, 49)], W); icon(E, Q, Ln)
+        return pil(72, 72, fn)
+    def bang(E, Q, L): Q([(30, 11), (42, 11), (39, 33), (33, 33)], K); Q([(32, 13), (40, 13), (37.5, 31), (34.5, 31)], R); E(31, 35, 41, 45, K); E(33, 37, 39, 43, R)
+    def ask(E, Q, L): p = [(28, 20), (30, 15), (36, 13), (42, 15), (43, 21), (38, 26), (36, 31)]; L(p, 8, K); L(p, 4.4, B); E(31.5, 36, 40.5, 45, K); E(33.5, 38, 38.5, 43, B)
+    def angry(E, Q, L):
+        for sx in (-1, 1):
+            for sy in (-1, 1): p = [(36 + sx * 4, 28 + sy * 15), (36 + sx * 5, 28 + sy * 6), (36 + sx * 15, 28 + sy * 5)]; L(p, 7.5, K); L(p, 4.2, R)
+    def sweat(E, Q, L):
+        for x, y, s in ((29, 24, 1), (45, 31, .75)): Q([(x, y - 15 * s), (x + 9 * s, y + 4 * s), (x - 9 * s, y + 4 * s)], K); E(x - 9.5 * s, y - 4 * s, x + 9.5 * s, y + 14 * s, K); Q([(x, y - 10 * s), (x + 6.4 * s, y + 4 * s), (x - 6.4 * s, y + 4 * s)], B); E(x - 7 * s, y - 1.5 * s, x + 7 * s, y + 11.5 * s, B); E(x - 4.5 * s, y + 2 * s, x - .5 * s, y + 7 * s, W)
+    def dots(E, Q, L): [(E(x - 5, 23, x + 5, 33, K), E(x - 3.2, 24.8, x + 3.2, 31.2, G)) for x in (22, 36, 50)]
+    def zzz(E, Q, L):
+        for x, y, s in ((21, 26, 1), (38, 18, .8), (51, 12, .6)): p = [(x - 6 * s + 2, y), (x + 8 * s + 2, y), (x - 6 * s + 2, y + 14 * s), (x + 8 * s + 2, y + 14 * s)]; L(p, 6.4 * s ** .5, K); L(p, 3 * s ** .5, B)
+    def note(E, Q, L): p = [(30, 38), (30, 16), (47, 12), (47, 34)]; L(p, 7, K); E(20, 31, 34, 43, K); E(37, 27, 51, 39, K); L(p, 3.6, Y); E(22, 33, 32, 41, Y); E(39, 29, 49, 37, Y)
+    def heart(E, Q, L):
+        for g, c in ((0, K), (2.6, P)): E(19 + g, 12 + g, 38.5 - g * .6, 31 - g, c); E(33.5 + g * .6, 12 + g, 53 - g, 31 - g, c); Q([(20.6 + g * 1.1, 26 - g * .3), (51.4 - g * 1.1, 26 - g * .3), (36, 46 - g * 1.5)], c)
+        E(25, 17, 30, 22, W)
+    return [bub(f) for f in (bang, ask, angry, sweat, dots, zzz, note, heart)]
+def dizzy():  # 頭昏時繞圈的小星星
+    def fn(d, k): p = [(16 + math.sin(i * math.pi / 5) * (14 if i % 2 == 0 else 6.4), 17 - math.cos(i * math.pi / 5) * (14 if i % 2 == 0 else 6.4)) for i in range(10)]; c = lambda s: [((16 + (a - 16) * s) * k, (17 + (b - 17) * s) * k) for a, b in p]; d.polygon(c(1), fill=(106, 58, 16, 255)); d.polygon(c(.76), fill=(255, 210, 74, 255)); d.polygon(c(.4), fill=(255, 246, 200, 255))
+    return pil(32, 32, fn)
+
 SETS = {'boom': boom(), 'flame': flame(), 'meteor': meteor(), 'ice': ice(), 'rock': ice(EARTH), 'shard': shards(), 'bolt': bolt(), 'zap': zap(),
         'hit': hit(['c25a14', 'ffb52e', 'fff0a0'], 5), 'hitcold': hit(['2450b0', '6fb6ff', 'd6f3ff'], 8), 'hitdark': hit(['5a2490', 'b77bff', 'ecd8ff'], 12, 8), 'cut': cut(), 'claw': claw(), 'puff': puff(),
         'cstar': [circle('star')], 'cfire': [circle('fire')], 'cice': [circle('ice')], 'choly': [circle('holy')], 'crack': [decal('crack')], 'scorch': [decal('scorch')], 'frost': [decal('frost')], 'venom': [decal('venom')], 'shock': [shock()], 'pillar': [pillar()],
-        'glint': glint(), 'orb': orb(), 'wisp': wisp(), 'bubble': bubble(), 'bug': [px(s, 24, 24, 2) for s in BUG], 'leaf': [px(s, 20, 20, 2) for s in LEAF], 'petal': [px(s, 16, 16, 2) for s in PETAL], 'knife': [px(KNIFE, 56, 16, 2)], 'drop': [px(DROP[k], 28, 28, 2) for k in ('bag', 'card', 'blade', 'plate', 'coin')], 'bird': bird(), 'spar': spar(), 'cloud': [cloud()], 'tornado': tornado(), 'emblem': [emblem()], 'seal': [seal()], 'mud': [mud()]}
+        'glint': glint(), 'orb': orb(), 'wisp': wisp(), 'bubble': bubble(), 'bug': [px(s, 24, 24, 2) for s in BUG], 'leaf': [px(s, 20, 20, 2) for s in LEAF], 'petal': [px(s, 16, 16, 2) for s in PETAL], 'knife': [px(KNIFE, 56, 16, 2)], 'drop': [px(DROP[k], 28, 28, 2) for k in ('bag', 'card', 'blade', 'plate', 'coin')], 'bird': bird(), 'spar': spar(), 'cloud': [cloud()], 'tornado': tornado(), 'emblem': [emblem()], 'seal': [seal()], 'mud': [mud()], 'emote': emote(), 'dizzy': [dizzy()]}
 
 # ---------- 排進一張圖 ----------
 def main():
