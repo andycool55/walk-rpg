@@ -216,6 +216,7 @@
 | `app/` | iPhone app 的外殼，把這個遊戲包進去；看 [app/README.md](app/README.md) |
 | `.github/workflows/iphone-app.yml` | 用雲端 Mac 編譯 app，並在模擬 iPhone 上試玩 |
 | `js/power.js` | 每秒畫幾格、省電畫面 |
+| `js/quality.js` | 跑不動時降低解析度（1 → 0.7 → 0.55），順了一分鐘後再試著調回來 |
 | `sw.js`、`js/offline.js` | 沒網路也能開：開啟時先比對版本，同一版用手機存好的檔案，不同版就重新下載。存檔壞掉會自己丟掉重來 |
 | `js/ground-bake.js` | 街道地面先畫成小方塊存起來重複用，省掉約三分之二的繪圖。改了地面或光線的畫法會自動套用；如果遊戲中途會變（例如日夜），變的時候要呼叫 `street.bake.reset()` |
 | `js/ground-paint.js` | 地面和石頭的畫法（石板、草地、雜訊） |
