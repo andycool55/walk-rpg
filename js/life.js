@@ -1,14 +1,20 @@
 // 場景裡會動的小東西：蝴蝶、麻雀、螢火蟲、落葉、花瓣、鳥影、雲影、煙囪的煙。都放進特效圖那兩次繪圖（fx-sprites.js），不會多一次繪圖
 // 花、樹、煙囪在哪裡由地圖提供（world.spots，見 town.js 的 kit.begin）
-import { FLAT } from './fx-sprites.js';
+import { FLAT, STAND } from './fx-sprites.js';
 const R = (a, b) => a + Math.random() * (b - a), pick = L => L[Math.random() * L.length | 0], FAR = 13;
 const WING = [[1, 1, 1], [1, .86, .45], [.7, .85, 1], [1, .7, .55]], LEAF = [[1, 1, 1], [1.5, .95, .5], [1.6, .75, .5]];
 export class Life {
   constructor(fx) { this.fx = fx; this.n = { bug: 0, fly: 0, bird: 0 }; this.T = { slow: 1, bird: 4, shade: 9, cloud: 3, leaf: 0, smoke: 0 }; this.world = null; this.near = null; }
   every(k, dt, a, b) { if ((this.T[k] -= dt) > 0) return false; this.T[k] = R(a, b); return true; }
+  // 據點：火把的火、祭壇中間發亮的法陣、飄起來的靈魂和火星、貼地的霧
+  arena(dt, W, hero) {
+    const { fx } = this, boss = W.arena === 'boss', add = o => fx.add({ life_: true, ...o }); if (this.lit !== W || !fx.list.some(p => p.torch)) { this.lit = W; for (const q of W.spots.flames) { const soul = q.col[2] > .9, o = { mode: STAND, torch: true, x: q.x, y: q.y, z: q.z, life: 1e9, fade: 1, t: R(0, 1) }; if (soul) { add({ ...o, id: 'wisp', w: q.w, h: q.w * 1.7, fps: 9, add: .9, col: q.col }); add({ ...o, id: 'wisp', w: q.w * .55, h: q.w, fps: 11, add: 1, col: [.8, .95, 1], near: .05 }); } else add({ ...o, id: 'flame', w: q.w, fps: 12, add: .35 }); } for (const q of W.spots.glow) for (const [id, k, v, col] of [['cstar', 1, .12, [.62, .5, 1]], ['choly', .52, -.2, [.45, .75, 1]]]) add({ id, mode: FLAT, x: q.x, z: q.z, y: .045, w: q.w * k, vr: v, life: 1e9, fade: 1, add: .7, col, torch: true, on: p => { p.a = .34 + .16 * Math.sin(p.t * 1.6 + k * 4); } }); }
+    if (this.every('leaf', dt, .1, .22)) { const q = pick(W.spots.flames), soul = boss; if (soul) { const a = R(0, 6.28), r = Math.sqrt(Math.random()) * 10, z = W.spots.glow[0].z; add({ id: 'wisp', x: Math.sin(a) * r, z: z + Math.cos(a) * r, y: .1, vy: R(.35, .8), w: R(.1, .2), life: R(2.5, 4), fps: 6, fade: .5, add: 1, a: .7, col: [.5, .75, 1], on: p => { p.vx = Math.sin(p.t * 1.7 + r) * .25; } }); } else add({ id: 'glint', f: 0, x: q.x + R(-.1, .1), z: q.z, y: q.y + .3, vy: R(.7, 1.5), vx: R(-.3, .3), w: R(.12, .2), life: R(.8, 1.6), col: [1, .6, .25], add: 1 }); }
+    if (this.every('smoke', dt, .8, 1.4)) add({ id: 'puff', mode: FLAT, x: hero.x + R(-8, 8), z: hero.z + R(-8, 6), y: .09, w: R(3, 5), vx: R(.15, .4), rot: R(0, 6), vr: .08, life: 7, a: 0, col: boss ? [.6, .62, .95] : [.5, .44, .55], on: p => { p.a = .2 * Math.min(1, p.t / 2, (7 - p.t) / 2); } });
+  }
   // hero = 主角位置，foes = 怪物，L = daylight.js 算出來的光線
   update(dt, world, hero, foes, L) {
-    if (world !== this.world) { this.world = world; this.near = null; for (const p of this.fx.list) if (p.life_) p.dead = true; this.n = { bug: 0, fly: 0, bird: 0 }; } const { fx, n } = this, S = world.spots, night = L.night, W = world, add = o => { const p = fx.add({ life_: true, ...o }); return p; };
+    if (world !== this.world) { this.world = world; this.near = null; for (const p of this.fx.list) if (p.life_) p.dead = true; this.n = { bug: 0, fly: 0, bird: 0 }; } if (world.arena) return this.arena(dt, world, hero, L); const { fx, n } = this, S = world.spots, night = L.night, W = world, add = o => { const p = fx.add({ life_: true, ...o }); return p; };
     if (this.every('slow', dt, .5, .7) || !this.near) { const f = (l, d) => l.filter(q => Math.hypot(q.x - hero.x, q.z - hero.z) < d); this.near = { flowers: f(S.flowers, 9), trees: f(S.trees, 9), chimneys: f(S.chimneys, 12) }; } const N = this.near, gone = p => Math.hypot(p.x - hero.x, p.z - hero.z) > FAR;
     if (night < .4 && n.bug < 4 && N.flowers.length && Math.random() < dt * .8) { const s = pick(N.flowers), col = pick(WING).map((v, i) => v * L.tint[i]); if (Math.hypot(s.x - hero.x, s.z - hero.z) > 2) { n.bug++; const q = { s, a: R(0, 6), t: 0, h: R(.6, 1) }; add({ id: 'bug', x: s.x + R(-.5, .5), z: s.z + R(-.5, .5), y: .7, w: .42, fps: 9, life: R(9, 18), fade: .9, col, end: () => n.bug--, on: (p, d) => { // 在花附近繞，主角靠近就飛高躲開
       if ((q.t -= d) < 0) { q.t = R(.4, 1.1); q.a = Math.atan2(q.s.z - p.z, q.s.x - p.x) + R(-1.5, 1.5); q.h = R(.35, 1.1); } const hx = p.x - hero.x, hz = p.z - hero.z, r = Math.hypot(hx, hz), v = r < 1.3 ? 2.2 : .75; if (r < 1.3) { q.a = Math.atan2(hz, hx); q.h = 1.8; } p.vx += (Math.cos(q.a) * v - p.vx) * d * 4; p.vz += (Math.sin(q.a) * v - p.vz) * d * 4; p.y += (q.h + Math.sin(p.t * 9) * .12 - p.y) * d * 3; p.rot = Math.sin(p.t * 5) * .35; if (gone(p)) p.dead = true; } }); } }

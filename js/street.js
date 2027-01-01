@@ -5,6 +5,7 @@ import { GroundBake } from './ground-bake.js';
 import { hash } from './ground-paint.js';
 
 let tiles = null; // 地面貼圖只做一次，換地圖時重複使用
+export const getTiles = () => tiles; // 據點的場地（arena.js）也用這些貼圖
 export const SCALE = .5; // 1 公尺 = 遊戲裡 0.5 單位
 const FACE = { S: 0, E: Math.PI / 2, W: -Math.PI / 2, N: Math.PI };
 
