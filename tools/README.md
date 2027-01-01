@@ -23,11 +23,15 @@
 - `node road.cjs sword 11:4,18:21`（角色等級:職業等級）：路上每 1,000 步倒下幾次
 - `node second.cjs boss 45 6 blade,guard`：二轉試打，也可以用 `dungeon`、`road`，或 `all` 檢查每一招都放得出來
 - `node looks.cjs`：重做技能頁選路線用的二轉樣子（`sprites/gear/looks2.webp`）
-- `node offroad.cjs`：在公開地點用假的定位走過校園草地和馬路，兩邊都要出怪（要能連到地圖伺服器）
+- `node offroad.cjs`：在公開地點用假的定位走過校園草地、馬路和吊橋，都要出怪（要能連到地圖伺服器）
 - `node recall.cjs`：離開戰鬥圈的怪要馬上回到角色旁邊；坐車和副本不套用
 - `node mech.cjs`：卡片和被動技能的實際效果是否等於說明
 - `node power.cjs`：省電功能，走路時的格數、省電畫面有沒有照樣計步和打怪
 - `node ground.cjs [截圖資料夾]`：街道地面存起來重複用的版本，跟每格重畫的比對是不是一樣
+- `node offline.cjs`：斷線、訊號差、換版、存檔壞掉時能不能開（自己開小伺服器，不用先 npm start）
+- `node touch.cjs`：手指操作：自動時推搖桿接手、轉鏡頭、兩指縮放、擋掉瀏覽器手勢
+- `node remap.cjs [截圖資料夾]`：走路途中換地圖有沒有閃、怪有沒有留著（要能連到 OpenFreeMap）
+- `node long.cjs [步數]`：快轉走一萬步，看記憶體和速度有沒有越來越差
 - `node perf.cjs [資料夾] [load|run|all]`：量開啟時間、下載量、每格繪圖量和記憶體。改效能前後各跑一次比較；繪圖時間是用軟體算的，只看比例
 - `node save.cjs`：舊存檔、壞存檔、匯出和匯入。每一行都要是 ✓
 - `node shots.cjs`：各種手機尺寸的截圖和按鈕重疊（圖存在目前的資料夾，不要提交）

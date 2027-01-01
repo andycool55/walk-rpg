@@ -28,7 +28,8 @@ async function tile(x, y) {
 
 /* ---------- 經緯度 ↔ 以地圖中心為原點的公尺 ---------- */
 const N = 2 ** Z * EXT, px = lon => (lon + 180) / 360 * N, py = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * N; };
-export function projector(lat, lon) { const cx = px(lon), cy = py(lat), m = 40075016.7 * Math.cos(lat * Math.PI / 180) / N; return { cx, cy, m, to: (la, lo) => [(px(lo) - cx) * m, (py(la) - cy) * m] }; }
+export const GRID = 14.22; // 地圖中心對齊到 14.22 公尺的格子（地面貼圖重複一次的寬度），走路途中換地圖時，石板和草地才接得起來
+export function projector(lat, lon, m = 40075016.7 * Math.cos(lat * Math.PI / 180) / N) { const g = v => Math.round(v * m / GRID) * GRID / m, cx = g(px(lon)), cy = g(py(lat)); return { cx, cy, m, to: (la, lo) => [(px(lo) - cx) * m, (py(la) - cy) * m] }; }
 
 const WIDTH = { motorway: 15, trunk: 14, primary: 13, secondary: 11, tertiary: 9, minor: 7, busway: 8, service: 5, pedestrian: 6, path: 3.6, track: 4 };
 // 線段裁到方框內
@@ -45,14 +46,14 @@ const KIND = [
 ];
 
 // now：走路途中換地圖時傳進來。keep = 目前的定點 { event, name, at: [經緯度換算的位置] }，離你還近的就留著；skip = 剛打完的定點名稱，先不要再挑
-export async function fetchMap(lat, lon, size = 440, now) {
-  const P = projector(lat, lon), h = size / 2, hp = h / P.m, tiles = []; for (let x = Math.floor((P.cx - hp) / EXT); x <= Math.floor((P.cx + hp) / EXT); x++) for (let y = Math.floor((P.cy - hp) / EXT); y <= Math.floor((P.cy + hp) / EXT); y++) tiles.push([x, y]);
+export async function fetchMap(lat, lon, size = 440, now, scale) { // scale：沿用上一張地圖的比例
+  const P = projector(lat, lon, scale), h = size / 2, hp = h / P.m, tiles = []; for (let x = Math.floor((P.cx - hp) / EXT); x <= Math.floor((P.cx + hp) / EXT); x++) for (let y = Math.floor((P.cy - hp) / EXT); y <= Math.floor((P.cy + hp) / EXT); y++) tiles.push([x, y]);
   const data = await Promise.all(tiles.map(async ([x, y]) => ({ x, y, L: await tile(x, y) }))); return convert(data, P, size, now);
 }
 
 // 圖磚 → street.js 用的地圖格式
 export function convert(data, P, size, now) {
-  const h = size / 2, segs = [], names = [], pois = [], out = { size, real: true, proj: P, nodes: {}, roads: [], buildings: [], green: [], water: [], places: [], start: null };
+  const h = size / 2, segs = [], names = [], pois = [], out = { size, real: true, proj: P, org: [P.cx * P.m, P.cy * P.m], nodes: {}, roads: [], buildings: [], green: [], water: [], places: [], start: null };
   for (const { x, y, L } of data) {
     const T = q => [(x * EXT + q[0] - P.cx) * P.m, (y * EXT + q[1] - P.cy) * P.m], [bx0, by0] = T([0, 0]), [bx1, by1] = T([EXT, EXT]), X0 = Math.max(-h, bx0), Y0 = Math.max(-h, by0), X1 = Math.min(h, bx1), Y1 = Math.min(h, by1), inside = (q, m = 0) => q[0] >= X0 - m && q[0] < X1 + m && q[1] >= Y0 - m && q[1] < Y1 + m;
     for (const f of L.transportation || []) { const w = WIDTH[f.p.class]; if (!w || f.type !== 2 || f.p.brunnel === 'tunnel' || f.p.layer < 0 || f.p.indoor || f.p.subclass === 'platform') continue; const walk = f.p.class !== 'motorway' && !(f.p.class === 'trunk' && f.p.expressway) && !(f.p.ramp && f.p.class === 'trunk'); for (const g of f.g) for (let i = 1; i < g.length; i++) { const s = clip(T(g[i - 1]), T(g[i]), X0, Y0, X1, Y1); if (s && Math.hypot(s[0][0] - s[1][0], s[0][1] - s[1][1]) > .05) segs.push({ a: s[0], b: s[1], w: f.p.ramp ? 6 : w, walk }); } }

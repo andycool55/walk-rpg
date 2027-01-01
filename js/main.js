@@ -5,6 +5,9 @@ import { buildTown, GATE_Z } from './town.js';
 import { Particles, Planes, Spikes, GLOW, SMOKE, STREAK, CHIP, SLASH, WARN, SWIRL } from './fx.js';
 import { FxSprites, loadFx } from './fx-sprites.js';
 import { effects } from './skill-fx.js';
+import { lightAt, DAY } from './daylight.js';
+import { Lamps } from './lamps.js';
+import { Life } from './life.js';
 import { Numbers, input, initInput } from './hud.js';
 import { sfx, initAudio, setSound, suspend, hush } from './audio.js';
 import { VERSION, VIEW, TUNE, KINDS, PACE, GPS, DEMO } from './config.js';
@@ -13,12 +16,13 @@ import { initSteps } from './steps.js';
 import { initPlaces } from './places.js';
 import { Pace, Missed, Gps, HAS_GPS } from './walk.js';
 import { fetchMap } from './osm.js';
-import { buildStreet } from './street.js';
+import { buildStreet, SCALE } from './street.js';
+import { buildArena } from './arena.js';
 import { MAP } from './map-data.js';
 import * as J from './jobs.js';
 import { initSecond } from './skills2.js';
 import { initBoss } from './boss.js';
-import { drawIcon, drawGear } from './icons.js';
+import { drawIcon, drawGear, drawAll } from './icons.js';
 import { initSkills } from './skill-ui.js';
 import * as G from './gear.js';
 import * as C from './cards.js';
@@ -27,6 +31,7 @@ import * as F from './goals.js';
 import { RATE, upgrade } from './upgrade.js';
 import { initGoals, initResult } from './goal-ui.js';
 import { initPower } from './power.js';
+import { initOffline } from './offline.js';
 const { JOBS, SKILLS, JOB_EXP } = J;
 
 const $ = id => document.getElementById(id);
@@ -49,7 +54,7 @@ addEventListener('resize', resize);
 /* ---------- 共用狀態 ---------- */
 let world, street, town, fx, E, P, doll, batches, blobs, running = false, time = 0, camYaw = 0, camT = 0, hitstop = 0, slow = 1, slowT = 0, trauma = 0, zoom = 1, zoomT = 1, combo = 0, comboT = 0, kills = 0, area0 = '';
 const enemies = [], ghosts = [], shots = [], later = [], kick = new THREE.Vector3(), look = new THREE.Vector3();
-const shake = v => trauma = Math.min(1, Math.max(trauma, v) + v * .15), stop = v => hitstop = Math.max(hitstop, v), inField = () => world === street || P.pos.z > GATE_Z + 1.2;
+const shake = v => trauma = Math.min(1, Math.max(trauma, v) + v * .15), stop = v => hitstop = Math.max(hitstop, v), inField = () => world !== town || P.pos.z > GATE_Z + 1.2;
 // 逐格播放：t 秒落在第幾格
 const frameAt = (ms, t) => { t *= 1000; for (let i = 0; i < ms.length; i++) { if (t < ms[i]) return i; t -= ms[i]; } return ms.length - 1; }, sum = (ms, n = ms.length) => ms.slice(0, n).reduce((a, b) => a + b, 0) / 1000;
 
@@ -78,9 +83,9 @@ function recall(e) { // 路上的怪離開戰鬥圈，馬上瞬移到角色旁�
 }
 function spawnEnemy(boss = false) { // 王不會隨機出現，留給「走到定點」觸發
   const st = world === street, K = boss ? quest?.king || C.kingOf(gear, P.lv) : pickKind(); if (!K) return null; if (!batches[K.img]) { if (boss) loadBoss(K); return null; }
-  const q = st ? spot(P.pos.x, P.pos.z, 3.5, 8.5, K.r + .2) : spot(clamp(P.pos.x, -9, 9), Math.max(P.pos.z, 12), 5, 11, K.r + .2); if (!q) return null; const { x, z } = q, lv = boss ? P.lv : K.lv + over(), [hp, dmg] = tough(K, lv);
+  const q = boss && world.throne || (st ? spot(P.pos.x, P.pos.z, 3.5, 8.5, K.r + .2) : spot(clamp(P.pos.x, -9, 9), Math.max(P.pos.z, 12), 5, 11, K.r + .2)); if (!q) return null; const { x, z } = q, lv = boss ? P.lv : K.lv + over(), [hp, dmg] = tough(K, lv);
   enemies.push({ K, lv, hp, maxHp: hp, pos: new THREE.Vector3(x, 0, z), vel: new THREE.Vector3(), y: 0, vy: 0, yaw: R(0, 6.283), st: 'spawn', t: 0, at: R(0, 1), stun: 0, flash: 0, sq: 0, r: K.r, atkCd: R(.2, .9), strafe: R(-1, 1), warn: null, aggro: !!K.boss, wt: 0, wx: 0, wz: 0, alpha: 0, fell: false, seen: 0, slow: 0, poison: null, grit: 0, lost: 0, dmg });
-  E.spawn(x, z, K.boss); if (K.boss) sfx.spawn(); return enemies[enemies.length - 1];
+  if (K.boss) { E.entrance(x, z); sfx.spawn(); enemies[enemies.length - 1].t = -.75; /* 演出到一半才現身 */ later.push({ t: .5, f: () => banner(K.name, `Lv ${lv}`, 'boss') }, { t: .75, f: () => { shake(.9); sfx.boom(); } }); } else E.spawn(x, z, false); return enemies[enemies.length - 1];
 }
 let B = null; const endWarn = e => { if (e.zones) B.clear(e); if (e.warn) { e.warn.on = false; e.warn.o.visible = false; e.warn = null; } };
 function hurtEnemy(e, mul, o) {
@@ -155,7 +160,7 @@ function buttons() { // 按鈕跟著職業換圖示；還沒學的不顯示
   const u = $('ult'); u.hidden = !ultId || !sk(ultId); if (ultId && u._id !== ultId) { u._id = ultId; drawIcon(u.querySelector('canvas'), SKILLS[ultId].icon); u.setAttribute('aria-label', '大招：' + SKILLS[ultId].name); }
 }
 function gainExp(n) {
-  P.exp += n; if (P.lv >= TUNE.maxLv) P.exp = Math.min(P.exp, need(P.lv) - 1); if (P.exp < need(P.lv)) return saveHero(); const lv0 = P.lv; while (P.lv < TUNE.maxLv && P.exp >= need(P.lv)) { P.exp -= need(P.lv); P.lv++; } loadKinds(); refresh(true); saveHero(); toast(`升級了！ Lv ${P.lv}`, news(lv0)); levelFx();
+  P.exp += n; if (P.lv >= TUNE.maxLv) P.exp = Math.min(P.exp, need(P.lv) - 1); if (P.exp < need(P.lv)) return saveHero(); const lv0 = P.lv; while (P.lv < TUNE.maxLv && P.exp >= need(P.lv)) { P.exp -= need(P.lv); P.lv++; } loadKinds(); refresh(true); saveHero(); toast(`升級了！ Lv ${P.lv}`, news(lv0)); banner('LEVEL UP', `Lv ${P.lv}`); levelFx();
 }
 function news(lv0) { // 升級帶來什麼：數值、新裝備、新怪
   const n = P.lv - lv0, s = G.setFor(hero.job, P.lv), a = odds(lv0), k = ROAD.filter((K, i) => a[i] < .06 && odds()[i] >= .06); return [`攻擊 +${Math.round(TUNE.atk * 100 * n)}、體力 +${TUNE.hpUp * n}`, s !== G.setFor(hero.job, lv0) ? `開始掉${s.name}裝備` : '', k.length ? `開始遇到${k.map(K => K.name).join('、')}` : '', ...C.KINGS.filter(K => K.lv > lv0 && K.lv <= P.lv).map(K => `「王出現」定點會來${K.name}`)].filter(Boolean).join('，');
@@ -202,7 +207,7 @@ function checkGoals(first) { // 有完成的就發獎勵；試玩等級和打王
 }
 function startTrip(isSim) { if (trip) endTrip(); trip = { sim: isSim, steps: 0, meters: 0, t: time, kills, combo: 0, lv: P.lv, job: hero.job, jl: hero.prog[hero.job].lv, loot: {}, done: [] }; }
 function endTrip() { if (!trip) return; checkGoals(); const t = trip; trip = null; if (t.steps < 20) return; const r = { ...t, sec: time - t.t, kills: kills - t.kills, lv: [t.lv, P.lv], job: t.job === hero.job ? [t.jl, hero.prog[hero.job].lv] : [1, hero.prog[hero.job].lv], day: feat.day.steps, next: F.next(goalState()) }; if (quest || homeT > 0) tripWait = r; else showResult(r); } // 還在打王就等打完再顯示
-function autoBtn() { const b = $('auto'), t = world !== street; b.disabled = t; document.body.classList.toggle('fight', t); /* 小螢幕打王時，用不到的按鈕先收起來 */ txt(b, t ? '手動' : '自動'); b.setAttribute('aria-pressed', !t && input.auto); if ($('leave').hidden === !!quest) { $('leave').hidden = !quest; $('leave').textContent = '離開據點'; } $('quest').classList.toggle('off', t); }
+function autoBtn() { const b = $('auto'), t = world !== street; b.disabled = t; document.body.classList.toggle('fight', t); /* 小螢幕打王時，用不到的按鈕先收起來 */ txt(b.querySelector('.t'), t ? '手動' : '自動'); b.setAttribute('aria-pressed', !t && input.auto); if ($('leave').hidden === !!quest) { $('leave').hidden = !quest; $('leave').textContent = '離開據點'; } $('quest').classList.toggle('off', t); }
 function cta() { // 中下方的大按鈕：沒在走路時是「開始走路」，到定點時是「挑戰」
   const p = quest || homeT > 0 || P.st === 'dead' ? null : places.face(), go = !p && !quest && homeT <= 0 && !walk.isOn() && !sim, b = $('cta'); b.hidden = !p && !go; b.classList.toggle('fight', !!p); if (p) { txt(b.firstElementChild, `挑戰${p.event === 'boss' ? '王' : '副本'}：${p.name}`); txt(b.lastElementChild, '先停下來，看看四周再按'); } else if (go) { txt(b.firstElementChild, '開始走路'); txt(b.lastElementChild, '真的走，怪物才會出現'); }
 }
@@ -210,37 +215,56 @@ function tip() { // 倒下時提醒可以怎麼變強
   const n = J.points(hero), better = Object.keys(G.SLOTS).some(s => gear.bag.some(p => p.slot === s && G.better(gear, p, hero.job, P.lv))), stone = Object.keys(G.SLOTS).map(s => G.wornOf(gear, s)).some(p => p && G.canRefine(p) && p.r < G.safeOf(p) && gear.mats[G.matOf(p)] > 0); return n ? `還有 ${n} 點技能點，到「技能」學` : better ? '有更好的裝備，到「裝備」換上' : stone ? '有材料可以強化，到「裝備」試試' : '';
 }
 // 切換地圖：平常在街道，打王和副本時進到草原
-function enterWorld(w, x, z) { for (const e of enemies) endWarn(e); enemies.length = 0; ghosts.length = shots.length = later.length = fx.s.list.length = 0; /* 特效的位置是舊地圖的，一起清掉 */ X?.clear(); world.root.visible = false; world = w; w.root.visible = true; if (w !== street && P.tired) { P.tired = false; P.hp = Math.max(P.hp, P.maxHp * TUNE.foe.tired.until); } w.enter(); renderer.shadowMap.needsUpdate = true; P.pos.set(x, 0, z); P.y = 0; if (P.st !== 'dead') { endSpin(); setSt('move'); } P.follow = false; look.x = x; look.z = z; if (!CALM && running) $('white').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }); }
+/* ---------- 光線 ---------- */
+let light = DAY, lightT = 0, lamps = null, life = null, clock = null; const LIGHT = 'walk-rpg-light'; let byTime = true; try { byTime = localStorage.getItem(LIGHT) !== 'day'; } catch { /* 不能存就跟著時間 */ }
+function setLight() { // 跟著手機的時間調整光線，每分鐘看一次；clock 是測試用的固定時間
+  const L = light = world.light ? world.light : byTime || clock ? lightAt(clock || new Date()) : DAY, { sun, hemi } = town, key = JSON.stringify(L.sun.map(v => v.toFixed(2)).concat(L.si.toFixed(2), L.hi.toFixed(2))); lightT = 60; if (key === setLight.key) return; setLight.key = key;
+  sun.color.setRGB(...L.sun, THREE.SRGBColorSpace); sun.intensity = L.si; hemi.color.setRGB(...L.sky, THREE.SRGBColorSpace); hemi.groundColor.setRGB(...L.ground, THREE.SRGBColorSpace); hemi.intensity = L.hi; scene.background.setRGB(...L.bg, THREE.SRGBColorSpace); scene.fog.color.copy(scene.background);
+  shared.uTint.value.set(...L.tint); const M = town.kit.mats; M.house.emissiveIntensity = L.night * .95; M.water.color.setRGB(...L.tint, THREE.SRGBColorSpace); lamps.light(L.night); street.bake?.reset(); renderer.shadowMap.needsUpdate = true;
+}
+function enterWorld(w, x, z) { for (const e of enemies) endWarn(e); enemies.length = 0; ghosts.length = shots.length = later.length = fx.s.list.length = 0; life.world = null; /* 特效的位置是舊地圖的，一起清掉 */ X?.clear(); world.root.visible = false; world = w; w.root.visible = true; if (w !== street && P.tired) { P.tired = false; P.hp = Math.max(P.hp, P.maxHp * TUNE.foe.tired.until); } w.enter(); lamps.set(w.spots.lamps); setLight(); lamps.light(light.night); renderer.shadowMap.needsUpdate = true; P.pos.set(x, 0, z); P.y = 0; if (P.st !== 'dead') { endSpin(); setSt('move'); } P.follow = false; look.x = x; look.z = z; if (!CALM && running) $('white').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500 }); }
 const goHome = () => { enterWorld(street, street.nav.pos.x, street.nav.pos.z); dropKinds(); if (tripWait) { showResult(tripWait); tripWait = null; } };
 
 /* ---------- 真實地圖和 GPS ---------- */
 let loading = false, retryT = 0; const live = () => !!(gps.id !== null && !sim && world === street && street.proj && street.nav.target);
-function swapStreet(map) { const old = street, inTown = world === town; street = buildStreet(scene, map, town, renderer); places.use(street.places); $('credit').hidden = !map.real; if (inTown) street.root.visible = false; else goHome(); old.dispose(); }
+async function swapStreet(map, moving) { // 蓋好新的街道再換上；走路途中換的話接著玩，不閃也不清怪
+  const old = street, next = await buildStreet(scene, map, town, renderer, running); if (quest || homeT > 0) { next.dispose(); return false; } /* 蓋的時候剛好進了據點 */ const d = moving && world === old && map.org && old.org ? [0, 1].map(i => (old.org[i] - map.org[i]) * SCALE) : null;
+  street = next; places.use(street.places); $('credit').hidden = !map.real; if (d && Math.hypot(...d) < 130) glide(old, ...d); else if (world === town) street.root.visible = false; else goHome(); if (world === street && lamps) { lamps.set(street.spots.lamps); lamps.light(light.night); } old.dispose(); return true;
+}
+function glide(old, dx, dz) { // 新地圖的中心不一樣，把所有東西一起搬過去，看起來就像沒換過
+  const N = street.nav, A = old.nav, mv = o => { o.x += dx; o.z += dz; }; Object.assign(N.pos, A.pos); mv(N.pos); if (A.target) { N.target = { ...A.target }; mv(N.target); } N.road = A.road; for (const l of [[P.pos, look], enemies.map(e => e.pos), shots, ghosts, nums.list, ...Object.values(fx).map(f => f.list || [])]) l.forEach(mv);
+  P.lx += dx; P.lz += dz; for (const e of enemies) if (e.ax !== undefined) { e.ax += dx; e.az += dz; } for (const q of fx.pl.pool) if (q.on) mv(q.o.position); X.move(dx, dz); world = street; street.enter(true);
+}
 async function loadMap(lat, lon, moving) { // 抓地圖、蓋街道；失敗就留在原本的地圖
-  if (loading) return false; loading = true; toast('載入地圖中…'); try { const m = await fetchMap(lat, lon, GPS.mapSize, moving && street.proj ? places.now(street.raw, street.proj) : undefined); await new Promise(r => setTimeout(r, 60)); if (quest || homeT > 0) return false; swapStreet(m); return true; } catch (e) { console.warn(e); toast(/沒有可以走/.test(e.message) ? e.message : '地圖載入失敗，請檢查網路'); retryT = time + 15; return false; } finally { loading = false; }
+  if (loading) return false; loading = true; const go = moving && street.proj; if (!go) toast('載入地圖中…'); try { const m = await fetchMap(lat, lon, GPS.mapSize, ...(go ? [places.now(street.raw, street.proj), street.proj.m] : [])); await new Promise(r => setTimeout(r, 60)); if (quest || homeT > 0) return false; return await swapStreet(m, go); } catch (e) { console.warn(e); toast(/沒有可以走/.test(e.message) ? e.message : '地圖載入失敗，請檢查網路'); retryT = time + 15; return false; } finally { loading = false; }
 }
 async function onFix(f) {
   if (sim) return; pace.setGps(f.kmh, time); const go = () => { const [x, z] = street.toLocal(f.lat, f.lon); street.nav.follow(x, z); };
   const far = !street.proj || (([x, z]) => Math.max(Math.abs(x), Math.abs(z)))(street.proj.to(f.lat, f.lon)) > street.half - 110;
-  if (far && !loading && !quest && homeT <= 0 && time > retryT && (!street.proj || pace.state(time).mode !== 'car')) { if (await loadMap(f.lat, f.lon, true) && !sim) { go(); goHome(); toast(street.nav.road); } return; }
+  if (far && !loading && !quest && homeT <= 0 && time > retryT && (!street.proj || pace.state(time).mode !== 'car')) { const first = !street.proj; if (await loadMap(f.lat, f.lon, true) && !sim) { go(); if (first) { goHome(); toast(street.nav.road); } } return; }
   if (street.proj && !(far && pace.state(time).mode === 'car')) go();
   if (!walk.counting() && f.kmh > 1.5 && f.kmh < 15 && f.dt > 0) { const m = f.kmh / 3.6 * f.dt; walked(m / .7); } // 沒有動作感應時，用移動距離換算步數
   else if (walk.counting() && !self.appNative) { const n = missed.fix(f.kmh, f.dt, f.acc, pace, time); if (n) walk.add(n); } // 有感應但漏算時補回來（app 用系統計步，不用補）
 }
 const gps = new Gps(onFix, e => { if (e.code === 1) { gps.stop(); toast('沒有定位權限，先用步數計算'); } else if (time > retryT) { retryT = time + 15; toast('GPS 訊號弱，請到空曠處'); } });
 const MAPS = [
-  { id: 'map0', name: '虛構街區', on: () => !street.proj, go: () => { if (quest || homeT > 0) return toast('先打完現在這一場'); walk.stop(); swapStreet(MAP); } },
+  { id: 'map0', name: '虛構街區', on: () => !street.proj, go: () => { if (quest || homeT > 0) return toast('先打完現在這一場'); if (loading) return toast('地圖還在載入，等一下再試'); walk.stop(); loading = true; swapStreet(MAP).finally(() => loading = false); } },
   { id: 'map1', name: DEMO.name, on: () => !!street.proj && street.demo, go: async () => { if (quest || homeT > 0) return toast('先打完現在這一場'); if (self.claude) return toast('真實地圖要在網站版才能用'); walk.stop(); if (await loadMap(DEMO.lat, DEMO.lon)) { street.demo = true; toast(DEMO.name); } } },
   { id: 'map2', name: '我的位置', on: () => !!street.proj && !street.demo, go: () => { if (quest || homeT > 0) return toast('先打完現在這一場'); if (!HAS_GPS) return toast('定位要在網站版才能用'); walk.stop(); toast('正在找你的位置…'); navigator.geolocation.getCurrentPosition(p => loadMap(p.coords.latitude, p.coords.longitude), e => toast(e.code === 1 ? '沒有定位權限' : '找不到你的位置'), { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }); } },
 ];
 /* ---------- 走到定點 → 王、副本、特殊事件 ---------- */
 let quest = null, places = null, homeT = 0;
+const arenas = {}, arenaOf = k => arenas[k] ||= buildArena(k, scene, town, town.sun); // 據點的場地，第一次去才蓋
+function banner(s, sub = '', cls = '') { // 畫面中間的大字：進場、王登場、升級
+  if (saver?.isDark()) return; const b = $('banner'); b.className = cls; b.firstElementChild.textContent = s; b.lastElementChild.textContent = sub; for (const e of [b, b.firstElementChild, b.lastElementChild]) e.getAnimations().forEach(a => a.cancel()); b.animate([{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .75 }, { opacity: 0 }], { duration: 1900 }); if (CALM) return;
+  b.firstElementChild.animate([{ transform: 'scale(1.6)', letterSpacing: '.5em' }, { transform: 'none', letterSpacing: '.12em' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.3,1)' }); b.lastElementChild.animate([{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'translateY(10px)', opacity: 0, offset: .4 }, { transform: 'none', opacity: 1 }], { duration: 700 });
+}
 function arrive(p) {
   if (p.event === 'treasure') { P.hp = P.maxHp; P.sp = 100; E.level(P.pos); sfx.level(); toast(`體力全滿，經驗 +${p.exp}`); gear.pull = Date.now() + C.PULL * 1000; if (gear.bag.some(q => q.c.length)) toast('10 分鐘內可以到「裝備」拆卡片'); bagPage.draw(); gainExp(p.exp); gainJob(JOB_EXP.treasure); return; }
-  const held = toastQ.splice(0); /* 還沒播的訊息等打完再播，不要擋住手動戰鬥 */ enterWorld(town, 0, 10); if (C.bossKills(gear) + feat.n.dungeon < 3) toast('這裡要自己打！', `左邊拖曳移動，右邊按鈕攻擊。看到紅圈就走開，倒下 ${TUNE.foe.lives} 次就失敗`); else toast('據點只能手動打', `倒下 ${TUNE.foe.lives} 次就失敗`);
+  const held = toastQ.splice(0); /* 還沒播的訊息等打完再播，不要擋住手動戰鬥 */ const A = arenaOf(p.event === 'boss' ? 'boss' : 'dungeon'); enterWorld(A, ...A.start); banner(A.name, p.event === 'boss' ? '王就在這裡' : `打倒 ${p.count} 隻怪物`); if (C.bossKills(gear) + feat.n.dungeon < 3) toast('這裡要自己打！', `左邊拖曳移動，右邊按鈕攻擊。看到紅圈就走開，倒下 ${TUNE.foe.lives} 次就失敗`); else toast('據點只能手動打', `倒下 ${TUNE.foe.lives} 次就失敗`);
   const hunt = p.event === 'dungeon' ? C.huntOf(gear, P.lv) : null, king = p.event === 'boss' ? C.kingOf(gear, P.lv) : null;
   quest = { p, hunt, king, left: p.event === 'boss' ? 1 : p.count, kills: 0, total: p.event === 'boss' ? 1 : p.count, t: 1.2, held, lives: TUNE.foe.lives };
-  town.layGround(); if (king) loadBoss(king); if (hunt && !batches[hunt.img]) { const q = quest; loadSprites([hunt.img]).then(() => addBatch(hunt.img)).catch(() => { q.hunt = null; }); } // 選的怪太低等時圖還沒載入，載不到就打平常的怪
+  if (king) loadBoss(king); if (hunt && !batches[hunt.img]) { const q = quest; loadSprites([hunt.img]).then(() => addBatch(hunt.img)).catch(() => { q.hunt = null; }); } // 選的怪太低等時圖還沒載入，載不到就打平常的怪
 }
 function updateQuest(dt) { // 一次放幾隻，打完再補，直到全部打倒
   if (homeT > 0 && (homeT -= dt) <= 0) goHome(); if (!quest) return; quest.t -= dt; const boss = quest.p.event === 'boss', up = enemies.filter(e => e.quest && e.st !== 'dead').length;
@@ -309,7 +333,7 @@ function blast(x, z, dmg, meteor) { // 大招落地：劍行者和術行者共�
   stop(.17); slowT = .3; shake(1); area(x, z, TUNE.ult.range, { dmg, knock: 12, pop: 9, stop: .17, shake: 1, heavy: true, crit: .6, gain: .4, el: meteor ? 'fire' : 'steel' });
 }
 function updatePlayer(dt) {
-  P.auto = input.auto && (world === street || !!self.game.autoSpot) && P.st !== 'dead'; /* 據點的王和副本只能手動；autoSpot 只給開發測試用 */ if (P.auto) autoPlay(); X.tick(dt); P.t += dt * (P.st === 'atk' || P.st === 'cast' ? 1 + X.haste() : 1); P.inv -= dt; P.aid -= dt; const cool = dt * (1 + (sk('m_calm') && !['still', 'car'].includes(pace.state(time).mode) ? sk('m_calm') : 0) + worn.cool); for (const k in P.cd) P.cd[k] -= cool; if (P.chain > 0) P.chain -= dt; const st = P.st, w = want(), press = input.press; let mx = 0, mz = 0;
+  if (Math.hypot(input.x, input.y) > .1) { if (!(P.hand > 0) && input.auto && world === street) saver.once('hand', '手動移動中，放開搖桿就會繼續自動'); P.hand = 1.2; } else P.hand -= dt; /* 自動時推搖桿就馬上聽你的，放開 1.2 秒後接回自動 */ P.auto = input.auto && !(P.hand > 0) && (world === street || !!self.game.autoSpot) && P.st !== 'dead'; /* 據點的王和副本只能手動；autoSpot 只給開發測試用 */ if (P.auto) autoPlay(); X.tick(dt); P.t += dt * (P.st === 'atk' || P.st === 'cast' ? 1 + X.haste() : 1); P.inv -= dt; P.aid -= dt; const cool = dt * (1 + (sk('m_calm') && !['still', 'car'].includes(pace.state(time).mode) ? sk('m_calm') : 0) + worn.cool); for (const k in P.cd) P.cd[k] -= cool; if (P.chain > 0) P.chain -= dt; const st = P.st, w = want(), press = input.press; let mx = 0, mz = 0;
   if (P.st !== 'dead' && !enemies.some(e => e.aggro)) P.hp = Math.min(P.maxHp, P.hp + P.maxHp * (P.tired ? TUNE.foe.tired.heal : TUNE.foe.heal) * dt); if (P.tired && P.hp >= P.maxHp * TUNE.foe.tired.until) { P.tired = false; toast('體力恢復了，繼續走吧'); }
   const act = can => { // 大招和位移技能可以打斷普通攻擊，其他的要等這一下打完
     if (P.st === 'dead') return true; const busy = st === 'ult' || (st === 'spin' && P.spin.flurry) || (st === 'cast' && P.cast.reach === 9); if (press.ult > 0 && ultId && !busy) { if (useSkill(ultId)) { press.ult = 0; return true; } }
@@ -371,7 +395,7 @@ function updateEnemies(dt) {
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i], K = e.K; if (bring && !['dead', 'hurt'].includes(e.st) && e.y <= 0 && outside(e.pos)) recall(e); const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 1; e.t += dt; e.at += dt; e.atkCd -= dt; e.grit -= dt; e.seen -= dt; let sx = 0, sz = 0, mv = false;
     if (e.y > 0 || e.vy > 0) { e.vy -= 24 * dt; e.y += e.vy * dt; if (e.y <= 0) { e.y = 0; if (e.vy < -5) { dust(e.pos.x, e.pos.z, 4, 2.2); if (e.st === 'dead' && !e.fell) { e.fell = true; e.vy = 2.4; } else e.vy = 0; } else e.vy = 0; } }
-    if (e.st !== 'dead') e.alpha = Math.min(1, e.alpha + dt * 2.5); if (e.slow > 0) e.slow -= dt; if (e.poison && e.st !== 'dead') poisonTick(e, dt);
+    if (e.st !== 'dead' && e.t > -.2) e.alpha = Math.min(1, e.alpha + dt * 2.5); if (e.slow > 0) e.slow -= dt; if (e.poison && e.st !== 'dead') poisonTick(e, dt);
     if (e.quest && e.st === 'chase') { // 副本和王的怪被地形擋住 8 秒，就移到你旁邊，避免打不完
       if ((e.lost = d > 3 && e.seen <= 0 && P.st !== 'dead' ? e.lost + dt : 0) > 8) { e.lost = 0; for (let t = 0; t < 40; t++) { const a = R(0, 6.283), r = R(2, 4), x = P.pos.x + Math.cos(a) * r, z = P.pos.z + Math.sin(a) * r; if (!world.canSpawn(x, z, e.r + .2, t > 20)) continue; e.pos.set(x, 0, z); e.alpha = 0; E.spawn(x, z); break; } }
     }
@@ -406,13 +430,13 @@ function hud(rdt) {
   bar('hp', P.hp / P.maxHp, `${Math.ceil(P.hp)} / ${P.maxHp}${P.guard > 0 ? ` +${Math.ceil(P.guard)}` : ''}`); bar('sp', P.sp / 100, `${Math.floor(P.sp)} / 100`); bar('xp', P.exp / need(P.lv), `${Math.floor(P.exp / need(P.lv) * 100)}%`); txt($('lv'), 'Lv ' + P.lv); const jp = hero.prog[hero.job]; bar('jp', jp.lv >= job().max ? 1 : jp.exp / job().need(jp.lv), jp.lv >= job().max ? `${jp.lv} 滿級` : `${jp.lv} 級 ${Math.floor(jp.exp / job().need(jp.lv) * 100)}%`); $('hp').classList.toggle('low', P.hp / P.maxHp < .3);
   for (const [k, el] of cdEl) { const id = k === 'ult' ? ultId : skillIds[k[2]]; if (!id) continue; const cd = Math.max(0, P.cd[id] || 0), left = k === 'ult' ? 1 - P.sp / 100 : cd / SKILLS[id].cd, b = left > .001 ? `linear-gradient(#0c1430b8 ${left * 100}%,#0000 0)` : 'none'; if (el._b !== b) el.style.background = el._b = b; txt(el.firstElementChild, k === 'ult' ? (left > 0 ? Math.floor(P.sp) + '%' : '') : left > 0 ? String(Math.ceil(cd)) : ''); }
   const full = P.sp >= 100; if (full !== wasFull) { wasFull = full; $('ult').classList.toggle('full', full); if (full && ultId && sk(ultId)) sfx.ready(); }
-  const a = world === street ? street.nav.road : inField() ? '南門外草原' : '南門廣場'; if (a !== area0) { if (!area0) toast('拿著手機走路，怪物才會出現'); area0 = a; txt($('where'), a); } paceHud(); if ((checkT -= rdt) < 0) { checkT = .4; checkGoals(); cta(); autoBtn(); }
+  const a = world === street ? street.nav.road : world.name || (inField() ? '南門外草原' : '南門廣場'); if (a !== area0) { if (!area0) toast('拿著手機走路，怪物才會出現'); area0 = a; txt($('where'), a); } paceHud(); if ((checkT -= rdt) < 0) { checkT = .4; checkGoals(); cta(); autoBtn(); }
   if ((mapT -= rdt) < 0) { mapT = .1; const c = $('map'), g = c.getContext('2d'), S = c.width, [mx, my] = world.miniOf(P.pos.x, P.pos.z); g.imageSmoothingEnabled = false; g.fillStyle = '#589a40'; g.fillRect(0, 0, S, S); g.save(); g.translate(S / 2, S / 2); g.rotate(camYaw); g.translate(-mx, -my); g.drawImage(world.mini, 0, 0); if (world === street) { const dot = (q, r, c) => { const [x, y] = world.miniOf(q.x, q.z); g.fillStyle = '#10183a'; g.beginPath(); g.arc(x, y, r + 1, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }; for (const m of places.marks) dot(street.nodes[m], 4, '#ffd24a'); dot(street.nav.pos, 3, '#3d8dff'); } for (const e of enemies) if (e.st !== 'dead') { const [x, y] = world.miniOf(e.pos.x, e.pos.z), r = e.K.boss ? 3 : 1.6; g.fillStyle = '#5a0a10'; g.fillRect(x - r - .7, y - r - .7, r * 2 + 1.4, r * 2 + 1.4); g.fillStyle = '#ff4a3c'; g.fillRect(x - r, y - r, r * 2, r * 2); } g.restore(); g.save(); g.translate(S / 2, S / 2); g.rotate(camYaw - P.yaw + Math.PI); g.fillStyle = '#10183a'; g.beginPath(); g.moveTo(0, -7); g.lineTo(5.5, 5.5); g.lineTo(-5.5, 5.5); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -4.5); g.lineTo(3.4, 3.8); g.lineTo(-3.4, 3.8); g.fill(); g.restore(); }
 }
 
 /* ---------- 每幀 ---------- */
 function updateCamera(rdt) {
-  const k = input.keys || {}; input.turn += ((k.KeyQ ? 1 : 0) - (k.KeyE ? 1 : 0)) * 2.2 * rdt; camT += input.turn; input.turn = 0; camYaw = damp(camYaw, camT, 16, rdt);
+  const k = input.keys || {}; input.turn += ((k.KeyQ ? 1 : 0) - (k.KeyE ? 1 : 0)) * 2.2 * rdt; camT += input.turn; input.turn = 0; camYaw = damp(camYaw, camT, 30, rdt);
   zoom = damp(zoom, zoomT * input.zoom * (world.zoom || 1), 9, rdt); trauma = Math.max(0, trauma - rdt * 1.9); kick.multiplyScalar(Math.exp(-13 * rdt)); const s = trauma * trauma * (CALM ? .1 : .45), t = time * 34, D = camDist * zoom, ox = Math.sin(t * 1.13) * s + Math.sin(t * 2.7) * s * .4, oy = Math.cos(t * 1.37) * s + Math.sin(t * 2.1) * s * .4;
   look.x = damp(look.x, P.pos.x, 8, rdt); look.z = damp(look.z, P.pos.z, 8, rdt); look.y = .9 + P.y * .25; const c = Math.cos(PITCH) * D, sy = Math.sin(camYaw), cy = Math.cos(camYaw), rx = cy * ox, rz = -sy * ox, dn = W < H ? .5 : .1; const lx = look.x + kick.x + rx + sy * dn, lz = look.z + kick.z + rz + cy * dn;
   camera.position.set(lx + sy * c, look.y + oy + Math.sin(PITCH) * D, lz + cy * c); camera.lookAt(lx, look.y + oy, lz); camera.updateMatrixWorld(true); scene.fog.near = D + 16; scene.fog.far = D + 52;
@@ -431,8 +455,7 @@ function step(rdt) {
   if (running) { simulate(rdt); updatePlayer(dt); updateShots(dt); updateQuest(dt); if (comboT > 0 && (comboT -= dt) <= 0) { combo = 0; $('combo').style.opacity = 0; } hud(rdt); }
   updateEnemies(dt); const fk = Math.exp(-14 * rdt); if (P.st !== 'ult') P.flash *= fk; if (hitstop <= 0) for (const e of enemies) e.flash *= fk; for (let i = ghosts.length - 1; i >= 0; i--) if ((ghosts[i].t += fdt) > .26) ghosts.splice(i, 1);
   if (world.fountain && Math.random() < rdt * 40) { const [x, z] = world.fountain, a = R(0, 6.283), s = R(.6, 1.1); fx.p.add({ x, z, y: 2.7, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: R(2, 3), g: 9, s0: .07, s1: .05, life: .85, type: CHIP, r: .82, gr: .95, b: 1 }); }
-  if (Math.random() < rdt * 3) fx.p.add({ x: look.x + R(-7, 7), z: look.z + R(-9, 7), y: R(2, 5), vx: R(.3, .9), vy: R(-.7, -.3), vz: R(-.2, .3), s0: .055, s1: .055, rot: R(0, 6), vr: R(-2, 2), life: 4, type: CHIP, r: 1, gr: .8, b: .87, a: .9 });
-  world.update(time, rdt, P.pos); if (saver?.isDark()) { for (const k in fx) fx[k].update?.(fdt); /* 特效也要結束，不然會越積越多 */ nums.list.length = 0; return; } /* 省電畫面：只算不畫 */ updateCamera(rdt); drawSprites(); fx.p.update(fdt); fx.pl.update(fdt); fx.sp.update(fdt); fx.s.update(fdt); renderer.render(scene, camera); world.after?.(); nums.draw(rdt * (hitstop > 0 ? .5 : 1), camera, W, H, ndpr);
+  world.update(time, rdt, P.pos); town.U.uTime.value = time; town.U.uHero.value.set(P.pos.x, P.pos.z); if ((lightT -= rdt) < 0) setLight(); if (!saver?.isDark()) life.update(rdt, world, P.pos, enemies, light); if (saver?.isDark()) { for (const k in fx) fx[k].update?.(fdt); /* 特效也要結束，不然會越積越多 */ nums.list.length = 0; return; } /* 省電畫面：只算不畫 */ updateCamera(rdt); drawSprites(); fx.p.update(fdt); fx.pl.update(fdt); fx.sp.update(fdt); fx.s.update(fdt); renderer.render(scene, camera); world.after?.(); nums.draw(rdt * (hitstop > 0 ? .5 : 1), camera, W, H, ndpr);
 }
 let lastT = 0, slowN = 0, fps = 60, adapt = true, tried = 0, saver = null, due = 0, was = true;
 function frame(t) {
@@ -445,15 +468,15 @@ function frame(t) {
 
 /* ---------- 開始 ---------- */
 async function boot() {
-  const was = load(), old = upgrade(was); if (old !== was) save(old); /* 換算過就整份先存，不然只存到一半會被當成換過了 */ hero = J.restore(old); resize(); initInput(); drawIcon($('atk').querySelector('canvas'), 'atk'); const fxIm = loadFx(), barI = $('go').firstElementChild, label = $('go').lastElementChild; const pics = loadSprites([...nearKinds(clamp(old.lv | 0, 1, 99)), ...Object.values(job().layers)], k => barI.style.transform = `scaleX(${k * .8})`); pics.catch(() => { }); await new Promise(r => setTimeout(r, 20)); /* 圖在下載時，同時蓋街道 */ town = buildTown(scene); street = buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter(); await pics;
+  const was = load(), old = upgrade(was); if (old !== was) save(old); /* 換算過就整份先存，不然只存到一半會被當成換過了 */ hero = J.restore(old); resize(); initInput(); drawAll(); drawIcon($('atk').querySelector('canvas'), 'atk'); const fxIm = loadFx(), barI = $('go').firstElementChild, label = $('go').lastElementChild; const pics = loadSprites([...nearKinds(clamp(old.lv | 0, 1, 99)), ...Object.values(job().layers)], k => barI.style.transform = `scaleX(${k * .8})`); pics.catch(() => { }); await new Promise(r => setTimeout(r, 20)); /* 圖在下載時，同時蓋街道 */ town = buildTown(scene); street = await buildStreet(scene, MAP, town, renderer); town.root.visible = false; world = street; street.enter(); await pics;
   const bc = document.createElement('canvas'); bc.width = bc.height = 24; const bg = bc.getContext('2d'); for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) { const q = Math.hypot(x - 11.5, y - 11.5) / 12; if (q < 1) { bg.fillStyle = q < .72 ? '#140e2873' : '#140e2840'; bg.fillRect(x, y, 1, 1); } } const bt = new THREE.CanvasTexture(bc); bt.magFilter = THREE.NearestFilter;
   blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false }), 40); blobs.frustumCulled = false; blobs.renderOrder = 1; scene.add(blobs);
-  fx = { p: new Particles(scene), pl: new Planes(scene, 34), sp: new Spikes(scene), s: new FxSprites(scene, await fxIm, shared) }; E = effects(fx); batches = {}; for (const n of nearKinds(clamp(old.lv | 0, 1, 99))) addBatch(n);
-  P = { pos: new THREE.Vector3(street.nav.pos.x, 0, street.nav.pos.z), autoV: 1, follow: false, vel: new THREE.Vector3(), yaw: .45, y: 0, lv: 1, exp: 0, atk: 1, hp: TUNE.hp, maxHp: TUNE.hp, sp: 40, st: 'move', t: 0, step: 0, chain: 0, inv: 0, flash: 0, cd: {}, aid: 0, hits: new Set(), dust: 0, walk: 0, anim: 'idle', f: 0, lx: 0, lz: 0 };
+  fx = { p: new Particles(scene), pl: new Planes(scene, 34), sp: new Spikes(scene), s: new FxSprites(scene, await fxIm, shared) }; E = effects(fx); lamps = new Lamps(scene); lamps.set(street.spots.lamps); life = new Life(fx.s); if (CALM) town.U.uSway.value = 0; setLight(); batches = {}; for (const n of nearKinds(clamp(old.lv | 0, 1, 99))) addBatch(n);
+  P = { pos: new THREE.Vector3(street.nav.pos.x, 0, street.nav.pos.z), autoV: 1, hand: 0, follow: false, vel: new THREE.Vector3(), yaw: .45, y: 0, lv: 1, exp: 0, atk: 1, hp: TUNE.hp, maxHp: TUNE.hp, sp: 40, st: 'move', t: 0, step: 0, chain: 0, inv: 0, flash: 0, cd: {}, aid: 0, hits: new Set(), dust: 0, walk: 0, anim: 'idle', f: 0, lx: 0, lz: 0 };
   P.lv = clamp(old.lv | 0, 1, TUNE.maxLv); P.exp = clamp(+old.exp || 0, 0, need(P.lv) - 1); const bag = G.restore(old, hero.job, P.lv); gear = bag.gear; feat = F.restore(old); feated = JSON.stringify(old.feat);
   B = initBoss({ fx, WARN, E, sfx, shake, toast, hurt: (k, e) => hurtPlayer(Math.round(e.dmg * k * X.foeDmg(e) * R(.85, 1.15)), e.pos.x, e.pos.z, e), inside: (x, z, r) => P.st !== 'dead' && Math.hypot(P.pos.x - x, P.pos.z - z) < r + .15 && P.y < .8 });
   X = initSecond({ P, fx, scene, enemies, later, sk, hurtEnemy, area, nearest, want, startAttack, startSpin, startCast, E, shake, stop, dust, endWarn, CAST, THROW, COMBO: () => job().combo[2] ? job().combo : TUNE.combo, blink: v => DO.t_blink(v), level: id => J.level(hero, id), time: () => time, slow: s => { slowT = s; }, flash: a => CALM || $('white').animate([{ opacity: a }, { opacity: 0 }], { duration: 170 }), fast: walkFast, walking: () => !['still', 'car'].includes(pace.state(time).mode) }); fit(); dress(); refresh(true);
-  $('ver').textContent = '版本 ' + VERSION; walk = initSteps(toast, input, n => { missed.steps(n); walked(n); }, () => { setSim(null); startTrip(false); gps.start(); setTimeout(() => walk.isOn() && saver.hint(), 9000); }, () => { gps.stop(); pace.reset(); missed.reset(); endTrip(); }, HAS_GPS); places = initPlaces({ toast, getNav: () => street.nav, maps: MAPS, busy: () => !!quest || homeT > 0, onArrive: arrive, onReach: reached, onVisit: p => { if (real) return; F.count(feat, 'spots'); if (hero.trial && J.isSecond(hero.trial.to)) trialStep(J.visit(hero, p.event, G.today())); }, prefer: () => J.wantSpot(hero), isWalking: () => walk.isOn() || !!sim, setSim, getSim: () => sim, onJump: goHome }); look.set(P.pos.x, 1, P.pos.z); zoom = zoomT = .8;
+  $('ver').textContent = '版本 ' + VERSION; walk = initSteps(toast, input, n => { missed.steps(n); walked(n); }, () => { setSim(null); startTrip(false); gps.start(); setTimeout(() => walk.isOn() && saver.once('hint', '按「省電」可以關掉畫面繼續走'), 9000); }, () => { gps.stop(); pace.reset(); missed.reset(); endTrip(); }, HAS_GPS); places = initPlaces({ toast, getNav: () => street.nav, maps: MAPS, busy: () => !!quest || homeT > 0, onArrive: arrive, onReach: reached, onVisit: p => { if (real) return; F.count(feat, 'spots'); if (hero.trial && J.isSecond(hero.trial.to)) trialStep(J.visit(hero, p.event, G.today())); }, prefer: () => J.wantSpot(hero), isWalking: () => walk.isOn() || !!sim, setSim, getSim: () => sim, onJump: goHome }); look.set(P.pos.x, 1, P.pos.z); zoom = zoomT = .8;
   page = initSkills({ hero: () => hero, portrait, onChange: changeJob, onAccept: takeTrial, onLearn: id => { if (!J.learn(hero, id)) return; refresh(); saveHero(); buttons(); page.mark(); sfx.ready(); }, onCarry: (id, i) => { if (quest) return toast('打王和副本時不能換招'); if (!J.carry(hero, id, i)) return; saveHero(); buttons(); sfx.ready(); }, onCopy: id => { if (quest) return toast('打王和副本時不能換招'); if (!J.copy(hero, id)) return; saveHero(); buttons(); sfx.ready(); }, onReset: () => { for (const j of J.active(hero)) J.reset(hero, j); refresh(); saveHero(); buttons(); page.mark(); } }); page.mark();
   showResult = initResult(); goalPage = initGoals({ state: goalState, spots: () => places.list(!live()), onTitle: t => { feat.title = t; saveFeat(); nameTag(); }, onOpen: k => { page.open(k === 'skill'); bagPage.open(k === 'gear'); }, onGo: p => places.go(p) });
   $('cta').addEventListener('click', () => { if ($('cta').classList.contains('fight')) places.accept(); else if (!walk.isOn()) $('walk').click(); cta(); /* 只做按鈕當下顯示的事，換地圖的瞬間按到也不會誤停 */ });
@@ -466,6 +489,7 @@ async function boot() {
   saver = initPower({ toast, ring: () => sfx.ready(), tick: dt => self.game.hold || step(dt), ready: () => !running ? '先開始遊戲' : !walk.isOn() && !sim ? '開始走路後才能用省電畫面' : world !== street || quest ? '先打完現在這一場' : '',
     info: () => { const p = places.face(), s = pace.state(time); return { steps: F.num(feat.day.steps), head: `Lv ${P.lv}體力 ${Math.ceil(P.hp / P.maxHp * 100)}%`, walk: s.mode === 'car' ? '坐車中，不出怪' : s.mode === 'still' ? '停下來了' : `${s.level.name}，這趟打倒 ${trip ? kills - trip.kills : 0} 隻`, now: p ? `到${p.name}了！回到遊戲按「挑戰」` : '' }; },
     onDark: v => { hush(v); for (const q of [page, bagPage, goalPage]) q.open(false); if (!v) { lastT = performance.now(); due = 0; look.x = P.pos.x; look.z = P.pos.z; requestAnimationFrame(frame); } } });
+  places.addTest('光線', '清晨、白天、傍晚、晚上會跟著手機的時間變化', [['跟著時間', () => { byTime = true; try { localStorage.removeItem(LIGHT); } catch { } setLight(); toast('光線會跟著時間變化'); }], ['永遠白天', () => { byTime = false; try { localStorage.setItem(LIGHT, 'day'); } catch { } setLight(); toast('固定用白天的光線'); }]]);
   places.addTest('畫面更新', '自動走路時每秒 30 格比較省電；手動操作和據點都是 60 格', [['自動（省電）', () => { saver.setSmooth(false); toast('走路時會自動省電'); }], ['一直 60 格', () => { saver.setSmooth(true); toast('畫面固定每秒 60 格，比較耗電'); }]]);
   places.addTest('進度備份', '換手機、換瀏覽器或清除網站資料前，先存一份', [['匯出或匯入', () => backup.open(true)]]);
   places.addTest('裝備測試', '會直接改你的進度（試玩等級時不會）', [['掉一件（副本）', () => got(G.sample(gear, 'dungeon', hero.job, P.lv))], ['材料各 +20', () => { const m = { blade: 20, plate: 20 }; G.addMats(gear, m); got({ mats: m }); }], ['掉一件（王）', () => got(G.sample(gear, 'boss', hero.job, P.lv))]]);
@@ -474,10 +498,11 @@ async function boot() {
   places.addTest('角色等級試玩', '看不同等級會遇到什麼怪，不會存檔', [...[1, 10, 20, 30, 40, 45, 60, 75].map(n => [n + ' 級', () => testLv(n)]), ['回到原本', () => testLv(0)]]);
   // 先畫一次所有特效並產生陰影，避免第一次放招時卡頓；陰影是固定的，之後不再重算
   const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } }); step(.016); for (const o of hid) o.visible = false; renderer.shadowMap.needsUpdate = true; renderer.shadowMap.autoUpdate = false; label.textContent = '點一下開始'; barI.style.transform = 'scaleX(1)';
-  const go = () => { if (running) return; initAudio(); running = true; setTimeout(town.layGround, 2500); const first = !gear.gift; if (first) { G.addMats(gear, G.STONES); gear.gift = 1; bagPage.draw(); } saveHero(); const back = !!old.job; /* 全新玩家不用提示，跟著新手任務就會用到 */ if (back && bag.gift) setTimeout(() => toast(`送你一套${G.setAt(P.lv).name}裝備，按「裝備」看看`), 2600); if (back && first) setTimeout(() => toast('送你強化材料，到「裝備」點一件來強化'), bag.gift ? 5200 : 2600); zoomT = 1; document.body.classList.remove('wait'); $('start').style.opacity = 0; $('start').style.pointerEvents = 'none'; setTimeout(() => $('start').remove(), 450); checkGoals(!old.feat); }; $('start').addEventListener('click', go);
+  const offline = initOffline(), go = () => { if (running) return; initAudio(); running = true; offline.started(); const first = !gear.gift; if (first) { G.addMats(gear, G.STONES); gear.gift = 1; bagPage.draw(); } saveHero(); const back = !!old.job; /* 全新玩家不用提示，跟著新手任務就會用到 */ if (back && bag.gift) setTimeout(() => toast(`送你一套${G.setAt(P.lv).name}裝備，按「裝備」看看`), 2600); if (back && first) setTimeout(() => toast('送你強化材料，到「裝備」點一件來強化'), bag.gift ? 5200 : 2600); zoomT = 1; document.body.classList.remove('wait'); $('start').style.opacity = 0; $('start').style.pointerEvents = 'none'; setTimeout(() => $('start').remove(), 450); checkGoals(!old.feat); }; $('start').addEventListener('click', go);
+  input.zoom = clamp(saver.pref('zoom') || 1, .75, 1.7); // 上次兩指縮放到多大
   $('auto').addEventListener('click', () => { input.auto = !input.auto; autoBtn(); }); let sure = 0; $('leave').addEventListener('click', () => { if (!quest) return; if (time - sure > 4) { sure = time; $('leave').textContent = '再按一次離開，沒有獎勵'; return; } sure = 0; quitQuest('離開了，隨時可以再挑戰'); }); let snd = true; $('snd').addEventListener('click', () => { snd = !snd; setSound(snd); $('snd').setAttribute('aria-pressed', snd); }); $('north').addEventListener('click', () => { camT = Math.round(camYaw / 6.2832) * 6.2832; input.zoom = 1; });
-  renderer.domElement.addEventListener('webglcontextrestored', () => { renderer.shadowMap.needsUpdate = true; street.bake.reset(); }); // 手機把畫面收走再還回來：影子和存起來的地面要重畫
-  document.addEventListener('visibilitychange', () => { suspend(document.hidden); if (document.hidden) saveFeat(); }); addEventListener('pointerdown', () => running && initAudio());
-  self.game = { saver, J, G, C, F, get E() { return E; }, atlas, stack, get doll() { return doll; }, get feat() { return feat; }, get trip() { return trip; }, places, goalPage, toast, get gear() { return gear; }, got, bagPage, save: { load, toCode, fromCode, replace, undo }, get hero() { return hero; }, takeTrial, reached, testJob, testLevel, portrait, useSkill, changeJob, refresh, buttons, arrive, step, walked, setSim, pace, gps, loadMap, get street() { return street; }, where: () => world === street ? 'street' : 'town', quest: () => quest, spawnEnemy, odds, testLv, loadKinds, loadBoss: (K = quest?.king || C.kingOf(gear, P.lv)) => batches[K.img] ? 0 : loadKind(K.img), tough, ROAD, batches: () => Object.keys(batches), P, enemies, input, TUNE, renderer, world, go, turn: a => { camT = camYaw = a; }, info: () => ({ fps: Math.round(fps), quality, kills, combo, st: P.st, hp: P.hp, lv: P.lv, x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), n: enemies.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, town: world.tris, pace: pace.state(time).mode }) }; requestAnimationFrame(frame);
+  renderer.domElement.addEventListener('webglcontextrestored', () => { renderer.shadowMap.needsUpdate = true; street.bake.reset(true); }); // 手機把畫面收走再還回來：影子和存起來的地面要重畫
+  document.addEventListener('visibilitychange', () => { suspend(document.hidden); if (document.hidden) { saveFeat(); saver.keep('zoom', +input.zoom.toFixed(2)); } }); addEventListener('pointerdown', () => running && initAudio());
+  self.game = { saver, get camYaw() { return camYaw; }, setClock(h) { clock = h == null ? null : new Date(2027, 2, 21, h | 0, h % 1 * 60); setLight(); }, get light() { return light; }, J, G, C, F, get E() { return E; }, atlas, stack, get doll() { return doll; }, get feat() { return feat; }, get trip() { return trip; }, places, goalPage, toast, get gear() { return gear; }, got, bagPage, save: { load, toCode, fromCode, replace, undo }, get hero() { return hero; }, takeTrial, reached, testJob, testLevel, portrait, useSkill, changeJob, refresh, buttons, arrive, step, walked, setSim, pace, gps, loadMap, get street() { return street; }, where: () => world === street ? 'street' : 'town', quest: () => quest, spawnEnemy, odds, testLv, loadKinds, loadBoss: (K = quest?.king || C.kingOf(gear, P.lv)) => batches[K.img] ? 0 : loadKind(K.img), tough, ROAD, batches: () => Object.keys(batches), P, enemies, input, TUNE, renderer, world, go, turn: a => { camT = camYaw = a; }, info: () => ({ fps: Math.round(fps), quality, kills, combo, st: P.st, hp: P.hp, lv: P.lv, x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), n: enemies.length, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, town: world.tris, pace: pace.state(time).mode }) }; requestAnimationFrame(frame);
 }
 boot().catch(e => { console.error(e); $('go').lastElementChild.textContent = '載入失敗：' + e.message; });

@@ -1,4 +1,4 @@
-# 技術說明（對應版本 2027-01-01 e）
+# 技術說明（對應版本 2027-01-01 p）
 
 純網頁遊戲：Three.js 0.188.0＋ES modules，沒有打包步驟，不需要 `npm install`（Three.js 已放在 `vendor/`）。遊戲讀的 `vendor/three.min.js` 是原始檔壓縮成一個檔，內容全部保留；換 Three.js 版本時重做：`npx esbuild vendor/three.module.js --bundle --minify --format=esm --legal-comments=inline --target=safari15 --outfile=vendor/three.min.js`。新增 `js/` 檔案時，`index.html` 的 `modulepreload` 要補一行（`tools/preload.test.mjs` 會檢查）。
 下面的路徑以儲存庫最上層為準。開發電腦上，這些檔案放在 `public/` 底下，工具兩種排法都認得。
@@ -110,7 +110,9 @@
 - 規則在 `osm.js` 的 `KIND`。
 - 走動中重新載入地圖時，`places.now()` 把目前的定點（`keep`）和 10 分鐘內打過的（`skip`）交給 `fetchMap()`：還在範圍內的定點沿用，打過的不再挑；最短距離從 40 放寬到 25 公尺。少了這步，走到一半目標會換掉。
 
-**地圖**：一次載入 440 公尺見方，1 公尺＝0.5 遊戲單位，x 往東、z 往南。離中心超過 110 公尺就重新載入；坐車、打王或副本時不載入。失敗就保留舊地圖，15 秒後再試。GPS 誤差超過 80 公尺的資料不用。
+**照位置長東西**：真實地圖的房子細節、樹、草、花叢、盆栽和路邊雜物，都先用 `seedAt(x, z, 編號)` 照真實位置重設隨機再決定，換地圖後才會留在原位。往街道加新東西時要照做（`scatter` 撒在地上、`along` 沿路放），不要直接用沒重設過的 `R()`。
+
+**地圖**：一次載入 455 公尺見方（中心對齊 14.22 公尺的格子，地面花紋換地圖後才接得上），1 公尺＝0.5 遊戲單位，x 往東、z 往南。離中心約 117 公尺就在背景蓋下一張，蓋好把角色和怪一起搬過去，看不出換過（`main.js` 的 `glide`）；坐車、打王或副本時不載入。失敗就保留舊地圖，15 秒後再試。GPS 誤差超過 80 公尺的資料不用。
 
 **隱私與授權**：定位只留在記憶體，不存檔。OpenFreeMap 會從圖磚請求知道大概區域（約 2 公里寬）。使用真實地圖時，畫面上的 OpenFreeMap／OpenMapTiles／OpenStreetMap 來源標示不可移除。
 
@@ -130,12 +132,34 @@
 
 要換成別人畫的圖：保持 `sprites/*.json` 的格位格式，或換掉圖檔但不動格位。
 
+### 據點的場地
+
+- `js/arena.js` 的 `buildArena('boss' 或 'dungeon')` 第一次進據點時才蓋（很快），之後重複用。材質和零件用 `town.js` 的 `kit`，地面貼圖用 `street.js` 的 `getTiles()`，只多一張地牢石板。
+- 場地有自己的光線 `world.light`，不看現在幾點。火把、法陣、霧氣由 `js/life.js` 的 `arena()` 畫；火把照亮地面用 `js/lamps.js`。
+- 王固定在祭壇中央（`world.throne`）登場，演出在 `skill-fx.js` 的 `entrance()`，約 0.75 秒後現身，這段時間打不到也不會出手。
+- 原本的南門小鎮（`town.js` 的廣場和草原）現在玩家看不到了，只用它的材質、零件和太陽；大地面 `layGround()` 也不再呼叫，省下一張大貼圖。
+
+### 介面外觀
+
+- 視窗、按鈕的顏色集中在 `index.html` 最上面的變數：`--win` 視窗底、`--btn` 藍白按鈕、`--gold` 金色按鈕、`--up` 按鈕立體感。新的視窗加 `class="win"`、標題用 `.tt`，就會有一樣的外框和標題小菱形。
+- 右邊的按鈕是兩欄四排（橫放手機是四欄兩排），圖示寫在 `<canvas data-i="圖名">`，由 `icons.js` 的 `drawAll()` 畫。改按鈕文字時改裡面的 `.t`，不要直接改整顆按鈕，圖示會不見。
+- 改完用 `tools/playtest/shots.cjs` 看小手機和橫放有沒有重疊。
+
+### 光線和場景小東西
+
+- 光線只看手機的時間（`js/daylight.js`，日出日落用台灣月份概算，不看位置），每分鐘在 `main.js` 的 `setLight()` 套用一次：太陽、環境光、霧、窗戶亮度、路燈，還有角色圖和特效圖要乘的顏色 `shared.uTint`。改了之後要叫 `street.bake?.reset()` 和更新陰影，地面才會跟著變。
+- 晚上刻意不暗：走在戶外要看得清楚。玩家可以在測試頁選「永遠白天」。測試時用 `game.setClock(20.5)` 固定時間，`game.setClock()` 恢復。
+- 路燈的光（`js/lamps.js`）用「乘」的方式把地面調亮，只有晚上才畫，兩次繪圖。
+- 花叢、灌木、路邊雜物都合在原本的網格裡，不增加繪圖次數。葉子圖是上下兩排各四格，`card()` 的格號 0 到 7。草和花隨風搖、被主角撥開都在 vertex shader 做。
+- 地圖要提供 `spots`（路燈、花、樹、煙囪的位置），`js/life.js` 用它決定蝴蝶和炊煙出現在哪裡。
+
 ### 特效圖
 
 爆炸、火、冰柱、石柱、閃電、法陣、裂痕、煙、爪痕、掉落物等，全部由 `tools/bake-fx.py` 畫成一張 `sprites/fx.webp`，同時更新 `js/fx-data.js`。
 
 - 重畫：`python3 tools/bake-fx.py 預覽.png`，兩秒完成，需要 numpy 和 Pillow。亂數種子固定，重跑結果相同。
 - 加一種圖：寫一個回傳畫格的函式，放進 `SETS`。
+- 二轉技能的演出也在 `js/skill-fx.js`（「二轉」那一段：`gale`、`bulwark`、`toxic`、`mire`、`blizzard`、`seal`、`domain` 等），`js/skills2.js` 只管傷害和時間，畫面一律呼叫 `E.名稱()`。大範圍的旋風底色要用暗一點的顏色，`alpha` 不超過 .5，不然角色和怪物會被蓋成一片白。
 - 使用：在 `js/skill-fx.js` 用 `S.add({ id: '名稱', ... })`，參數說明在 `js/fx-sprites.js`。貼地的用 `FLAT`，站在地上的用 `STAND`，拉長的用 `LINE`。
 
 ### 穿在身上的裝備
