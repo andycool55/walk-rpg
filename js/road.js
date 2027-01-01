@@ -18,9 +18,17 @@ export const CHEST = { every: [1400, 2400], mats: [{ blade: 1 }, { plate: 1 }, {
 /* ========== 召喚據點 ==========  每走 steps 步存 1 次，最多存 max 次。附近沒有定點、或不能走遠時用 */
 export const CALL = { steps: 3000, max: 2, spots: { boss: { event: 'boss', name: '召喚的祭壇', label: '王' }, dungeon: { event: 'dungeon', name: '召喚的墓穴', label: '副本', count: 14, atOnce: 6 } } };
 
+/* ========== 跳級挑戰 ==========  玩家自己選要打比自己高幾級的怪，路上和據點（王、副本）分開選。職業經驗不變，轉職的天數才不會跑掉
+   road、boss、dungeon = 每高 1 級，[體力, 傷害] 比平常多幾成；exp = 每高 1 級，經驗多幾成；mats = 每高幾級，每天的必得獎勵多 1 顆煉刃石和 1 顆煉甲石
+   在路上 within 秒內倒下 falls 次就自動退 5 級，手機放口袋也不會一直倒 */
+export const LEAP = { from: 5, steps: [0, 5, 10, 15, 20], road: [.07, .055], boss: [.085, .1], dungeon: [.14, .19], exp: { road: .03, spot: .05 }, mats: 5, falls: 4, within: 300 };
+export const leapOf = (k, n) => LEAP[k].map(v => 1 + v * n), leapExp = (k, n) => 1 + LEAP.exp[k] * n, leapMats = n => Math.floor(n / LEAP.mats);
+export const leapWord = n => n ? ['', '比較難', '很難', '非常難', '極難'][LEAP.steps.indexOf(n)] || '很難' : '平常的難度';
+
 const between = ([a, b], rnd) => Math.round(a + rnd() * (b - a)), int = (v, a, b, d) => Number.isFinite(+v) && v !== null && v !== '' ? Math.min(b, Math.max(a, Math.floor(+v))) : d;
-/* r = { elite 再打幾隻出菁英怪, chest 再走幾步出寶箱, call 召喚存了幾步 } */
-export function restore(old, rnd = Math.random) { const o = old && typeof old === 'object' ? old : {}; return { elite: int(o.elite, 0, ELITE.every[1], between(ELITE.every, rnd)), chest: int(o.chest, 0, CHEST.every[1], Math.round(CHEST.every[0] * .4)), call: int(o.call, 0, CALL.steps * CALL.max, 0) }; }
+const step = v => LEAP.steps.includes(v) ? v : 0;
+/* r = { elite 再打幾隻出菁英怪, chest 再走幾步出寶箱, call 召喚存了幾步, leap 跳級挑戰 { road, spot } } */
+export function restore(old, rnd = Math.random) { const o = old && typeof old === 'object' ? old : {}; return { elite: int(o.elite, 0, ELITE.every[1], between(ELITE.every, rnd)), chest: int(o.chest, 0, CHEST.every[1], Math.round(CHEST.every[0] * .4)), call: int(o.call, 0, CALL.steps * CALL.max, 0), leap: { road: step(o.leap?.road), spot: step(o.leap?.spot) } }; }
 export const calls = r => Math.floor(r.call / CALL.steps);
 // 走了 n 步：回傳 { chest 該出寶箱了, call 剛好又存滿一次 }
 export function walk(r, n) { const c0 = calls(r); r.call = Math.min(CALL.steps * CALL.max, r.call + n); r.chest = Math.max(0, r.chest - n); return { chest: r.chest === 0, call: calls(r) > c0 }; }

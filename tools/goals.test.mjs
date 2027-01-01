@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as F from '../js/goals.js';
 import * as G from '../js/gear.js';
 import * as J from '../js/jobs.js';
+import { KINDS } from '../js/config.js';
 
 const D = '2026-12-31', fresh = old => { const hero = J.restore(old || {}), lv = old?.lv || 1; return { lv, hero, gear: G.restore(old || {}, hero.job, lv).gear, steps: old?.steps || 0, f: F.restore(old || {}, D) }; };
 const kill = (s, k, n) => { s.gear.dex[k] = { k: n, s: 0, n: 0 }; };
@@ -25,3 +26,9 @@ test('舊玩家用原本的進度推算，存檔來回不變，也不會重領',
 test('壞掉的存檔不會當機', () => { for (const feat of [null, 5, [], { task: 'x', day: { d: D, done: 'steps' }, got: { steps: 99 }, title: 'a:9', n: null }, { task: 999, day: null }]) { const s = fresh({ feat }); F.check(s); F.next(s); } });
 test('獎勵都發得出來，也寫得出名字', () => { const s = fresh(); for (const g of [...F.TASKS, ...F.DAILY, F.STAMP].map(x => x.gift)) { assert.ok(F.giftText(g)); if (g.gear) { const { got } = G.give(s.gear, g.gear, 'novice', 1); assert.equal(got.n, g.gear.n); assert.equal(got.slot, g.gear.slot); } } });
 test('全部做完後沒有下一個目標', () => { const s = fresh(); s.f.task = F.TASKS.length; s.f.day.done = F.DAILY.map(d => d.id); for (const x of F.FEATS) s.f.got[x.id] = x.at.length; assert.equal(F.next(s), undefined); });
+test('每週挑戰：星期一換新的，通緝的怪是這個等級打得到的，三個都完成再送一次', () => {
+  assert.equal(F.weekOf('2027-1-3'), '2026-12-28'); assert.equal(F.weekOf('2027-1-4'), '2027-1-4'); for (const lv of [1, 20, 60, 99]) { const s = fresh(); s.lv = lv; s.f.day.d = '2027-1-4'; F.check(s); const K = KINDS.find(K => K.img === s.f.week.want); assert.ok(!K.boss && K.lv <= lv, K.name); }
+  const s = fresh(); s.lv = 30; s.f.day.d = '2027-1-4'; F.check(s); F.count(s.f, 'steps', 40000); for (let i = 0; i < 150; i++) F.hunted(s.f, s.f.week.want); F.count(s.f, s.f.week.extra, 15); const l = F.check(s).filter(x => x.kind === 'week'); assert.equal(l.length, 4); assert.equal(s.f.n.weeks, 1); assert.deepEqual(F.check(s).filter(x => x.kind === 'week'), []);
+  const back = F.restore({ feat: JSON.parse(JSON.stringify(s.f)) }, '2027-1-10'); assert.deepEqual(back.week, s.f.week); assert.equal(F.restore({ feat: s.f }, '2027-1-11').week, null); s.f.day.d = '2027-1-11'; F.check(s); assert.equal(s.f.week.w, '2027-1-11'); assert.equal(s.f.week.steps, 0);
+});
+test('壞掉的每週紀錄不會當機', () => { for (const week of [5, 'x', {}, { w: '2027-1-4', want: '沒有這種怪', extra: 'boss' }, { w: '2027-1-4', want: 'slime', extra: 'elite', steps: 'x', done: 3 }]) { const f = F.restore({ feat: { week } }, '2027-1-5'); assert.ok(f.week === null || f.week.steps === 0); F.weekList(f); } });

@@ -21,6 +21,7 @@
 - `node career.cjs sword normal 10000 41 6`：職業、玩法、每天步數、最高等級、天數。看升級速度、倒下次數和材料
 - `node manual.cjs sword 8 30 boss`：用新手、普通、熟練三種反應手動打副本和王（後面兩個可以不寫：等級、只打王或副本）。會躲王的招式
 - `node road.cjs sword 11:4,18:21`（角色等級:職業等級）：路上每 1,000 步倒下幾次
+- `node spot.cjs`：據點冷卻（打贏、離開、重開遊戲）和跳級挑戰自動退級。`LEAP=20` 放在 `manual.cjs`、`road.cjs` 前面可以試跳級的難度
 - `node second.cjs boss 45 6 blade,guard`：二轉試打，也可以用 `dungeon`、`road`，或 `all` 檢查每一招都放得出來
 - `node monkey.cjs 1 30 390 664 blade`：亂按測試（種子、秒、寬、高、職業），按畫面上看得到的按鈕幾千次，看有沒有程式錯誤、NaN 或負的材料
 - `node looks.cjs`：重做技能頁選路線用的二轉樣子（`sprites/gear/looks2.webp`）

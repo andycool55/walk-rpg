@@ -46,6 +46,23 @@ export const BASE = DAILY.filter(D => !D.more), dayNow = (f, D) => f.day[D.of ||
 /* 走路印章：每天走滿步數蓋 1 個，集滿 of 個送一次。不用連續，中間休息也不會歸零 */
 export const STAMP = { of: 7, gift: { xp: 300, gear: { slot: 'weapon', n: 2 }, mats: { blade: 3, plate: 3 } } };
 
+/* ========== 每週挑戰 ==========  每週一重新開始，三個都完成再給 all。steps 每週一樣；wanted 通緝一種你這個等級打得到的怪；extra 每週輪流一種。gift 兩週輪一次部位 */
+export const WEEK = {
+  steps: { id: 'steps', name: '這週走 40,000 步', need: 40000, how: '分幾天走都可以。', gift: { xp: 200, mats: { blade: 2, plate: 2 } } },
+  wanted: { id: 'wanted', need: 150, far: 12, how: '路上和副本都算。到「裝備」的「卡片圖鑑」可以讓副本只出牠。', gift: { xp: 120, mats: { blade: 2, plate: 2 } } },
+  extra: [
+    { id: 'elite', name: '打倒 15 隻菁英怪', need: 15, how: '路上會出現體型比較大、有光環的怪。', from: 5 }, { id: 'boss', name: '打倒 5 次王', need: 5, how: '走到「王出現」定點，或用走路存的步數召喚。' },
+    { id: 'chest', name: '打開 12 個寶箱', need: 12, how: '走路時路邊會出現，走過去就打開。' }, { id: 'dungeon', name: '完成 5 次副本', need: 5, how: '走到「副本」定點，或用走路存的步數召喚。' },
+  ].map(x => ({ ...x, gift: { xp: 120, mats: { blade: 2, plate: 2 } } })),
+  all: n => ({ xp: 300, gear: { slot: ['weapon', 'armor', 'charm', 'cloak', 'head', 'shoes'][n % 6], n: 2 }, mats: { blade: 5, plate: 5 } }),
+};
+export function weekOf(d) { const t = new Date(...String(d).split('-').map((v, i) => i === 1 ? v - 1 : +v)); if (Number.isNaN(+t) || String(d).split('-').length !== 3) return String(d); t.setDate(t.getDate() - (t.getDay() + 6) % 7); return `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`; } // 那一週的星期一
+const weekNo = w => { const [y, m, d] = w.split('-'), t = Date.UTC(y, m - 1, d); return Number.isNaN(t) ? 0 : Math.round(t / 6048e5); };
+function newWeek(w, lv) { const L = KINDS.filter(K => !K.boss && K.lv <= lv && K.lv >= Math.min(lv, 72) - WEEK.wanted.far), n = weekNo(w), E = WEEK.extra.filter(x => !x.from || lv >= x.from); return { w, want: (L.length ? L : [KINDS[0]])[(n * 7 + 3) % (L.length || 1)].img, extra: E[n % E.length].id, steps: 0, wanted: 0, elite: 0, boss: 0, chest: 0, dungeon: 0, done: [], all: false }; }
+export const weekList = f => f.week ? [WEEK.steps, { ...WEEK.wanted, name: `通緝：打倒 ${WEEK.wanted.need} 隻${KINDS.find(K => K.img === f.week.want).name}` }, WEEK.extra.find(x => x.id === f.week.extra)] : [];
+export const weekGift = f => WEEK.all(weekNo(f.week.w));
+export function hunted(f, k) { if (!f.week) return; if (k === f.week.want) f.week.wanted++; if (KINDS.find(K => K.img === k)?.boss) f.week.boss++; } // 打倒一隻怪
+
 /* ========== 成就 ==========  at = 每一階要多少，title = 那一階的稱號。第 n 階送 n 顆煉刃石和 n 顆煉甲石 */
 export const FEATS = [
   { id: 'steps', name: '累計步數', unit: '步', now: s => s.steps, at: [1000, 5000, 20000, 50000, 100000, 300000, 600000, 1000000], title: ['散步者', '健行者', '遠行者', '長征者', '踏遍街巷', '走不停的人', '萬里旅人', '百萬步傳說'] },
@@ -61,6 +78,7 @@ export const FEATS = [
   { id: 'dungeon', name: '完成副本', unit: '次', now: s => s.f.n.dungeon, at: [1, 5, 20, 50], title: ['副本新兵', '副本常客', '副本專家', '副本之主'] },
   { id: 'elite', name: '打倒菁英怪', unit: '隻', now: s => s.f.n.elite, at: [1, 10, 50, 200], title: ['菁英獵手', '菁英剋星', '硬骨頭專家', '菁英終結者'] },
   { id: 'chest', name: '打開寶箱', unit: '個', now: s => s.f.n.chest, at: [1, 10, 50, 200], title: ['尋寶新手', '尋寶人', '寶箱鑑定師', '寶藏之王'] },
+  { id: 'weeks', name: '完成每週挑戰', unit: '週', now: s => s.f.n.weeks, at: [1, 4, 12, 26, 52], title: ['有始有終', '月月達標', '一季不輟', '半年行者', '全年無休'] },
   { id: 'spots', name: '走到定點', unit: '次', now: s => s.f.n.spots, at: [3, 10, 30, 100, 300], title: ['街坊鄰居', '在地嚮導', '地圖達人', '活地圖', '街道之王'] },
   { id: 'refine', name: '最高強化', unit: '', plus: true, now: top, at: [5, 7, 10], title: ['鐵匠學徒', '鐵匠', '傳說鐵匠'] },
   { id: 'combo', name: '最高連擊', unit: '下', now: s => s.f.n.combo, at: [30, 100, 300], title: ['連擊好手', '停不下來', '狂風暴雨'] },
@@ -71,20 +89,24 @@ export const featGift = i => ({ mats: { blade: i + 1, plate: i + 1 } });
 const OLD = ['walk', 'kill', 'learn', 'refine', 'lv3', 'card', 'spot', 'lv5', 'job10', 'change', 'dungeon', 'boss', 'lv10'] /* o 版以前只記做到第幾個，照這個順序換算 */, int = (v, b = 1e9) => Math.min(b, Math.max(0, Math.floor(+v) || 0)), newDay = d => ({ d, steps: 0, kills: 0, spots: 0, done: [], all: false });
 export const titleOf = t => { const [id, i] = String(t || '').split(':'), F = FEATS.find(x => x.id === id); return F?.title[i] || ''; };
 export function restore(old, d = today()) { // old = 整份存檔。以前沒有這個欄位的人，用舊進度推算
-  const o = old?.feat, f = { did: [], task: 0, day: newDay(d), stamp: 0, got: Object.fromEntries(FEATS.map(F => [F.id, 0])), title: '', n: { steps: 0, spots: 0, dungeon: 0, combo: 0, full: 0, elite: 0, chest: 0 } };
+  const o = old?.feat, f = { did: [], task: 0, day: newDay(d), stamp: 0, got: Object.fromEntries(FEATS.map(F => [F.id, 0])), title: '', n: { steps: 0, spots: 0, dungeon: 0, combo: 0, full: 0, elite: 0, chest: 0, weeks: 0 }, week: null };
   if (!o || typeof o !== 'object') { const dex = Object.values(old?.dex || {}); f.n.steps = Math.max(int(old?.steps), dex.length ? 30 : 0); f.n.spots = (old?.job && old.job !== 'novice') || old?.pass || old?.dex?.captain ? 1 : 0; return f; }
   f.did = Array.isArray(o.did) ? TASKS.map(T => T.id).filter(k => o.did.includes(k)) : OLD.slice(0, int(o.task, OLD.length)); seek(f); f.stamp = int(o.stamp); for (const k in f.n) f.n[k] = int(o.n?.[k]); for (const F of FEATS) f.got[F.id] = int(o.got?.[F.id], F.at.length); if (titleOf(o.title)) f.title = o.title;
+  const q = o.week; if (q && typeof q === 'object' && q.w === weekOf(d) && KINDS.some(K => !K.boss && K.img === q.want) && WEEK.extra.some(x => x.id === q.extra)) f.week = { w: q.w, want: q.want, extra: q.extra, ...Object.fromEntries(['steps', 'wanted', 'elite', 'boss', 'chest', 'dungeon'].map(k => [k, int(q[k])])), done: ['steps', 'wanted', q.extra].filter(x => q.done?.includes?.(x)), all: !!q.all };
   if (o.day?.d === d) f.day = { d, steps: int(o.day.steps), kills: int(o.day.kills), spots: int(o.day.spots), done: DAILY.map(x => x.id).filter(x => o.day.done?.includes?.(x)), all: !!o.day.all }; return f;
 }
 const seek = f => { const i = TASKS.findIndex(T => !f.did.includes(T.id)); f.task = i < 0 ? TASKS.length : i; }; // 第一個還沒做的
 export function rollDay(f, d = today()) { if (f.day.d === d) return false; f.day = newDay(d); return true; }
-export function count(f, k, n = 1) { if (k in f.n) f.n[k] += n; if (k in f.day) f.day[k] += n; } // steps、kills、spots、dungeon
+export function count(f, k, n = 1) { if (k in f.n) f.n[k] += n; if (k in f.day) f.day[k] += n; if (f.week && k in f.week) f.week[k] += n; } // steps、kills、spots、dungeon
 
 /* ---------- 檢查有沒有完成 ----------  回傳這次完成的：[{ kind, name, gift, title }]，並記下已經領過 */
 export function check(s) {
   const f = s.f, out = []; for (let T; (T = TASKS[f.task]) && T.now(s) >= T.need;) { f.did.push(T.id); seek(f); out.push({ kind: 'task', name: T.name, gift: T.gift }); }
   for (const D of DAILY) if (!f.day.done.includes(D.id) && dayNow(f, D) >= D.need) { f.day.done.push(D.id); out.push({ kind: 'day', name: D.name, gift: D.gift }); if (D.id === 'steps' && ++f.stamp % STAMP.of === 0) out.push({ kind: 'stamp', name: `集滿 ${STAMP.of} 個走路印章`, gift: STAMP.gift }); }
   if (!f.day.all && BASE.every(D => f.day.done.includes(D.id))) { f.day.all = true; f.n.full++; out.push({ kind: 'day', name: '今天的目標全部完成', gift: ALL }); }
+  const w = weekOf(f.day.d); if (f.week?.w !== w) f.week = newWeek(w, s.lv);
+  for (const x of weekList(f)) if (!f.week.done.includes(x.id) && f.week[x.id] >= x.need) { f.week.done.push(x.id); out.push({ kind: 'week', name: x.name, gift: x.gift }); }
+  if (!f.week.all && f.week.done.length === 3) { f.week.all = true; f.n.weeks++; out.push({ kind: 'week', name: '三個都完成', gift: weekGift(f) }); }
   for (const F of FEATS) for (let i; (i = f.got[F.id]) < F.at.length && F.now(s) >= F.at[i];) { f.got[F.id] = i + 1; const t = `${F.id}:${i}`; f.title ||= t; out.push({ kind: 'feat', name: `${F.name} ${featAt(F, i)}`, gift: featGift(i), title: F.title[i] }); }
   return out;
 }
@@ -94,6 +116,7 @@ export const featAt = (F, i) => F.plus ? '+' + F.at[i] : `${num(F.at[i])} ${F.un
 export function next(s) {
   const f = s.f, T = TASKS[f.task], near = l => l.sort((a, b) => b.now / b.need - a.now / a.need)[0]; const J = trialView(s.hero), long = J && s.hero.trial && isSecond(s.hero.trial.to) && !s.hero.pass; if (J && !(long && !f.day.all)) return J; if (T) return { tag: `新手任務 ${f.task + 1} / ${TASKS.length}`, name: T.name, how: T.how, open: T.open, now: Math.min(T.now(s), T.need), need: T.need, gift: T.gift };
   return near(DAILY.filter(D => !f.day.done.includes(D.id)).map(D => ({ tag: '今日目標', name: D.name, now: dayNow(f, D), need: D.need, gift: D.gift })))
+    || near(weekList(f).filter(x => !f.week.done.includes(x.id)).map(x => ({ tag: '本週挑戰', name: x.name, now: f.week[x.id], need: x.need, gift: x.gift })))
     || near(FEATS.filter(F => (f.got[F.id]) < F.at.length).map(F => { const i = f.got[F.id]; return { tag: '成就', name: `${F.name} ${featAt(F, i)}`, now: F.now(s), need: F.at[i], gift: featGift(i) }; }));
 }
 export const xpOf = g => g.xp ? { exp: g.xp * 10, job: g.xp } : null, xpText = g => g.xp ? [`經驗 +${num(g.xp * 10)}`, `職業經驗 +${num(g.xp)}`] : [];

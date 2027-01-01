@@ -22,7 +22,7 @@ export const PACE = {
 /* ========== 測試面板的模擬走法：kmh = 時速，cadence = 每分鐘幾步 ========== */
 export const SIM = [{ name: '慢走', kmh: 3.2, cadence: 90 }, { name: '快走', kmh: 5.4, cadence: 120 }, { name: '跑步', kmh: 9, cadence: 160 }, { name: '坐車', kmh: 40, cadence: 0 }];
 
-/* ========== GPS：reach = 離定點幾公尺算抵達，again = 同一個定點隔幾秒才能再觸發，mapSize = 一次載入多寬的地圖（公尺，要是 14.22 的整數倍，換地圖時地面才接得起來） ========== */
+/* ========== GPS：reach = 離定點幾公尺算抵達，again = 同一個定點隔幾秒才再算一次「走到定點」（再打一次要等多久在 cooldown.js），mapSize = 一次載入多寬的地圖（公尺，要是 14.22 的整數倍，換地圖時地面才接得起來） ========== */
 export const GPS = { reach: 25, again: 600, mapSize: 455.04 };
 // 示範地圖：公開地標，讓你不開定位也能試真實地圖
 export const DEMO = { name: '台北市區', lat: 25.0408, lon: 121.5215 };
@@ -39,6 +39,7 @@ export const TUNE = {
   speed: 5, maxEnemies: 13, hp: 600,
   recall: [3, 5], // 路上的怪離開戰鬥圈（離你的位置 10）時，馬上瞬移到離角色多遠的地方：[最近, 最遠]
   // ms = 每一格停留毫秒；stop = 命中停頓秒數，shake = 震動，knock = 擊退，pop = 浮空
+  sp: { gain: .4, king: 30, event: 50 }, // 大招集氣：gain = 每一下打中的集氣乘幾倍，king = 打倒王、event = 特殊事件直接給多少（滿是 100）
   combo: [
     { anim: 'atk1', ms: [55, 45, 40, 50, 50, 55, 110], range: 2.7, arc: 1.5, dmg: 1, knock: 4.5, pop: 0, stop: .06, shake: .2, tilt: .22, dir: 1 },
     { anim: 'atk2', ms: [50, 45, 40, 50, 50, 55, 110], range: 2.7, arc: 1.5, dmg: 1.1, knock: 4.5, pop: 0, stop: .065, shake: .22, tilt: -.2, dir: -1 },
@@ -51,13 +52,13 @@ export const TUNE = {
   // 角色等級：need = 升下一級要多少經驗，atk = 每級多起始攻擊的幾成，hpUp = 每級多幾點體力，maxLv = 最高等級
   need: lv => 10 * Math.min(30 * lv * (lv + 1), 1900 + 15 * lv), atk: .1, hpUp: 50, maxLv: 99,
   // 難度。road = 路上的怪，看「怪物自己的等級」：[怪物等級, 體力, 傷害]，中間的等級自動平均；形狀參考 RO（前面很弱，後面越來越快變強），再乘下面的 harder
-  // spot = 副本的怪，看角色等級；王只用 bossUp
+  // spot = 副本的怪，看角色等級；王只用 bossUp。exp = 副本的怪給的經驗是路上的幾倍，clear = 打完副本再給多少經驗
   foe: {
     road: [[1, 230, 16], [5, 410, 24], [10, 720, 38], [20, 2640, 137], [31, 4660, 210], [45, 7460, 315], [60, 11200, 440]],
     // 遇到哪種怪：等級跟你最接近的最常出現，差越多越少。spread = 分散程度：[1 級時, 每級加多少, 最多]，數字越大，越常遇到等級差很多的怪
     spread: [1.1, .14, 4.5],
     expDiff: [.06, .4, 1.6], // 怪物每比你高 1 級，經驗多幾成（比你低就變少）；後面是最少和最多幾倍
-    spot: { hp: 560, dmg: 50, hpUp: .32, dmgUp: .16 }, bossUp: { hpUp: .32, dmgUp: .16 },
+    spot: { hp: 560, dmg: 50, hpUp: .32, dmgUp: .16, exp: 3, clear: 600 }, bossUp: { hpUp: .32, dmgUp: .16 },
     // grit = 被輕攻擊打斷後幾秒內不會再被打斷（bossGrit 是王，重擊也算）；restCd = 出手後休息幾秒（最短、最長）
     grit: 2, bossGrit: 6, restCd: [.7, 1.6],
     // harder = 有了裝備和強化以後，怪物再乘幾倍：[等級, 倍數]，中間自動平均。road 看怪物等級（體力和傷害都乘），hp、dmg 是副本和王，看角色等級
