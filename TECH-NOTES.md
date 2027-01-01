@@ -89,6 +89,7 @@
 - 強度：路上看 `TUNE.foe.road` 表，照怪物自己的等級；副本用 `spot`、王用 `bossUp`，照角色等級。最後都再乘 `harder`（有裝備以後調強的倍數）。副本和王的怪被地形擋住 8 秒會移到主角旁邊。
 - 金帽菇角色 3 級起、小骷髏 7 級起才在路上出現；副本不限。
 - 遇到哪種怪：`main.js` 的 `odds()`，以角色等級為中心的常態分布，寬度看 `TUNE.foe.spread`；怪物等級在 `KINDS` 的 `lv`。`game.odds(25)` 可以看 25 級的機率。王只在定點出現，打哪一隻由 `cards.js` 的 `kingOf()` 決定（存檔欄位 `king`，沒選就是能打的裡面最後一隻）。有寫 `moves` 的王會用 `js/boss.js` 的招式：`start()` 放紅圈（`e.zones`），`step()` 每格檢查時間到了沒，被打斷時 `endWarn()` 會一起清掉。加新王：`KINDS` 加一行 `boss: true` 和 `lv`，卡片也要加。
+- 路上的驚喜：`road.js` 只有規則，進度存在存檔的 `road`（`elite` 再打幾隻、`chest` 再走幾步、`call` 召喚存了幾步）。畫面和時機在 `main.js` 的 `makeElite`、`dropChest`、`updateChest`、`callSpot`。寶箱的圖也是用 `tools/monsters.js` 產生的（`idle` 關著、`dead` 打開），不在 `KINDS` 裡。試的時候用 `game.road.elite = 0` 或 `game.road.chest = 0`，再走幾步就會出現。
 - 怪物圖只載入目前和下一級遇得到的（機率 0.2% 以上），升級時補載；還沒載好的怪不會出現。
 - 加新怪：在 `tools/monsters.js` 加造型 → 用 `bake2.html?only=名字` 產圖 → `python3 tools/pack-webp.py 名字` → 在 `KINDS` 和 `cards.js` 的 `CARDS` 各加一行 → `node tools/pack-sprites.mjs` → `python3 tools/make-dex.py`。改造型時用 `bake2.html?see=名字,名字` 先看幾格，不會存檔。
 - 計步要連續 4 步才開始算（會補算），避免拿起手機也被算。

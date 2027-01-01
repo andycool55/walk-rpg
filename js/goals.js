@@ -58,6 +58,8 @@ export const FEATS = [
   { id: 'boss', name: '打倒王', unit: '次', now: bosses, at: [1, 5, 20, 50], title: ['初戰告捷', '隊長剋星', '王者獵人', '不敗戰士'] },
   { id: 'frost', name: '打倒霜翼龍王', unit: '次', now: s => seen(s.gear, 'frostking').k, at: [1, 10, 30], title: ['屠龍者', '龍之剋星', '冰原霸主'] },
   { id: 'dungeon', name: '完成副本', unit: '次', now: s => s.f.n.dungeon, at: [1, 5, 20, 50], title: ['副本新兵', '副本常客', '副本專家', '副本之主'] },
+  { id: 'elite', name: '打倒菁英怪', unit: '隻', now: s => s.f.n.elite, at: [1, 10, 50, 200], title: ['菁英獵手', '菁英剋星', '硬骨頭專家', '菁英終結者'] },
+  { id: 'chest', name: '打開寶箱', unit: '個', now: s => s.f.n.chest, at: [1, 10, 50, 200], title: ['尋寶新手', '尋寶人', '寶箱鑑定師', '寶藏之王'] },
   { id: 'spots', name: '走到定點', unit: '次', now: s => s.f.n.spots, at: [3, 10, 30, 100, 300], title: ['街坊鄰居', '在地嚮導', '地圖達人', '活地圖', '街道之王'] },
   { id: 'refine', name: '最高強化', unit: '', plus: true, now: top, at: [5, 7, 10], title: ['鐵匠學徒', '鐵匠', '傳說鐵匠'] },
   { id: 'combo', name: '最高連擊', unit: '下', now: s => s.f.n.combo, at: [30, 100, 300], title: ['連擊好手', '停不下來', '狂風暴雨'] },
@@ -68,7 +70,7 @@ export const featGift = i => ({ mats: { blade: i + 1, plate: i + 1 } });
 const OLD = ['walk', 'kill', 'learn', 'refine', 'lv3', 'card', 'spot', 'lv5', 'job10', 'change', 'dungeon', 'boss', 'lv10'] /* o 版以前只記做到第幾個，照這個順序換算 */, int = (v, b = 1e9) => Math.min(b, Math.max(0, Math.floor(+v) || 0)), newDay = d => ({ d, steps: 0, kills: 0, spots: 0, done: [], all: false });
 export const titleOf = t => { const [id, i] = String(t || '').split(':'), F = FEATS.find(x => x.id === id); return F?.title[i] || ''; };
 export function restore(old, d = today()) { // old = 整份存檔。以前沒有這個欄位的人，用舊進度推算
-  const o = old?.feat, f = { did: [], task: 0, day: newDay(d), stamp: 0, got: Object.fromEntries(FEATS.map(F => [F.id, 0])), title: '', n: { steps: 0, spots: 0, dungeon: 0, combo: 0, full: 0 } };
+  const o = old?.feat, f = { did: [], task: 0, day: newDay(d), stamp: 0, got: Object.fromEntries(FEATS.map(F => [F.id, 0])), title: '', n: { steps: 0, spots: 0, dungeon: 0, combo: 0, full: 0, elite: 0, chest: 0 } };
   if (!o || typeof o !== 'object') { const dex = Object.values(old?.dex || {}); f.n.steps = Math.max(int(old?.steps), dex.length ? 30 : 0); f.n.spots = (old?.job && old.job !== 'novice') || old?.pass || old?.dex?.captain ? 1 : 0; return f; }
   f.did = Array.isArray(o.did) ? TASKS.map(T => T.id).filter(k => o.did.includes(k)) : OLD.slice(0, int(o.task, OLD.length)); seek(f); f.stamp = int(o.stamp); for (const k in f.n) f.n[k] = int(o.n?.[k]); for (const F of FEATS) f.got[F.id] = int(o.got?.[F.id], F.at.length); if (titleOf(o.title)) f.title = o.title;
   if (o.day?.d === d) f.day = { d, steps: int(o.day.steps), kills: int(o.day.kills), spots: int(o.day.spots), done: DAILY.map(x => x.id).filter(x => o.day.done?.includes?.(x)), all: !!o.day.all }; return f;
