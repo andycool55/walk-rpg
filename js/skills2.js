@@ -97,6 +97,7 @@ export function initSecond(c) {
 
   return {
     DO, tick,
+    move(dx, dz) { for (const q of zones) { q.x += dx; q.z += dz; } for (const q of flying) { q.s.position.x += dx; q.s.position.z += dz; } }, // 走路途中換地圖，跟著大家一起搬
     clear() { zones.length = 0; for (const q of flying) drop(q); flying.length = 0; }, // 換場景
     rest() { for (const k in buff) delete buff[k]; P.guard = P.next = 0; P.nextSure = false; P.boostT = 0; }, // 換職業
     /* 出手 */

@@ -123,7 +123,7 @@ export async function buildStreet(scene, map, town, renderer, calm) {
     root, nav, spots, collide, free, mini, tris, bake, zoom: 1.3, places: map.places, proj: map.proj, raw: map.nodes, half: map.size / 2, org: map.org,
     toLocal(lat, lon) { const [x, z] = map.proj.to(lat, lon); return [x * K, z * K]; },
     dispose() { scene.remove(root); root.traverse(o => o.geometry?.dispose()); mask.dispose(); gm.dispose(); bake.dispose(); outer.material.dispose(); og.dispose(); }, U: town.U, miniOf: (x, z) => [X(x), X(z)], nodes, leash: 9,
-    canSpawn: (x, z, r, off) => (off || near(x, z).d > .3) && Math.abs(x) < H && Math.abs(z) < H && !wet(x, z) && free(x, z, r), // off：附近沒有路時（公園、校園），草地也可以出怪
+    canSpawn: (x, z, r, off) => (near(x, z).d > .3 || (off && !wet(x, z))) && Math.abs(x) < H && Math.abs(z) < H && free(x, z, r), // 路面可以出怪，橋上也算；off：附近沒有路時（公園、校園），草地也可以，水裡不行
     update(t, dt, p) { town.water.offset.set(t * .06, t * .035); uTime.value = t; if (nav.target) { const k = 1 - Math.exp(-1.6 * dt); nav.pos.x += (nav.target.x - nav.pos.x) * k; nav.pos.z += (nav.target.z - nav.pos.z) * k; } you.position.set(nav.pos.x, .05, nav.pos.z); const k = 1 + Math.sin(t * 4) * .08; goalRing.scale.set(k, 1, k); if (Math.hypot(p.x - lx, p.z - lz) > 6) { lx = p.x; lz = p.z; sun.position.set(lx - 20, 34, lz + 18); sun.target.position.set(lx, 0, lz); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; bake.move(lx, lz); } },
     after() { bake.step(); }, // 主畫面畫完後
     enter(keep) { town.U.uCut.value = 3.8; lx = 1e9; if (!keep) nav.settle(); },
