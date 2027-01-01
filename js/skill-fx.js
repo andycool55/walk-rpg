@@ -116,6 +116,12 @@ export function effects(fx) {
     heal(pos) { ring('choly', pos.x, pos.z, 3.2, 1.2, GREEN, { follow: pos }); beam(pos.x, pos.z, 1.8, 4.5, GREEN, .9); glints(pos.x, pos.z, 12, .9, GREEN, { spread: .6 }); },
     revive(x, z) { ring('choly', x, z, 7, 1.4, [1, .92, .65], { s0: .2 }); wave(x, z, 11, GOLD, .6); beam(x, z, 2.6, 7, GOLD, 1.1); glints(x, z, 16, 2, GOLD); },
     bossHit(x, z) { mark('crack', x, z, 5.2, 1.8); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; crystal(x + Math.cos(a) * 1.7, z + Math.sin(a) * 1.5, R(.9, 1.3), i * .01, .4, 'rock'); } wave(x, z, 6.6, [1, .75, .55]); puffs(x, z, 9, .9, { w: 1.3, v: 4.4 }); chips(x, z, 8, 2, 7); },
+    // 王的招式打下來：ice 冰、venom 毒、fire 火、rock 石
+    foeHit(kind, x, z, r) {
+      if (kind === 'ice') return this.icefall(x, z, r); if (kind === 'rock') return this.bossHit(x, z); const n = Math.min(10, Math.round(r * 3));
+      if (kind === 'venom') { mark('venom', x, z, r * 2.3, 2.2, { a: .85, s0: .4 }); wave(x, z, r * 2.6, [.6, 1, .4]); this.bubbles(x, z, 5); for (let i = 0; i < n; i++) { const a = i / n * TAU, q = r * R(.3, .8); S.add({ id: 'bubble', x: x + Math.cos(a) * q, z: z + Math.sin(a) * q, y: .2, vy: R(1, 2.4), w: R(.25, .55), life: R(.5, 1), t: -R(0, .2), s0: .4, fade: .95, near: .5 }); } puffs(x, z, 5, r * .5, { col: [.6, .92, .4], w: 1.2, v: 2.6 }); return; }
+      boom(x, .8, z, r * 2, 0); mark('scorch', x, z, r * 2.2, 2.4); wave(x, z, r * 2.6, [1, .7, .35], .36); fires(x, z, Math.min(5, n), r * .7, 1.1); chips(x, z, 3, 2, 5.5);
+    },
     icefall(x, z, r) { mark('frost', x, z, r * 2.3, 1.8, { s0: .6 }); if (r < 3) crystal(x, z, r * 1.25, 0, .5); /* 大圈的中間是王自己，不放冰柱才看得到牠 */ const n = Math.min(12, Math.round(r * 3)); for (let i = 0; i < n; i++) { const a = i / n * TAU + r; crystal(x + Math.cos(a) * r * .68, z + Math.sin(a) * r * .6, R(.9, 1.3) * Math.min(1.5, .6 + r * .25), .02 + i * .008, .45); } wave(x, z, r * 2.6, ICE); puffs(x, z, 5, r * .4, { col: [.8, .95, 1], w: 1.1, v: 3 }); },
     step(x, z) { S.add({ id: 'puff', x, y: .16, z, vy: .35, w: .42, life: .4, col: DIRT, a: .6, flip: Math.random() < .5 }); },
   };
