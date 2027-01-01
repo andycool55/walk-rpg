@@ -32,19 +32,21 @@ export class Numbers {
 /* ---------- 操作 ---------- */
 export const input = { x: 0, y: 0, attack: false, press: {}, auto: false, turn: 0, zoom: 1 };
 export function initInput() {
-  const zone = $('zone'), stick = $('stick'), nub = $('nub'); let id = null, ox = 0, oy = 0;
+  const zone = $('zone'), stick = $('stick'), nub = $('nub'); let id = null, ox = 0, oy = 0, at = 0;
+  // 右半邊滑動轉鏡頭，兩指縮放。兩指幾乎同時放下時，就算有一指落在搖桿區也當成縮放
+  const cam = $('cam'), pts = new Map(), PINCH = 180; let pinch = 0, sx = 0, sy = 0, far = 0;
+  const still = e => (e.timeStamp - at) < PINCH && far < 10, grab = (k, x, y) => { pts.set(k, [x, y]); pinch = 0; }, camUp = e => { if (pts.delete(e.pointerId)) pinch = 0; };
+  const camMove = e => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0]; p[0] = e.clientX; p[1] = e.clientY; if (pts.size === 1) input.turn -= dx * .0085; else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) input.zoom = Math.min(1.7, Math.max(.75, input.zoom * pinch / d)); pinch = d; } };
   const reset = () => { id = null; input.x = input.y = 0; stick.classList.remove('on'); nub.style.transform = ''; stick.style.left = stick.style.top = ''; };
-  zone.addEventListener('pointerdown', e => { if (id !== null) return; id = e.pointerId; try { zone.setPointerCapture(id); } catch { } ox = e.clientX; oy = e.clientY; stick.style.left = ox + 'px'; stick.style.top = oy + 'px'; stick.classList.add('on'); });
-  zone.addEventListener('pointermove', e => { if (e.pointerId !== id) return; let dx = e.clientX - ox, dy = e.clientY - oy; const l = Math.hypot(dx, dy), m = 46; if (l > m) { ox += dx * (1 - m / l) * .35; oy += dy * (1 - m / l) * .35; dx *= m / l; dy *= m / l; } nub.style.transform = `translate(${dx}px,${dy}px)`; const k = Math.min(l / m, 1); if (k < .18) input.x = input.y = 0; else { input.x = dx / m; input.y = dy / m; } });
-  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(n, e => { if (e.pointerId === id) reset(); });
+  zone.addEventListener('pointerdown', e => { if (id !== null) { if (still(e)) { const q = id; reset(); grab(q, sx, sy); grab(e.pointerId, e.clientX, e.clientY); } return; } if (pts.size === 1 && e.timeStamp - at < PINCH) return grab(e.pointerId, e.clientX, e.clientY); id = e.pointerId; at = e.timeStamp; sx = e.clientX; sy = e.clientY; far = 0; try { zone.setPointerCapture(id); } catch { } ox = e.clientX; oy = e.clientY; stick.style.left = ox + 'px'; stick.style.top = oy + 'px'; stick.classList.add('on'); });
+  zone.addEventListener('pointermove', e => { if (e.pointerId !== id) return camMove(e); far = Math.max(far, Math.hypot(e.clientX - sx, e.clientY - sy)); let dx = e.clientX - ox, dy = e.clientY - oy; const l = Math.hypot(dx, dy), m = 46; if (l > m) { ox += dx * (1 - m / l) * .35; oy += dy * (1 - m / l) * .35; dx *= m / l; dy *= m / l; } nub.style.transform = `translate(${dx}px,${dy}px)`; const k = Math.min(l / m, 1); if (k < .18) input.x = input.y = 0; else { input.x = dx / m; input.y = dy / m; } });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(n, e => { if (e.pointerId === id) reset(); else camUp(e); });
   const btn = (b, down, up) => { b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('dn'); down(); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => { b.classList.remove('dn'); up?.(); }); };
   btn($('atk'), () => { input.attack = true; input.press.atk = .25; }, () => input.attack = false);
   for (const s of ['sk0', 'sk1', 'sk2', 'ult']) btn($(s), () => input.press[s] = .3);
-  // 右半邊滑動轉鏡頭，兩指縮放
-  const cam = $('cam'), pts = new Map(); let pinch = 0;
-  cam.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; try { cam.setPointerCapture(e.pointerId); } catch { } });
-  cam.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0]; p[0] = e.clientX; p[1] = e.clientY; if (pts.size === 1) input.turn -= dx * .0085; else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) input.zoom = Math.min(1.7, Math.max(.75, input.zoom * pinch / d)); pinch = d; } });
-  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cam.addEventListener(n, e => { pts.delete(e.pointerId); pinch = 0; });
+  cam.addEventListener('pointerdown', e => { if (id !== null && still(e)) { const q = id; reset(); grab(q, sx, sy); } if (!pts.size) at = e.timeStamp; grab(e.pointerId, e.clientX, e.clientY); try { cam.setPointerCapture(e.pointerId); } catch { } });
+  cam.addEventListener('pointermove', camMove);
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cam.addEventListener(n, camUp);
   addEventListener('wheel', e => input.zoom = Math.min(1.7, Math.max(.75, input.zoom * Math.exp(e.deltaY * .0012))), { passive: true });
   const keys = input.keys = {}, map = { KeyJ: 'atk', Space: 'atk', KeyU: 'sk0', KeyK: 'sk1', KeyL: 'sk2', KeyI: 'ult' };
   const mv = () => { const x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), y = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0), l = Math.hypot(x, y) || 1; if (id === null) { input.x = x / l; input.y = y / l; } };
