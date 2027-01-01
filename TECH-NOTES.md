@@ -90,6 +90,8 @@
 - 金帽菇角色 3 級起、小骷髏 7 級起才在路上出現；副本不限。
 - 遇到哪種怪：`main.js` 的 `odds()`，以角色等級為中心的常態分布，寬度看 `TUNE.foe.spread`；怪物等級在 `KINDS` 的 `lv`。`game.odds(25)` 可以看 25 級的機率。王只在定點出現，打哪一隻由 `cards.js` 的 `kingOf()` 決定（存檔欄位 `king`，沒選就是能打的裡面最後一隻）。有寫 `moves` 的王會用 `js/boss.js` 的招式：`start()` 放紅圈（`e.zones`），`step()` 每格檢查時間到了沒，被打斷時 `endWarn()` 會一起清掉。招式有三種寫法：`at()` 一次畫好所有圈、`leap` 王跳到第一圈、`chase` 一圈接一圈追著你；`tools/boss.test.mjs` 會檢查每一招都走得掉。加新王：`KINDS` 加一行 `boss: true` 和 `lv`，卡片也要加。
 - 路上的驚喜：`road.js` 只有規則，進度存在存檔的 `road`（`elite` 再打幾隻、`chest` 再走幾步、`call` 召喚存了幾步）。畫面和時機在 `main.js` 的 `makeElite`、`dropChest`、`updateChest`、`callSpot`。寶箱的圖也是用 `tools/monsters.js` 產生的（`idle` 關著、`dead` 打開），不在 `KINDS` 裡。試的時候用 `game.road.elite = 0` 或 `game.road.chest = 0`，再走幾步就會出現。
+- 跳級挑戰：選的級數存在 `road.leap`（`road`、`spot`）。`main.js` 的 `roadLv()`、`spotLv()` 決定出哪種怪和王，`tough()` 先照平常的等級算強度，再乘 `leapOf()`，所以每個等級的難度差不多。打到一半不能改，進場時記在 `quest.gap`。用 `LEAP=20 GEAR=safe,top node tools/playtest/manual.cjs sword 4 20,40` 和 `LEAP=20 node tools/playtest/road.cjs sword 20,40` 重測。
+- 據點冷卻：`cooldown.js` 存在 `walk-rpg-cd`，不在主要存檔和匯出裡。為了不留下去過哪裡，只存亂數和 0 到 255 的雜湊，時間到就刪。代價是重開遊戲後，約每 256 個別的定點會有 1 個被誤認成冷卻中。整套流程用 `node tools/playtest/spot.cjs` 測。
 - 怪物圖只載入目前和下一級遇得到的（機率 0.2% 以上），升級時補載；還沒載好的怪不會出現。
 - 加新怪：在 `tools/monsters.js` 加造型 → 用 `bake2.html?only=名字` 產圖 → `python3 tools/pack-webp.py 名字` → 在 `KINDS` 和 `cards.js` 的 `CARDS` 各加一行 → `node tools/pack-sprites.mjs` → `python3 tools/make-dex.py`。改造型時用 `bake2.html?see=名字,名字` 先看幾格，不會存檔。
 - 計步要連續 4 步才開始算（會補算），避免拿起手機也被算。
@@ -109,7 +111,7 @@
 
 - 每類優先選有名字的，再選最近的；只選離地圖中心 40 公尺以上、離邊界 60 公尺以上的地點。沒有就用路口代替，名稱會寫「（路口代替）」。
 - 規則在 `osm.js` 的 `KIND`。
-- 走動中重新載入地圖時，`places.now()` 把目前的定點（`keep`）和 10 分鐘內打過的（`skip`）交給 `fetchMap()`：還在範圍內的定點沿用，打過的不再挑；最短距離從 40 放寬到 25 公尺。少了這步，走到一半目標會換掉。
+- 走動中重新載入地圖時，`places.now()` 把目前的定點（`keep`）和還在冷卻的（`skip`）交給 `fetchMap()`：還在範圍內的定點沿用，打過的不再挑；最短距離從 40 放寬到 25 公尺。少了這步，走到一半目標會換掉。
 
 **定位飄移**：`nav.follow()` 不直接走到定位點，先估計「位置和速度」（`street.js` 的 `est`）：每次定位只修正四分之一，兩次定位之間照估計的速度繼續走；差超過定位誤差就快點追上（跑步、坐車），速度低於 1 公里就幾乎不動。自動走路時角色跟在你後面 0.6 單位，速度跟你一樣。用 `gps.cjs` 量。
 
