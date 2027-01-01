@@ -1,4 +1,4 @@
-# 技術說明（對應版本 2027-01-01 l）
+# 技術說明（對應版本 2027-01-01 p）
 
 純網頁遊戲：Three.js 0.188.0＋ES modules，沒有打包步驟，不需要 `npm install`（Three.js 已放在 `vendor/`）。遊戲讀的 `vendor/three.min.js` 是原始檔壓縮成一個檔，內容全部保留；換 Three.js 版本時重做：`npx esbuild vendor/three.module.js --bundle --minify --format=esm --legal-comments=inline --target=safari15 --outfile=vendor/three.min.js`。新增 `js/` 檔案時，`index.html` 的 `modulepreload` 要補一行（`tools/preload.test.mjs` 會檢查）。
 下面的路徑以儲存庫最上層為準。開發電腦上，這些檔案放在 `public/` 底下，工具兩種排法都認得。
@@ -60,7 +60,7 @@
 
 轉職任務的規則都在 `js/jobs.js`（`TRIALS`、`accept`、`march`、`visit`、`trialView`），測試是 `node --test tools/trial.test.mjs`。`main.js` 在 `walked()` 算步數，在 `places.js` 的 `onReach` 和 GPS 模式的 `nearTrial()` 算定點；`onReach` 不管 10 分鐘的冷卻，所以剛來過的定點也算。
 
-加新職業時，`gear.js` 的 `WEAPONS` 也要有那個職業，不然讀檔時武器會被當成壞資料丟掉。二轉職業的裝備照它的一轉（`main.js` 的 `base()`），所以武器和掉落都不用另外設定；之後要出二轉套裝，再在 `gear.js` 加 `stage: 2`，並改成傳二轉職業進去（`stageOf`、`setFor`）；規則測試是 `node tools/drop.test.mjs`。
+加新職業時，`gear.js` 的 `WEAPONS` 也要有那個職業，不然讀檔時武器會被當成壞資料丟掉。`main.js` 傳給 `gear.js` 的都是真的職業（`hero.job`），階段由 `stageOf()` 判斷；武器的 `job` 記的是一轉職業，所以兩條路線共用一把，名字和圖照目前的職業顯示（`setWearer`、`WEAPONS2`）；規則測試是 `node tools/drop.test.mjs`。
 
 ## 加技能或職業
 
@@ -88,9 +88,9 @@
 - 時速低於 0.8 公里算停下。場上最多 13 隻。角色 10 級起一次出 2 隻、25 級起一次出 3 隻，步數也跟著乘 2、乘 3，平均怪量不變。
 - 強度：路上看 `TUNE.foe.road` 表，照怪物自己的等級；副本用 `spot`、王用 `bossUp`，照角色等級。最後都再乘 `harder`（有裝備以後調強的倍數）。副本和王的怪被地形擋住 8 秒會移到主角旁邊。
 - 金帽菇角色 3 級起、小骷髏 7 級起才在路上出現；副本不限。
-- 遇到哪種怪：`main.js` 的 `odds()`，以角色等級為中心的常態分布，寬度看 `TUNE.foe.spread`；怪物等級在 `KINDS` 的 `lv`。`game.odds(25)` 可以看 25 級的機率。骷髏隊長是王，只在定點出現。
+- 遇到哪種怪：`main.js` 的 `odds()`，以角色等級為中心的常態分布，寬度看 `TUNE.foe.spread`；怪物等級在 `KINDS` 的 `lv`。`game.odds(25)` 可以看 25 級的機率。王只在定點出現，打哪一隻由 `cards.js` 的 `kingOf()` 決定（存檔欄位 `king`，沒選就是能打的裡面最後一隻）。有寫 `moves` 的王會用 `js/boss.js` 的招式：`start()` 放紅圈（`e.zones`），`step()` 每格檢查時間到了沒，被打斷時 `endWarn()` 會一起清掉。加新王：`KINDS` 加一行 `boss: true` 和 `lv`，卡片也要加。
 - 怪物圖只載入目前和下一級遇得到的（機率 0.2% 以上），升級時補載；還沒載好的怪不會出現。
-- 加新怪：在 `tools/monsters.js` 加造型 → 用 `bake2.html?only=名字` 產圖 → `pack-sprites` → 在 `KINDS` 加一行。
+- 加新怪：在 `tools/monsters.js` 加造型 → 用 `bake2.html?only=名字` 產圖 → `python3 tools/pack-webp.py 名字` → 在 `KINDS` 和 `cards.js` 的 `CARDS` 各加一行 → `node tools/pack-sprites.mjs` → `python3 tools/make-dex.py`。改造型時用 `bake2.html?see=名字,名字` 先看幾格，不會存檔。
 - 計步要連續 4 步才開始算（會補算），避免拿起手機也被算。
 - 有 GPS 時，速度取「GPS」和「步數估計」中較大的。沒有動作感應時，用 GPS 移動距離每 0.7 公尺換算一步，這些步數不計入畫面上的總步數。
 
@@ -132,6 +132,13 @@
 
 要換成別人畫的圖：保持 `sprites/*.json` 的格位格式，或換掉圖檔但不動格位。
 
+### 據點的場地
+
+- `js/arena.js` 的 `buildArena('boss' 或 'dungeon')` 第一次進據點時才蓋（很快），之後重複用。材質和零件用 `town.js` 的 `kit`，地面貼圖用 `street.js` 的 `getTiles()`，只多一張地牢石板。
+- 場地有自己的光線 `world.light`，不看現在幾點。火把、法陣、霧氣由 `js/life.js` 的 `arena()` 畫；火把照亮地面用 `js/lamps.js`。
+- 王固定在祭壇中央（`world.throne`）登場，演出在 `skill-fx.js` 的 `entrance()`，約 0.75 秒後現身，這段時間打不到也不會出手。
+- 原本的南門小鎮（`town.js` 的廣場和草原）現在玩家看不到了，只用它的材質、零件和太陽；大地面 `layGround()` 也不再呼叫，省下一張大貼圖。
+
 ### 介面外觀
 
 - 視窗、按鈕的顏色集中在 `index.html` 最上面的變數：`--win` 視窗底、`--btn` 藍白按鈕、`--gold` 金色按鈕、`--up` 按鈕立體感。新的視窗加 `class="win"`、標題用 `.tt`，就會有一樣的外框和標題小菱形。
@@ -152,6 +159,7 @@
 
 - 重畫：`python3 tools/bake-fx.py 預覽.png`，兩秒完成，需要 numpy 和 Pillow。亂數種子固定，重跑結果相同。
 - 加一種圖：寫一個回傳畫格的函式，放進 `SETS`。
+- 二轉技能的演出也在 `js/skill-fx.js`（「二轉」那一段：`gale`、`bulwark`、`toxic`、`mire`、`blizzard`、`seal`、`domain` 等），`js/skills2.js` 只管傷害和時間，畫面一律呼叫 `E.名稱()`。大範圍的旋風底色要用暗一點的顏色，`alpha` 不超過 .5，不然角色和怪物會被蓋成一片白。
 - 使用：在 `js/skill-fx.js` 用 `S.add({ id: '名稱', ... })`，參數說明在 `js/fx-sprites.js`。貼地的用 `FLAT`，站在地上的用 `STAND`，拉長的用 `LINE`。
 
 ### 穿在身上的裝備
@@ -161,6 +169,7 @@
 - 每一格都先挖掉被身體擋住的部分，所以遊戲裡直接疊在身體上。改了身體造型或動作，裝備圖也要重產。
 - json 的 `f` 是位置表，每 6 個數字一格 `[x, y, 寬, 高, 位移 x, 位移 y]`，順序是動作 → 第幾格 → 方向；披風的 `top` 記錄哪幾格武器比披風更靠近鏡頭。
 - 疊的順序在 `js/sprites.js` 的 `FRONT`、`BACK`、`BACKTOP`；穿什麼對應哪張圖在 `js/gear.js` 的 `DRESS` 和 `outfit()`；載圖和換上在 `js/main.js` 的 `suit()`。沒穿的圖會從記憶體收掉。
+- 二轉的造型在 `tools/gear-art2.js`，檔名是 `部位_套裝_二轉職業`（頭飾也是每個職業一張）。產圖 `?only=blade&gear=dawn,comet`，小圖 `?icons=2`（存成 `icons2.webp`），技能頁選路線用的樣子跑 `node tools/playtest/looks.cjs`（存成 `looks2.webp`）。一個職業兩套約 7 分鐘。
 - 加新套裝：`SETS` 加一套 → `GEAR_SETS` 和 `gear-art.js` 加造型 → 產圖和小圖。加新職業：`DRESS`、`ROWS`（小圖的列）和 `bake-hero.js` 的 `STYLE`、`ICON_ROWS` 都要加。
 - 一套穿齊約 0.6 到 1.5 MB，只下載穿著的。
 
@@ -206,4 +215,4 @@ app 會先設好 `self.appNative`（計步、螢幕、存檔）並換掉 `naviga
 
 - 依 iPhone 實測結果調整計步、GPS 和定點距離。
 - 正式 iPhone App：專案在 `app/`，看 [app/README.md](app/README.md)。上架需要 Apple 開發者帳號（每年 99 美元），尚未付費。
-- 弓手、商店等都還沒做；目前有四個基本職業、六個二轉、15 種怪和一個王。
+- 弓手、商店等都還沒做；目前有四個基本職業、六個二轉、22 種怪和兩隻王。
