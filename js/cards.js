@@ -14,7 +14,7 @@ export const CARDS = {
   frog: { slot: 'shoes', title: '泡泡', hpUp: .08 }, wolf: { slot: 'weapon', title: '疾爪', phys: .08 }, stump: { slot: 'cloak', title: '老樹', foeGuard: .08 }, ghost: { slot: 'weapon', title: '幽燈', magic: .08 }, golem: { slot: 'armor', title: '岩心', guard: .06 }, imp: { slot: 'head', title: '赤角', cool: .06 }, dragon: { slot: 'charm', title: '翠鱗', all: .06 },
   scorpion: { slot: 'weapon', title: '赤尾', crit: .04, critDmg: .1 }, scarecrow: { slot: 'cloak', title: '夜語', dodge: .06 }, flytrap: { slot: 'shoes', title: '吞吞', heal: .006 }, lizard: { slot: 'armor', title: '晶背', hpUp: .05, guard: .05 },
   griffin: { slot: 'head', title: '雲羽', cool: .05, sp: .1 }, armor: { slot: 'cloak', title: '空甲', foeGuard: .12 }, lava: { slot: 'weapon', title: '熔心', all: .1 },
-  captain: { slot: 'weapon', title: '隊長', foe: .15 }, frostking: { slot: 'charm', title: '霜翼', all: .05, foe: .12 },
+  captain: { slot: 'weapon', title: '隊長', foe: .15 }, sporequeen: { slot: 'shoes', title: '菇后', hpUp: .06, heal: .004 }, frostking: { slot: 'charm', title: '霜翼', all: .05, foe: .12 }, emberlord: { slot: 'weapon', title: '焰獄', foe: .12, critDmg: .15 },
 };
 /* ========== 掉落 ==========  [怪物等級到幾級為止, 每隻機率, 最多打幾隻一定拿到]；副本的怪一隻抵 spot 隻 */
 export const CARD_DROP = { road: [[5, .005, 400], [19, .0015, 1300], [1e9, .0008, 2600]], boss: [.05, 20], spot: 13 };
