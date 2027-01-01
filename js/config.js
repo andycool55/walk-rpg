@@ -1,7 +1,7 @@
 // 想改遊戲，先看這個檔案：版本、人物圖、鏡頭、手感、怪物都在這裡
 // 改完存檔，重新整理就看得到；進度存檔不會因為改數值而壞掉
 
-export const VERSION = '2027-01-01 p'; // 顯示在開始畫面，用來確認手機上是不是最新版
+export const VERSION = '2027-01-01 q'; // 顯示在開始畫面，用來確認手機上是不是最新版
 
 /* 職業、技能、主角的圖：看 js/jobs.js */
 
@@ -88,5 +88,14 @@ export const KINDS = [
   { img: 'golem', name: '岩塊巨人', lv: 34, hp: 1.35, dmg: 1, speed: 1.6, exp: 10, r: .7, col: [.65, .62, .6], sight: 7, bone: true },
   { img: 'imp', name: '赤角鬼', lv: 37, hp: 1, dmg: 1.15, speed: 2.7, exp: 10, r: .52, col: [.95, .35, .3], sight: 9 },
   { img: 'dragon', name: '翠鱗幼龍', lv: 40, hp: 1.15, dmg: 1.1, speed: 2.5, exp: 10, r: .65, col: [.25, .75, .6], sight: 10 },
-  { img: 'captain', name: '骷髏隊長', hp: 7500, dmg: 95, speed: 2.5, exp: 270, r: .8, col: [.95, .9, .78], sight: 12, bone: true, boss: true },
+  { img: 'scorpion', name: '赤沙蠍', lv: 44, hp: 1.05, dmg: 1.15, speed: 2.6, exp: 10, r: .55, col: [.9, .45, .3], sight: 8, bone: true },
+  { img: 'scarecrow', name: '夜稻草人', lv: 48, hp: .95, dmg: 1.2, speed: 2.4, exp: 10, r: .5, col: [.5, .4, .7], sight: 10 },
+  { img: 'flytrap', name: '吞吞花', lv: 52, hp: 1.2, dmg: 1.05, speed: 2.1, exp: 10, r: .55, hop: true, col: [.95, .45, .65], sight: 7 },
+  { img: 'lizard', name: '晶背蜥', lv: 56, hp: 1.3, dmg: 1, speed: 2.3, exp: 10, r: .6, col: [.4, .7, .95], sight: 8 },
+  { img: 'griffin', name: '雲羽獅鷲', lv: 61, hp: .9, dmg: 1.2, speed: 3.3, exp: 10, r: .55, col: [.85, .9, 1], sight: 10 },
+  { img: 'armor', name: '空甲騎士', lv: 66, hp: 1.2, dmg: 1.15, speed: 2.3, exp: 10, r: .52, col: [.55, .95, .9], sight: 9, bone: true },
+  { img: 'lava', name: '熔岩獸', lv: 72, hp: 1.35, dmg: 1.15, speed: 2.2, exp: 10, r: .65, col: [1, .55, .2], sight: 9, bone: true },
+  // 王：lv = 角色幾級才會來，moves = 會用的招式（js/boss.js）
+  { img: 'captain', name: '骷髏隊長', lv: 1, hp: 7500, dmg: 95, speed: 2.5, exp: 270, r: .8, col: [.95, .9, .78], sight: 12, bone: true, boss: true },
+  { img: 'frostking', name: '霜翼龍王', lv: 45, hp: 10500, dmg: 100, speed: 2.4, exp: 420, r: .95, col: [.6, .85, 1], sight: 14, boss: true, moves: ['breath', 'rain', 'nova'] },
 ];
