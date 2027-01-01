@@ -56,7 +56,7 @@ export function initGear({ state, portrait, onWear, onBest, onSalvage, onLock, o
   }
   function drawDex(S) { // 每種怪打了幾隻、有沒有卡、副本要打哪種
     const g = S.g, top = body.scrollTop, inBag = k => g.bag.reduce((n, p) => n + p.c.filter(c => c === k).length, 0), own = k => (g.cards[k] || 0) + inBag(k), all = Object.keys(C.CARDS), hd = el('div', 'jobhd'); hd.append(el('b', '', '收集'), el('span', '', `${all.filter(k => C.seen(g, k).n || own(k)).length} / ${all.length} 種`));
-    body.replaceChildren(tabs(), hd, el('p', 'tipbox', `每打倒一隻都有機會拿到牠的卡，打滿次數一定拿到。副本的怪一隻抵 ${C.CARD_DROP.spot} 隻。可以選一種等級不比你高的怪，讓副本只出那一種。${C.KINGS[1].lv} 級後，「王出現」定點會來${C.KINGS[1].name}，也可以在這裡換回${C.KINGS[0].name}。`), ...KINDS.map(K => {
+    body.replaceChildren(tabs(), hd, el('p', 'tipbox', `每打倒一隻都有機會拿到牠的卡，打滿次數一定拿到。副本的怪一隻抵 ${C.CARD_DROP.spot} 隻。可以選一種等級不比你高的怪，讓副本只出那一種。「王出現」定點會來你能打的最強的王（${C.KINGS.slice(1).map(K => `${K.lv} 級${K.name}`).join('、')}），也可以在這裡換別隻。`), ...KINDS.map(K => {
       const k = K.img, d = C.seen(g, k), n = own(k), used = inBag(k), on = K.boss ? C.kingOf(g, S.lv) === K : g.hunt === k, b = (K.boss ? C.canKing(k, S.lv) && C.canKing(C.KINGS[1].img, S.lv) : C.canHunt(k, S.lv)) ? btn(on ? '已選' : K.boss ? '定點選牠' : '副本選牠', () => { onHunt(k); draw(); }, on ? 'go' : '') : null; b?.setAttribute('aria-pressed', on);
       const r = cardRow(k, [`${K.boss ? K.lv > S.lv ? `王，${K.lv} 級後會來` : '王' : K.lv + ' 級'}，插在${G.SLOTS[C.CARDS[k].slot].name}。打倒 ${d.k} 隻`, n ? `有 ${n} 張${used ? `，插著 ${used} 張` : ''}` : `最多再 ${C.leftOf(g, k)} 隻一定拿到`], b); if (!n) r.classList.add('none'); return r;
     })); body.scrollTop = top;

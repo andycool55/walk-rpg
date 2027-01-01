@@ -1,7 +1,7 @@
 // 想改遊戲，先看這個檔案：版本、人物圖、鏡頭、手感、怪物都在這裡
 // 改完存檔，重新整理就看得到；進度存檔不會因為改數值而壞掉
 
-export const VERSION = '2027-01-01 v'; // 顯示在開始畫面，用來確認手機上是不是最新版
+export const VERSION = '2027-01-01 w'; // 顯示在開始畫面，用來確認手機上是不是最新版
 
 /* 職業、技能、主角的圖：看 js/jobs.js */
 
@@ -97,5 +97,7 @@ export const KINDS = [
   { img: 'lava', name: '熔岩獸', lv: 72, hp: 1.35, dmg: 1.15, speed: 2.2, exp: 10, r: .65, col: [1, .55, .2], sight: 9, bone: true },
   // 王：lv = 角色幾級才會來，moves = 會用的招式（js/boss.js）
   { img: 'captain', name: '骷髏隊長', lv: 1, hp: 7500, dmg: 95, speed: 2.5, exp: 270, r: .8, col: [.95, .9, .78], sight: 12, bone: true, boss: true },
+  { img: 'sporequeen', name: '毒蕈女王', lv: 22, hp: 8200, dmg: 92, speed: 2.1, exp: 330, r: .85, col: [.95, .5, .75], sight: 13, boss: true, moves: ['leap', 'spore', 'bloom'] },
   { img: 'frostking', name: '霜翼龍王', lv: 45, hp: 10500, dmg: 100, speed: 2.4, exp: 420, r: .95, col: [.6, .85, 1], sight: 14, boss: true, moves: ['breath', 'rain', 'nova'] },
+  { img: 'emberlord', name: '焰獄魔君', lv: 68, hp: 11800, dmg: 100, speed: 2.7, exp: 520, r: .9, col: [1, .45, .25], sight: 14, boss: true, moves: ['rift', 'chase', 'hoop'] },
 ];
