@@ -109,8 +109,8 @@ async function bakeSkeleton(file, name, scale, boss) {
 }
 function eyes(d, at, col, big) { for (const s of [-1, 1]) { const p = at(s), view = cam.getWorldDirection(V(0, 0, 0)).negate(); if (p.n.dot(view) < .28) continue; const [x, y] = proj(p.p); const h = 4, w = 2; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (w < 3 || (j && j < h - 1) || i === 1) put(d, x + i, y + j - 2, col); put(d, x + (w > 2 ? 1 : 0), y - 1, 'ffffff'); } if (big > 1) { const m = at(0); if (m.n.dot(cam.getWorldDirection(V(0, 0, 0)).negate()) > .4) { const [x, y] = proj(m.p); for (const [i, j] of [[-2, 2], [-1, 3], [0, 3], [1, 3], [2, 2]]) put(d, x + 1 + i, y + j, col); } } }
 async function bakeCritter(name, build) {
-  const { root, pose, at, eye, big, scale = .8, colors = 36 } = build(), S = new Sheet(name, colors); root.scale.setScalar(scale); scene.add(root);
-  const A = { idle: { n: 6, loop: true }, move: { n: 8, loop: true }, atk: { n: 6, hit: 3 }, hurt: { n: 2 }, dead: { n: 5 } };
+  const { root, pose, at, eye, big, scale = .8, colors = 36, anims } = build(), S = new Sheet(name, colors); root.scale.setScalar(scale); scene.add(root);
+  const A = anims || { idle: { n: 6, loop: true }, move: { n: 8, loop: true }, atk: { n: 6, hit: 3 }, hurt: { n: 2 }, dead: { n: 5 } };
   for (const [n, a] of Object.entries(A)) { log(name + ' ' + n); S.meta.anims[n] = a; for (let i = 0; i < a.n; i++) { pose(n, i / a.n, i); root.updateMatrixWorld(true); for (let d = 0; d < 8; d++) { setDir(d); const o = outline(shot(), .45); if (eye && !(n === 'dead' && i > 2)) eyes(o, at, n === 'hurt' || n === 'dead' ? '7a1f2b' : eye, big); S.add(`${n}/${d}/${i}`, o); } } await new Promise(r => setTimeout(r)); }
   scene.remove(root); return S.save();
 }
