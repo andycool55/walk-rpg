@@ -233,14 +233,14 @@ async function swapStreet(map, moving) { // 蓋好新的街道再換上；走路
   street = next; places.use(street.places); $('credit').hidden = !map.real; if (d && Math.hypot(...d) < 130) glide(old, ...d); else goHome(); if (world === street && lamps) { lamps.set(street.spots.lamps); lamps.light(light.night); } old.dispose(); return true;
 }
 function glide(old, dx, dz) { // 新地圖的中心不一樣，把所有東西一起搬過去，看起來就像沒換過
-  const N = street.nav, A = old.nav, mv = o => { o.x += dx; o.z += dz; }; Object.assign(N.pos, A.pos); mv(N.pos); if (A.target) { N.target = { ...A.target }; mv(N.target); } N.road = A.road; for (const l of [[P.pos, look], enemies.map(e => e.pos), shots, ghosts, nums.list, ...Object.values(fx).map(f => f.list || [])]) l.forEach(mv);
+  const N = street.nav, A = old.nav, mv = o => { o.x += dx; o.z += dz; }; Object.assign(N.pos, A.pos); mv(N.pos); if (A.target) { N.target = { ...A.target }; mv(N.target); } N.v = A.v; if (A.target) N.shift(A, dx, dz); N.road = A.road; for (const l of [[P.pos, look], enemies.map(e => e.pos), shots, ghosts, nums.list, ...Object.values(fx).map(f => f.list || [])]) l.forEach(mv);
   P.lx += dx; P.lz += dz; for (const e of enemies) if (e.ax !== undefined) { e.ax += dx; e.az += dz; } for (const q of fx.pl.pool) if (q.on) mv(q.o.position); X.move(dx, dz); world = street; street.enter(true);
 }
 async function loadMap(lat, lon, moving) { // 抓地圖、蓋街道；失敗就留在原本的地圖
   if (loading) return false; loading = true; const go = moving && street.proj; if (!go) toast('載入地圖中…'); try { const m = await fetchMap(lat, lon, GPS.mapSize, ...(go ? [places.now(street.raw, street.proj), street.proj.m] : [])); await new Promise(r => setTimeout(r, 60)); if (quest || homeT > 0) return false; return await swapStreet(m, go); } catch (e) { console.warn(e); toast(/沒有可以走/.test(e.message) ? e.message : '地圖載入失敗，請檢查網路'); retryT = time + 15; return false; } finally { loading = false; }
 }
 async function onFix(f) {
-  if (sim) return; pace.setGps(f.kmh, time); const go = () => { const [x, z] = street.toLocal(f.lat, f.lon); street.nav.follow(x, z); };
+  if (sim) return; pace.setGps(f.kmh, time); const go = () => { const [x, z] = street.toLocal(f.lat, f.lon); street.nav.follow(x, z, f.kmh, f.acc); };
   const far = !street.proj || (([x, z]) => Math.max(Math.abs(x), Math.abs(z)))(street.proj.to(f.lat, f.lon)) > street.half - 110;
   if (far && !loading && !quest && homeT <= 0 && time > retryT && (!street.proj || pace.state(time).mode !== 'car')) { const first = !street.proj; if (await loadMap(f.lat, f.lon, true) && !sim) { go(); if (first) { goHome(); toast(street.nav.road); } } return; }
   if (street.proj && !(far && pace.state(time).mode === 'car')) go();
@@ -378,7 +378,7 @@ function hurtPlayer(dmg, x, z, by) { // by = 出手的怪
 function autoPlay() { // 自動：找最近的怪
   const go = (x, z) => { P.autoYaw = Math.atan2(x - P.pos.x, z - P.pos.z); }, p = P.pos; P.autoYaw = undefined; P.autoV = 1;
   if (world === street) { // 街道上：附近有怪就打，沒有就跟上你的位置
-    const A = street.nav.pos, q = nearest(10); if (!q || outside(q.pos)) { const d = Math.hypot(A.x - p.x, A.z - p.z); P.follow = d > (P.follow ? .15 : .5); if (P.follow) { go(A.x, A.z); P.autoV = clamp(d * .26, .14, 1); } return; }
+    const A0 = street.nav, A = A0.pos, q = nearest(10); if (!q || outside(q.pos)) { const d = Math.hypot(A.x - p.x, A.z - p.z); P.follow = P.follow ? d > .15 || A0.v > .25 : d > .6; if (P.follow && d > .05) { go(A.x, A.z); P.autoV = clamp((A0.v + (d - .6) * 1.3) / TUNE.speed, A0.v > .25 ? .02 : .14, 1); } return; /* 保持在你後面一點點，速度跟你一樣，才不會走走停停 */ }
   }
   const e = nearest(40); if (!e) { go(0, 14); return; } const d = Math.hypot(e.pos.x - p.x, e.pos.z - p.z), near = enemies.filter(q => q.st !== 'dead' && Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < 3.6).length;
   const crowd = r => enemies.filter(q => q.st !== 'dead' && Math.hypot(q.pos.x - e.pos.x, q.pos.z - e.pos.z) < r).length, press = i => input.press['sk' + i] = .1;
@@ -486,7 +486,7 @@ async function boot() {
   }).map(([k, f]) => [k, a => { const r = f(a); refresh(); saveHero(); return r; }])) }); bagPage.mark(); $('gearb').addEventListener('click', () => { page.open(false); goalPage.open(false); }); $('skillb').addEventListener('click', () => { bagPage.open(false); goalPage.open(false); }); $('quest').addEventListener('click', () => { page.open(false); bagPage.open(false); });
   if (P.lv > 1 || old.steps > 0 || hero.job !== 'novice') { const q = F.next(goalState()), D = F.DAILY.find(d => d.id === 'steps'); $('hello').replaceChildren(...[`歡迎回來！Lv ${P.lv} ${job().name}`, `今天 ${F.num(feat.day.steps)} / ${F.num(D.need)} 步`, ...(q ? [`下一個目標：${q.name}`] : [])].map(t => { const e = document.createElement('p'); e.textContent = t; return e; })); }
   saver = initPower({ toast, ring: () => sfx.ready(), tick: dt => self.game.hold || step(dt), ready: () => !running ? '先開始遊戲' : !walk.isOn() && !sim ? '開始走路後才能用省電畫面' : world !== street || quest ? '先打完現在這一場' : '',
-    info: () => { const p = places.face(), s = pace.state(time); return { steps: F.num(feat.day.steps), head: `Lv ${P.lv}體力 ${Math.ceil(P.hp / P.maxHp * 100)}%`, walk: s.mode === 'car' ? '坐車中，不出怪' : s.mode === 'still' ? '停下來了' : `${s.level.name}，這趟打倒 ${trip ? kills - trip.kills : 0} 隻`, now: p ? `到${p.name}了！回到遊戲按「挑戰」` : '' }; },
+    info: () => { const p = places.face(), s = pace.state(time); return { steps: F.num(feat.day.steps), head: `Lv ${P.lv}，體力 ${Math.ceil(P.hp / P.maxHp * 100)}%`, walk: s.mode === 'car' ? '坐車中，不出怪' : s.mode === 'still' ? '停下來了' : `${s.level.name}，這趟打倒 ${trip ? kills - trip.kills : 0} 隻`, now: p ? `到${p.name}了！回到遊戲按「挑戰」` : '' }; },
     onDark: v => { hush(v); for (const q of [page, bagPage, goalPage]) q.open(false); if (!v) { lastT = performance.now(); due = 0; look.x = P.pos.x; look.z = P.pos.z; requestAnimationFrame(frame); } } });
   places.addTest('光線', '清晨、白天、傍晚、晚上會跟著手機的時間變化', [['跟著時間', () => { byTime = true; try { localStorage.removeItem(LIGHT); } catch { } setLight(); toast('光線會跟著時間變化'); }], ['永遠白天', () => { byTime = false; try { localStorage.setItem(LIGHT, 'day'); } catch { } setLight(); toast('固定用白天的光線'); }]]);
   places.addTest('畫面更新', '自動走路時每秒 30 格比較省電；手動操作和據點都是 60 格', [['自動（省電）', () => { saver.setSmooth(false); toast('走路時會自動省電'); }], ['一直 60 格', () => { saver.setSmooth(true); toast('畫面固定每秒 60 格，比較耗電'); }]]);
