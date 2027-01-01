@@ -37,10 +37,10 @@ const A = {
   plate: '................|................|.......KKK......|.....KKWCCK.....|....KWWCCCBK....|...KWWCCCCBBK...|..KWCCCCCBBBK...|..KWCCWCCBBBBK..|.KCCCWWCCBBBBK..|.KCCCWCCCBBBEK..|.KCCCCCCBBBEEK..|..KBCCCBBBEEK...|...KKBBBEEKK....|.....KKKKK......|................|................',
 };
 // 裝備圖（sprites/gear/icons.webp）：第一次用到才下載，還沒好或載不到就先用上面的小圖
-let art = null, artOk = false;
-export function drawGear(cv, L, I) { // L = gear.js 的 lookOf()，I = gear.js 的 ICON
-  const put = () => { cv.width = cv.height = I.size; cv.classList.add('art'); cv.getContext('2d').drawImage(art, L.at[0] * I.size, L.at[1] * I.size, I.size, I.size, 0, 0, I.size, I.size); };
-  if (L.at[1] < 0) return drawIcon(cv, L.icon, L.col); if (artOk) return put(); drawIcon(cv, L.icon, L.col);
-  if (!art) { art = new Image(); art.ready = new Promise((ok, no) => { art.onload = ok; art.onerror = no; }); art.ready.then(() => { artOk = true; }, () => { art = null; }); art.src = I.url; } art.ready.then(put, () => { });
+const arts = {}; // 網址 → 圖
+export function drawGear(cv, L) { // L = gear.js 的 lookOf()
+  const I = L.sheet, art = arts[I.url] ??= { img: null, ok: false }, put = () => { cv.width = cv.height = I.size; cv.classList.add('art'); cv.getContext('2d').drawImage(art.img, L.at[0] * I.size, L.at[1] * I.size, I.size, I.size, 0, 0, I.size, I.size); };
+  if (L.at[1] < 0) return drawIcon(cv, L.icon, L.col); if (art.ok) return put(); drawIcon(cv, L.icon, L.col);
+  if (!art.img) { const m = art.img = new Image(); art.ready = new Promise((ok, no) => { m.onload = ok; m.onerror = no; }); art.ready.then(() => { art.ok = true; }, () => { art.img = null; }); m.src = I.url; } art.ready.then(put, () => { });
 }
 export function drawIcon(cv, name, col) { cv.width = cv.height = 16; const g = cv.getContext('2d'); g.clearRect(0, 0, 16, 16); (A[name] || A.ult).split('|').forEach((r, y) => [...r].forEach((c, x) => { const f = col?.[c - 1] || P[c]; if (f) { g.fillStyle = f; g.fillRect(x, y, 1, 1); } })); }

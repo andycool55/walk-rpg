@@ -148,10 +148,10 @@ export function gearArt(kit) {
 
   /* ---------- 飾品：只有圖示 ---------- */
   function charm(G, set, kind) { // exp = 書頁、mat = 小袋、heal = 葉子
-    const M = P[set]; part(G, new THREE.TorusGeometry(.17, .012, 7, 30), M.s, 0, .17, 0).scale.set(.8, 1.15, 1); for (const a of [-2.4, -1.7, 1.7, 2.4]) part(G, ball(.024), M.m, Math.sin(a) * .137, .17 + Math.cos(a) * .195, 0); part(G, ball(.032), M.m, 0, -.03, .01);
+    const M = P[set] || set; part(G, new THREE.TorusGeometry(.17, .012, 7, 30), M.s, 0, .17, 0).scale.set(.8, 1.15, 1); for (const a of [-2.4, -1.7, 1.7, 2.4]) part(G, ball(.024), M.m, Math.sin(a) * .137, .17 + Math.cos(a) * .195, 0); part(G, ball(.032), M.m, 0, -.03, .01);
     if (kind === 'exp') { part(G, box(.24, .22, .05), M.a, 0, -.16, 0, 0, .25); part(G, box(.225, .19, .054), paint(0x9a7a68, 0xf0e0b8, 0xfffff0), .012, -.16, 0, 0, .25); part(G, box(.03, .225, .06), M.m, -.11, -.16, .0, 0, .25); part(G, gemG(.05, 1.3), M.g, .015, -.16, .035); }
     if (kind === 'mat') { part(G, ball(.12, 1.05, .95, .8), M.a, 0, -.19, 0); part(G, lathe([[-.1, .05], [-.075, .07], [-.05, .085]]), M.a); part(G, torus(.055, .013, 18), M.m, 0, -.095, 0, FLAT); part(G, gemG(.045, 1.2), M.g, 0, -.19, .095); }
     if (kind === 'heal') { for (const [x, a, m, k] of [[-.045, .75, M.t, .9], [.045, -.75, M.t, .9], [0, 0, M.a, 1.12]]) part(G, plate([[0, .02], [.055, -.06], [.05, -.13], [0, -.22], [-.05, -.13], [-.055, -.06]].map(([p, q]) => [p * k, q * k]), .025, .012), m, x, -.05, a ? 0 : .03, 0, 0, -a); part(G, gemG(.034, 1.4), M.g, 0, -.15, .065); }
   }
-  return { P, cloak, armor, shoes, head, weapon, charm };
+  return { P, cloak, armor, shoes, head, weapon, charm, H: { cone, gemG, horn, plate, ring, capOf } }; // H = gear-art2.js 也會用的零件
 }

@@ -12,7 +12,9 @@ export const CARDS = {
   slime: { slot: 'armor', title: '芽凍', hpUp: .05 }, shroom: { slot: 'head', title: '金帽', sp: .15 }, chestnut: { slot: 'shoes', title: '栗刺', heal: .003 },
   bee: { slot: 'weapon', title: '疾針', crit: .04 }, skeleton: { slot: 'weapon', title: '枯骨', atk: 15 }, crab: { slot: 'charm', title: '石背', mat: .2 }, bat: { slot: 'cloak', title: '夜翼', dodge: .04 }, boar: { slot: 'weapon', title: '獠牙', critDmg: .2 },
   frog: { slot: 'shoes', title: '泡泡', hpUp: .08 }, wolf: { slot: 'weapon', title: '疾爪', phys: .08 }, stump: { slot: 'cloak', title: '老樹', foeGuard: .08 }, ghost: { slot: 'weapon', title: '幽燈', magic: .08 }, golem: { slot: 'armor', title: '岩心', guard: .06 }, imp: { slot: 'head', title: '赤角', cool: .06 }, dragon: { slot: 'charm', title: '翠鱗', all: .06 },
-  captain: { slot: 'weapon', title: '隊長', foe: .15 },
+  scorpion: { slot: 'weapon', title: '赤尾', crit: .04, critDmg: .1 }, scarecrow: { slot: 'cloak', title: '夜語', dodge: .06 }, flytrap: { slot: 'shoes', title: '吞吞', heal: .006 }, lizard: { slot: 'armor', title: '晶背', hpUp: .05, guard: .05 },
+  griffin: { slot: 'head', title: '雲羽', cool: .05, sp: .1 }, armor: { slot: 'cloak', title: '空甲', foeGuard: .12 }, lava: { slot: 'weapon', title: '熔心', all: .1 },
+  captain: { slot: 'weapon', title: '隊長', foe: .15 }, frostking: { slot: 'charm', title: '霜翼', all: .05, foe: .12 },
 };
 /* ========== 掉落 ==========  [怪物等級到幾級為止, 每隻機率, 最多打幾隻一定拿到]；副本的怪一隻抵 spot 隻 */
 export const CARD_DROP = { road: [[5, .005, 400], [19, .0015, 1300], [1e9, .0008, 2600]], boss: [.05, 20], spot: 13 };
@@ -39,4 +41,8 @@ export function pull(g, p, i, now = Date.now()) { if (!canPull(g, now) || !p.c[i
 export const toBag = (g, p) => { for (const k of p.c) g.cards[k] = (g.cards[k] || 0) + 1; p.c = []; }; // 分解時卡片退回
 // 副本要打哪種怪：只能選等級不比自己高的；沒選就照平常的機率
 export const canHunt = (k, lv) => !kind(k).boss && kind(k).lv <= lv;
+// 「王出現」定點的王：lv = 角色幾級才會來。沒選就是能打的裡面最難的
+export const KINGS = KINDS.filter(K => K.boss), canKing = (k, lv) => !!kind(k)?.boss && kind(k).lv <= lv;
+export const kingOf = (g, lv) => g.king && canKing(g.king, lv) ? kind(g.king) : KINGS.filter(K => K.lv <= lv).at(-1);
+export const bossKills = g => KINGS.reduce((n, K) => n + seen(g, K.img).k, 0);
 export const huntOf = (g, lv) => g.hunt && canHunt(g.hunt, lv) ? kind(g.hunt) : null;
