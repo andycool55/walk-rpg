@@ -14,7 +14,7 @@ const { open } = require('./lib.cjs');
     // 3. 坐車：怪要被留在後面，不能跟著車跑
     { clear(); g.setSim({ name: '坐車', kmh: 40, cadence: 0 }); step(8); const mode = g.info().pace; clear(); for (let i = 0; i < 5; i++) g.spawnEnemy(); let tp = 0; const last = new Map(); step(20, () => { for (const e of alive()) { const q = last.get(e); if (q && Math.hypot(q[0] - e.pos.x, q[1] - e.pos.z) > 2.5) tp++; last.set(e, [e.pos.x, e.pos.z]); } }); out.坐車 = { 狀態: mode, 瞬移: tp, 還跟著的怪: alive().length }; g.setSim(null); }
     // 4. 副本：怪離得再遠也不套用這條規則
-    { clear(); g.arrive({ event: 'dungeon', name: '測試', count: 14, atOnce: 6 }); P.hp = P.maxHp = 1e9; P.pos.set(0, 0, 14); step(4); P.pos.set(-9, 0, 14); const e = alive()[0]; e.pos.set(6, 0, 26); const x = e.pos.x, z = e.pos.z; g.step(1 / 30); out.副本 = { 沒有瞬移: Math.hypot(e.pos.x - x, e.pos.z - z) < 1 }; }
+    { clear(); g.arrive({ event: 'dungeon', name: '測試', count: 14, atOnce: 6 }); P.hp = P.maxHp = 1e9; P.pos.set(0, 0, 14); step(4); P.pos.set(-9, 0, 14); const e = alive()[0]; e.pos.set(6, 0, 23); /* 墓穴的牆在 25 */ const x = e.pos.x, z = e.pos.z; g.step(1 / 30); out.副本 = { 沒有瞬移: Math.hypot(e.pos.x - x, e.pos.z - z) < 1 }; }
     return out;
   });
   console.log(JSON.stringify(r, null, 1)); const w = [r.慢走, r.快走, r.跑步];

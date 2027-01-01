@@ -1,6 +1,8 @@
 // 目標頁（任務、每日、附近的定點、成就）和走路結算。規則都在 goals.js
 import * as F from './goals.js';
 import { GPS } from './config.js';
+import { MATS } from './gear.js';
+import { drawIcon } from './icons.js';
 import { JOBS, TRIALS, TEMPLE, trialView, isSecond, steps2 } from './jobs.js';
 const $ = id => document.getElementById(id), { num } = F;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -34,13 +36,23 @@ export function initGoals({ state, spots, onOpen, onGo, onTitle, call, onCall })
 }
 
 /* ---------- 走路結算 ----------  r = { sim, steps, meters, sec, kills, combo, lv [前, 後], job [前, 後], loot { 名稱: 數量 }, done [完成的目標], next 下一個目標, day 今天步數 } */
-export function initResult() {
+const scenery = cv => { // 標題後面的小風景：天空、遠山、草地和一條路
+  cv.width = 180; cv.height = 64; const g = cv.getContext('2d'), h = new Date().getHours(), t = h < 5 || h > 18 ? 2 : h < 7 || h > 16 ? 1 : 0, sky = [['#5fa8ea', '#cdeaff'], ['#8a78c8', '#ffd0a0'], ['#1c2858', '#5a6cb0']][t], s = g.createLinearGradient(0, 0, 0, 44); s.addColorStop(0, sky[0]); s.addColorStop(1, sky[1]); g.fillStyle = s; g.fillRect(0, 0, 180, 64);
+  const hill = (c, y, a, f, o) => { g.fillStyle = c; for (let x = 0; x < 180; x++) { const q = Math.round(y - Math.sin(x * f + o) * a - Math.sin(x * f * 2.3 + o * 2) * a * .4); g.fillRect(x, q, 1, 64 - q); } }, N = (d, m, n) => [d, m, n][t];
+  if (t === 2) { g.fillStyle = '#ffffffc0'; for (let i = 0; i < 26; i++) g.fillRect(i * 73 % 180, i * 37 % 30, 1, 1); g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(152, 12, 6, 0, 7); g.fill(); } else { g.fillStyle = '#ffffffd0'; for (const [x, y, w] of [[18, 12, 22], [96, 7, 16], [140, 16, 26]]) { g.fillRect(x, y, w, 3); g.fillRect(x + 4, y - 2, w - 10, 2); g.fillRect(x + 3, y + 3, w - 4, 1); } }
+  hill(N('#7fb0c8', '#8a80a8', '#39477e'), 34, 6, .05, 1); hill(N('#6cab62', '#8a9468', '#2f4a62'), 42, 4, .07, 3); hill(N('#8ccc58', '#a8b058', '#3a6456'), 50, 2, .09, 0); g.fillStyle = N('#e2cb96', '#dcb084', '#6a6a86'); for (let y = 50; y < 64; y++) { const w = (y - 46) * 5; g.fillRect(Math.round(52 - w / 2 + Math.sin(y * .25) * 3), y, w, 1); }
+  for (const [x, y] of [[8, 47], [88, 48], [112, 45], [168, 49]]) { g.fillStyle = '#5a4230'; g.fillRect(x - 1, y, 2, 5); for (const [c, r, d] of [[N('#2f7a3c', '#5a6a38', '#1e3e48'), 6, 0], [N('#4c9c48', '#7a8444', '#2c5450'), 4, -1]]) { g.fillStyle = c; g.beginPath(); g.arc(x + d, y - 4 + d, r, 0, 7); g.fill(); } }
+};
+const chip = (text, icon) => { const d = el('span', 'chip'); if (icon) { const c = el('canvas'); drawIcon(c, icon, icon === 'card' ? ['#d9ccff', '#9a7be8', '#5f45b0'] : undefined); d.append(c); } d.append(text); return d; }, iconOf = k => Object.values(MATS).find(m => m.name === k)?.icon || (/卡$/.test(k) ? 'card' : 'shield');
+export function initResult({ portrait, job, calm } = {}) {
   const panel = $('result'), body = $('resultrows'); own(panel); $('resultx').addEventListener('click', () => panel.hidden = true); $('resultok').addEventListener('click', () => panel.hidden = true);
   return r => {
-    const big = el('div', 'big'), grid = el('div', 'stats'), add = (k, v) => { const d = el('div'); d.append(el('b', '', v), el('small', '', k)); grid.append(d); }; big.append(el('b', '', num(r.steps)), el('span', '', '步')); body.replaceChildren(big);
+    const big = el('div', 'big trip'), view = el('canvas', 'view'), me = el('canvas', 'me'), count = el('b', '', num(r.steps)), grid = el('div', 'stats'), add = (k, v) => { const d = el('div'); d.append(el('b', '', v), el('small', '', k)); grid.append(d); }; scenery(view); if (portrait) { me.width = 246; me.height = 408; portrait(job(), me, 1.62); } const text = el('div'); text.append(count, el('span', '', '步')); big.append(view, me, text); body.replaceChildren(big);
+    if (!calm) { const t0 = performance.now(), f = t => { const k = Math.min(1, Math.max(0, (t - t0) / 900)); count.textContent = num(Math.round(r.steps * (1 - (1 - k) ** 3))); if (k < 1 && !panel.hidden) requestAnimationFrame(f); else count.textContent = num(r.steps); }; requestAnimationFrame(f); } // 數字往上跳
     if (r.sim) body.append(el('p', 'soon', '這是模擬走路，不算進累計步數')); const min = Math.max(1, Math.round(r.sec / 60)); add('走了多久', `${min} 分`); add('大約距離', r.meters >= 1000 ? `${(r.meters / 1000).toFixed(1)} 公里` : `${Math.round(r.meters / 10) * 10} 公尺`); add('打倒', `${num(r.kills)} 隻`); add('最高連擊', `${num(r.combo)} 下`); body.append(grid);
     const list = (t, l) => { if (!l.length) return; body.append(head(t)); const u = el('ul'); for (const x of l) u.append(el('li', '', x)); body.append(u); }, up = []; if (r.lv[1] > r.lv[0]) up.push(`角色 Lv ${r.lv[0]} → Lv ${r.lv[1]}`); if (r.job[1] > r.job[0]) up.push(`職業 ${r.job[0]} 級 → ${r.job[1]} 級`);
-    list('升級', up); list('完成的目標', r.done); list('撿到', Object.entries(r.loot).map(([k, n]) => `${k}${n > 1 ? ` ×${n}` : ''}`)); const D = F.DAILY.find(d => d.id === 'steps'); body.append(head('今天', '', `${num(r.day)} / ${num(D.need)} 步`), meter(r.day, D.need));
+    const chips = (t, l, cls) => { if (!l.length) return; const d = el('div', 'chips ' + cls); d.append(...l); body.append(head(t), d); };
+    chips('升級', up.map(x => chip(x)), 'up'); list('完成的目標', r.done); chips('撿到', Object.entries(r.loot).map(([k, n]) => chip(`${k}${n > 1 ? ` ×${n}` : ''}`, iconOf(k))), 'loot'); const D = F.DAILY.find(d => d.id === 'steps'); body.append(head('今天', '', `${num(r.day)} / ${num(D.need)} 步`), meter(r.day, D.need));
     if (r.next) body.append(head('下一個目標', r.next.tag), el('p', 'soon', `${r.next.name}${r.next.need > 1 ? `（${num(Math.min(r.next.now, r.next.need))} / ${num(r.next.need)}）` : ''}。${r.next.gift ? '獎勵：' + F.giftText(r.next.gift) : r.next.how}`)); panel.hidden = false; body.scrollTop = 0;
   };
 }

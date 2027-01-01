@@ -1,4 +1,4 @@
-# 技術說明（對應版本 2027-01-01 s）
+# 技術說明（對應版本 2027-01-01 v）
 
 純網頁遊戲：Three.js 0.188.0＋ES modules，沒有打包步驟，不需要 `npm install`（Three.js 已放在 `vendor/`）。遊戲讀的 `vendor/three.min.js` 是原始檔壓縮成一個檔，內容全部保留；換 Three.js 版本時重做：`npx esbuild vendor/three.module.js --bundle --minify --format=esm --legal-comments=inline --target=safari15 --outfile=vendor/three.min.js`。新增 `js/` 檔案時，`index.html` 的 `modulepreload` 要補一行（`tools/preload.test.mjs` 會檢查）。
 下面的路徑以儲存庫最上層為準。開發電腦上，這些檔案放在 `public/` 底下，工具兩種排法都認得。
@@ -111,6 +111,8 @@
 - 規則在 `osm.js` 的 `KIND`。
 - 走動中重新載入地圖時，`places.now()` 把目前的定點（`keep`）和 10 分鐘內打過的（`skip`）交給 `fetchMap()`：還在範圍內的定點沿用，打過的不再挑；最短距離從 40 放寬到 25 公尺。少了這步，走到一半目標會換掉。
 
+**定位飄移**：`nav.follow()` 不直接走到定位點，先估計「位置和速度」（`street.js` 的 `est`）：每次定位只修正四分之一，兩次定位之間照估計的速度繼續走；差超過定位誤差就快點追上（跑步、坐車），速度低於 1 公里就幾乎不動。自動走路時角色跟在你後面 0.6 單位，速度跟你一樣。用 `gps.cjs` 量。
+
 **照位置長東西**：真實地圖的房子細節、樹、草、花叢、盆栽和路邊雜物，都先用 `seedAt(x, z, 編號)` 照真實位置重設隨機再決定，換地圖後才會留在原位。往街道加新東西時要照做（`scatter` 撒在地上、`along` 沿路放），不要直接用沒重設過的 `R()`。
 
 **地圖**：一次載入 455 公尺見方（中心對齊 14.22 公尺的格子，地面花紋換地圖後才接得上），1 公尺＝0.5 遊戲單位，x 往東、z 往南。離中心約 117 公尺就在背景蓋下一張，蓋好把角色和怪一起搬過去，看不出換過（`main.js` 的 `glide`）；坐車、打王或副本時不載入。失敗就保留舊地圖，15 秒後再試。GPS 誤差超過 80 公尺的資料不用。
@@ -135,6 +137,7 @@
 
 ### 據點的場地
 
+- 打霜翼龍王時用「冰霜祭壇」（`buildArena('frost')`）：和古代祭壇同一個形狀，換成雪、冰柱、古龍的肋骨，`life.js` 會飄雪（`world.frost`）。
 - `js/arena.js` 的 `buildArena('boss' 或 'dungeon')` 第一次進據點時才蓋（很快），之後重複用。材質和零件用 `town.js` 的 `kit`，地面貼圖用 `street.js` 的 `getTiles()`，只多一張地牢石板。
 - 場地有自己的光線 `world.light`，不看現在幾點。火把、法陣、霧氣由 `js/life.js` 的 `arena()` 畫；火把照亮地面用 `js/lamps.js`。
 - 王固定在祭壇中央（`world.throne`）登場，演出在 `skill-fx.js` 的 `entrance()`，約 0.75 秒後現身，這段時間打不到也不會出手。
