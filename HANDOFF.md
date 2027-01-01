@@ -190,7 +190,7 @@
 | `js/osm.js` | 抓 OpenStreetMap 圖磚，轉成遊戲地圖，挑選定點 |
 | `js/street.js` | 把地圖資料蓋成街道，處理玩家在地圖上的位置 |
 | `js/map-data.js` | 虛構街區，沒有網路或定位時使用 |
-| `js/town.js` | 小鎮、城門、草原，模型和貼圖都由程式產生 |
+| `js/town.js` | 蓋場景用的零件：房子、樹、路燈、花草、材質、貼圖和太陽，都由程式產生 |
 | `js/sprites.js` | 顯示 8 方向點陣圖；身體、鞋子、鎧甲、披風、頭、武器一層層疊成主角 |
 | `js/sprite-data.js` | 每一格圖的位置，自動產生，不要手改 |
 | `js/arena.js` | 據點的專用場地：王在「古代祭壇」、副本在「地下墓穴」 |
@@ -208,7 +208,7 @@
 | `js/power.js` | 每秒畫幾格、省電畫面 |
 | `sw.js`、`js/offline.js` | 沒網路也能開：開啟時先比對版本，同一版用手機存好的檔案，不同版就重新下載。存檔壞掉會自己丟掉重來 |
 | `js/ground-bake.js` | 街道地面先畫成小方塊存起來重複用，省掉約三分之二的繪圖。改了地面或光線的畫法會自動套用；如果遊戲中途會變（例如日夜），變的時候要呼叫 `street.bake.reset()` |
-| `js/ground-paint.js`、`js/ground-worker.js` | 地面和石頭的畫法；草原的大地面進遊戲後才在背景畫，開遊戲時不用等 |
+| `js/ground-paint.js` | 地面和石頭的畫法（石板、草地、雜訊） |
 | `vendor/`、`licenses/` | Three.js（MIT；遊戲讀壓縮過的 `three.min.js`，產圖工具讀原始檔）和 KayKit（CC0）授權 |
 
 **換圖注意**：遊戲執行時讀的是 `sprites/*.webp` 和 `js/sprite-data.js`，不是 `sprites/*.json`；裝備圖讀的是 `sprites/gear/` 裡的 webp 和 json。換圖要連同 `js/sprite-data.js` 一起重新產生。
