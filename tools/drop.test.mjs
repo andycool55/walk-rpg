@@ -1,7 +1,7 @@
 // 掉落照職業階段的規則：node tools/drop.test.mjs
 import assert from 'node:assert/strict'; const G=await import('../js/gear.js');
 const n=1200000,run=(job,lv)=>{const g=G.fresh(job,lv);g.worn={};g.bag=[];const c={},w={};for(let i=0;i<n;i++){const d=G.roadDrop(g,job,lv,Math.random);if(d?.got){c[d.got.set]=(c[d.got.set]||0)+1;if(d.got.slot==='weapon')w[d.got.job]=(w[d.got.job]||0)+1}g.bag.length=0}return[c,w]};
-for(const [j,lv] of [['novice',1],['novice',9],['novice',35],['sword',7],['sword',15],['thief',25],['mage',45]]){const [c,w]=run(j,lv);console.log(j,lv,c,w);assert.equal(Object.keys(c).length,1);assert.equal(Object.keys(c)[0],G.setFor(j,lv).id);if(j==='novice')assert.deepEqual([Object.keys(c),Object.keys(w)],[['travel'],['novice']]);else{const t=Object.values(w).reduce((a,b)=>a+b),o=1-w[j]/t;assert(o>.18&&o<.42,o);assert(!w.novice)}}
+for(const [j,lv] of [['novice',1],['novice',9],['novice',35],['sword',7],['sword',15],['thief',25],['mage',45],['blade',42],['star',60]]){const [c,w]=run(j,lv);console.log(j,lv,c,w);assert.equal(Object.keys(c).length,1);assert.equal(Object.keys(c)[0],G.setFor(j,lv).id);if(j==='novice')assert.deepEqual([Object.keys(c),Object.keys(w)],[['travel'],['novice']]);else{const t=Object.values(w).reduce((a,b)=>a+b),o=1-w[{blade:'sword',star:'mage'}[j]||j]/t;assert(o>.18&&o<.42,o);assert(!w.novice)}}
 // 副本、王必得的一定是自己的；給的東西一定穿得上
 for(const j of ['novice','sword','mage'])for(const lv of [3,7,22]){const g=G.fresh(j,lv);for(let i=0;i<300;i++){const d=G.prize(g,'boss',j,lv,Math.random,'d'+i);assert(G.canWear(d.got||d.broke,j,lv),j+lv);if(d.got?.slot==='weapon')assert.equal(d.got.job,j)}}
 // 7 級轉職：送石殼武器，馬上能穿；初心者 7 級撿到石殼還不能穿
@@ -11,4 +11,7 @@ for(const j of ['novice','sword','mage'])for(const lv of [3,7,22]){const g=G.fre
 // 一次分解：別的職業的，只收比較舊的；上鎖的不收。背包滿了先丟別的職業的
 {const g=G.fresh('sword',25),mk=(id,set,job,x={})=>({id,slot:'weapon',set,job,n:0,r:0,used:0,c:[],...x});g.bag.push(mk(90,'stone','mage'),mk(91,'wolf','mage'),mk(92,'stone','thief',{lock:true}),mk(93,'travel','novice'));assert.deepEqual(G.junk(g,'sword',25).map(p=>p.id),[90,93]);
 let i=100;while(g.bag.length<80)g.bag.push({id:i++,slot:'head',set:'travel',n:0,r:0,used:0,c:[]});g.next=500;const d=G.give(g,{slot:'cloak'},'sword',25);assert.equal(d.broke.slot,'weapon');assert.notEqual(d.broke.job,'sword');assert(!d.broke.lock)}
+// 二轉：一轉職就能穿曙光；武器記一轉的職業，換路線照樣能用，名字和樣子跟著變；一轉撿不到二轉的
+{for(const j of ['blade','scholar']){const g=G.fresh(j,40);assert.equal(g.bag[0].set,'dragon');for(let i=0;i<200;i++){const d=G.prize(g,'boss',j,40,Math.random,'d'+i).got;if(d){assert.equal(d.set,'dawn');assert(G.canWear(d,j,40));if(d.slot==='weapon')assert.equal(d.job,j==='blade'?'sword':'mage')}}}
+const g=G.fresh('blade',45,true),w=G.wornOf(g,'weapon');assert.equal(w.set,'dawn');assert(G.canWear(w,'guard',45));G.setWearer('blade');assert.equal(G.nameOf(w),'曙光大劍 +4');assert.equal(G.outfit(g,'blade').weapon,'weapon_dawn_blade');G.setWearer('guard');assert.equal(G.nameOf(w),'曙光劍盾 +4');assert.equal(G.outfit(g,'guard').armor,'armor_dawn_guard');assert.deepEqual(G.lookOf(w,'guard').at,[1,0]);assert.deepEqual(G.lookOf({...w,job:'mage',set:'comet'},'guard').at,[10,0]);assert.equal(G.fresh('sword',99).bag[0].set,'dragon');assert.equal(G.setFor('sword',99).id,'dragon');G.setWearer('novice')}
 console.log('ok');

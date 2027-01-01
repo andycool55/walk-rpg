@@ -1,12 +1,12 @@
 // 目標的全部設定和規則：新手任務、每日目標、成就和稱號。要改內容、數量、獎勵，改這個檔案就好（這裡只有資料和規則，不碰畫面）
 import { KINDS } from './config.js';
 import { MATS, SLOTS, today } from './gear.js';
-import { cardName, seen } from './cards.js';
+import { bossKills, cardName, seen } from './cards.js';
 import { SKILLS, JOBS, root, isSecond, trialView } from './jobs.js';
 
 /* ========== 獎勵的寫法 ==========  mats 材料 { blade 煉刃石, plate 煉甲石 }，gear 裝備 { slot 部位, n 卡片格 }（等級照角色目前的），card 卡片，xp 經驗：抵打倒幾隻怪（職業經驗 +xp，角色經驗 +xp × 10） */
 const sumDex = (g, f) => KINDS.reduce((n, K) => n + f(seen(g, K.img), K), 0);
-const kills = s => sumDex(s.gear, d => d.k), top = s => s.gear.bag.reduce((n, p) => Math.max(n, p.r), 0), bosses = s => seen(s.gear, 'captain').k;
+const kills = s => sumDex(s.gear, d => d.k), top = s => s.gear.bag.reduce((n, p) => Math.max(n, p.r), 0), bosses = s => bossKills(s.gear);
 
 const novice = s => s.hero.job === 'novice' ? s.hero.prog.novice.lv : 10, knows = (s, type) => Object.keys(SKILLS).some(k => SKILLS[k].type === type && s.hero.sk[k] > 0) ? 1 : 0;
 /* ========== 新手任務 ==========
@@ -53,9 +53,10 @@ export const FEATS = [
   { id: 'lv', name: '角色等級', unit: '級', now: s => s.lv, at: [10, 15, 20, 25, 30, 35, 40, 50, 60, 80, 99], title: ['初出茅廬', '小有名氣', '身經百戰', '獨當一面', '名震一方', '一代高手', '頂尖強者', '超凡強者', '街頭英雄', '英雄之王', '活傳說'] },
   { id: 'job', name: '一轉職業等級', unit: '級', now: s => s.hero.job === 'novice' ? 0 : s.hero.prog[root(s.hero.job)].lv, at: [5, 10, 15, 20, 25, 30, 35, 40], title: ['職業新人', '職業好手', '熟練好手', '職業老手', '職業菁英', '職業高手', '職業大師', '登峰造極'] },
   { id: 'job2', name: '二轉職業等級', unit: '級', now: s => Math.max(0, ...Object.keys(JOBS).filter(isSecond).map(j => s.hero.prog[j]?.lv || 0)), at: [1, 10, 20, 30, 40], title: ['二轉達成', '進階好手', '進階高手', '進階大師', '獨步天下'] },
-  { id: 'kinds', name: '遇過的怪物', unit: '種', now: s => sumDex(s.gear, d => d.k ? 1 : 0), at: [3, 6, 10, 16], title: ['好奇的人', '觀察家', '怪物通', '怪物博士'] },
-  { id: 'cards', name: '收集卡片', unit: '種', now: s => sumDex(s.gear, d => d.n ? 1 : 0), at: [3, 8, 16], title: ['卡片新手', '卡片玩家', '卡片大師'] },
+  { id: 'kinds', name: '遇過的怪物', unit: '種', now: s => sumDex(s.gear, d => d.k ? 1 : 0), at: [3, 6, 10, 16, 20, 24], title: ['好奇的人', '觀察家', '怪物通', '怪物博士', '怪物學者', '圖鑑之主'] },
+  { id: 'cards', name: '收集卡片', unit: '種', now: s => sumDex(s.gear, d => d.n ? 1 : 0), at: [3, 8, 16, 24], title: ['卡片新手', '卡片玩家', '卡片大師', '卡片之王'] },
   { id: 'boss', name: '打倒王', unit: '次', now: bosses, at: [1, 5, 20, 50], title: ['初戰告捷', '隊長剋星', '王者獵人', '不敗戰士'] },
+  { id: 'frost', name: '打倒霜翼龍王', unit: '次', now: s => seen(s.gear, 'frostking').k, at: [1, 10, 30], title: ['屠龍者', '龍之剋星', '冰原霸主'] },
   { id: 'dungeon', name: '完成副本', unit: '次', now: s => s.f.n.dungeon, at: [1, 5, 20, 50], title: ['副本新兵', '副本常客', '副本專家', '副本之主'] },
   { id: 'spots', name: '走到定點', unit: '次', now: s => s.f.n.spots, at: [3, 10, 30, 100, 300], title: ['街坊鄰居', '在地嚮導', '地圖達人', '活地圖', '街道之王'] },
   { id: 'refine', name: '最高強化', unit: '', plus: true, now: top, at: [5, 7, 10], title: ['鐵匠學徒', '鐵匠', '傳說鐵匠'] },

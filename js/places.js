@@ -24,7 +24,7 @@ export function initPlaces({ toast, getNav, busy, onArrive, onReach, isWalking, 
     label(mode) { if (!goal) return; const l = getNav().left(); text(face === goal ? `到${goal.name}了，按「挑戰」開打` : l < .5 && mode === 'car' ? `到${goal.name}了，下車走路才會觸發` : `${goal.name} 還有 ${Math.ceil(l)} 公尺`); },
     // GPS 模式：不用選，走近任何一個定點就觸發
     near(mode) { const nav = getNav(), like = prefer(); let b = null, bd = 1e9, f = null, fd = 1e9; if (face && (mode === 'car' || nav.dist(face.node) > GPS.reach * 2)) face = null; for (const p of list) { const t = done.get(p.name); if (t !== undefined && performance.now() - t < GPS.again * 1000) continue; const d = nav.dist(p.node); if (d < bd) { bd = d; b = p; } if (p.event === like) { f = p; fd = d; } } if (face) return text(`到${face.name}了，按「挑戰」開打`); if (!b) return text(''); if (bd <= GPS.reach && mode !== 'car' && !busy()) return reach(b); if (f && bd > GPS.reach) { b = f; bd = fd; } text(bd <= GPS.reach ? `到${b.name}了，下車走路才會觸發` : `${b.name} 直線 ${Math.round(bd)} 公尺`); },
-    text, face: () => face, accept() { if (face && !busy()) arrive(face); }, again(p) { done.delete(p.name); face = p; }, // again：中途離開，還站在那裡就能再挑戰
+    text, face: () => face, accept() { if (face && !busy()) arrive(face); }, again(p) { done.delete(p.name); face = list.find(q => q.name === p.name) || null; }, // again：中途離開，還站在那裡就能再挑戰。打的時候地圖可能換過，要用新地圖上的同一個定點
     here: () => list.filter(p => getNav().dist(p.node) <= GPS.reach), // 現在站在哪些定點旁邊（剛觸發過的也算）
     // 目標頁的「附近的定點」。free：沒有 GPS，可以選一個，走的步數會往那裡前進
     list: free => { const nav = getNav(); return list.map(p => ({ p, m: nav.dist(p.node), go: free, on: free && goal === p, wait: free || !done.has(p.name) ? 0 : GPS.again - (performance.now() - done.get(p.name)) / 1000 })).sort((a, b) => a.m - b.m); },
