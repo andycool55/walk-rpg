@@ -1,7 +1,7 @@
 // 裝備頁：穿戴、背包、分解；進度備份頁。規則都在 gear.js 和 save.js
 import * as G from './gear.js';
 import * as C from './cards.js';
-import { JOBS } from './jobs.js';
+import { JOBS, root } from './jobs.js';
 import { KINDS } from './config.js';
 import { drawIcon, drawGear } from './icons.js';
 import { load, toCode, fromCode, replace, undo, hasOld } from './save.js';
@@ -9,9 +9,9 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const btn = (text, f, cls) => { const b = el('button', cls, text); b.addEventListener('click', f); return b; };
 const icon = (name, col, cls = 'ic') => { const c = el('canvas', cls); drawIcon(c, name, col); return c; };
-const art = (p, job) => { const c = el('canvas', 'ic'); drawGear(c, G.lookOf(p, job), G.ICON); return c; }; // 裝備的圖
+const art = (p, job) => { const c = el('canvas', 'ic'); drawGear(c, G.lookOf(p, job)); return c; }; // 裝備的圖
 export const holes = p => '◆'.repeat(p.c.length) + '◇'.repeat(p.n - p.c.length); // 實心是插了卡
-const pic = k => { const d = el('div', 'pic'), i = KINDS.findIndex(K => K.img === k); d.style.backgroundPosition = `${i / (KINDS.length - 1) * 100}% 0`; return d; }; // 怪物小圖（sprites/dex.png，由 tools/make-dex.py 產生）
+const pic = k => { const d = el('div', 'pic'), i = KINDS.findIndex(K => K.img === k); d.style.backgroundSize = `${KINDS.length * 100}% 100%`; d.style.backgroundPosition = `${i / (KINDS.length - 1) * 100}% 0`; return d; }; // 怪物小圖（sprites/dex.png，由 tools/make-dex.py 產生）
 const LEFT = ['head', 'armor', 'cloak'], RIGHT = ['weapon', 'shoes', 'charm'];
 const own = p => { for (const t of ['touchmove', 'contextmenu', 'dblclick', 'keydown', 'keyup']) p.addEventListener(t, e => e.stopPropagation(), { passive: true }); }; // 捲動、貼上、打字都留在這一頁，不要傳給遊戲
 
@@ -26,7 +26,7 @@ export function initGear({ state, portrait, onWear, onBest, onSalvage, onLock, o
   }
   function row(p, S) {
     const on = G.isWorn(S.g, p), can = G.canWear(p, S.job, S.lv), w = G.wornOf(S.g, p.slot), r = el('div', 'item' + (picked === p.id ? ' on' : '')), t = el('button', 'who'), d = el('div'); t.append(art(p, S.job), d); const n = el('b', '', G.nameOf(p)); if (p.n) n.append(el('i', '', holes(p))); if (p.lock) n.append(el('em', '', '已上鎖')); d.append(n);
-    const s = el('small', '', G.textOf(p)); if (!on && can && w && G.canWear(w, S.job, S.lv) && (p.slot !== 'charm' || p.kind === w.kind)) { const k = G.valueOf(p) - G.valueOf(w), pct = p.slot === 'charm'; if (k) s.append(el('span', k > 0 ? 'up' : 'dn', ` ${k > 0 ? '▲' : '▼'}${pct ? Math.round(Math.abs(k) * 1000) / 10 + '%' : Math.abs(k)}`)); } d.append(s); for (const k of p.c) d.append(el('small', 'card', `◆ ${C.effectOf(k)}`)); const up = G.promising(S.g, p, S.job, S.lv); if (up) d.append(el('small', 'next', `用 ${up - p.r} 顆${G.MATS[G.matOf(p)].name}強化到 +${up}，就比穿著的好`)); if (!can) d.append(el('small', 'lack', p.slot === 'weapon' && p.job !== S.job ? `${JOBS[p.job].name}用的` : `${G.levelOf(p, S.job)} 級才能穿`));
+    const s = el('small', '', G.textOf(p)); if (!on && can && w && G.canWear(w, S.job, S.lv) && (p.slot !== 'charm' || p.kind === w.kind)) { const k = G.valueOf(p) - G.valueOf(w), pct = p.slot === 'charm'; if (k) s.append(el('span', k > 0 ? 'up' : 'dn', ` ${k > 0 ? '▲' : '▼'}${pct ? Math.round(Math.abs(k) * 1000) / 10 + '%' : Math.abs(k)}`)); } d.append(s); for (const k of p.c) d.append(el('small', 'card', `◆ ${C.effectOf(k)}`)); const up = G.promising(S.g, p, S.job, S.lv); if (up) d.append(el('small', 'next', `用 ${up - p.r} 顆${G.MATS[G.matOf(p)].name}強化到 +${up}，就比穿著的好`)); if (!can) d.append(el('small', 'lack', p.slot === 'weapon' && p.job !== root(S.job) ? `${JOBS[p.job].name}用的` : `${G.levelOf(p, S.job)} 級才能穿`));
     t.addEventListener('click', () => { picked = picked === p.id ? null : p.id; sure = false; draw(); }); r.append(t, on ? el('span', 'worn', '穿著') : can ? btn('穿上', () => { onWear(p); draw(); }, 'go') : el('span'));
     if (picked === p.id) { // 點一下展開：上鎖、分解
       const a = el('div', 'acts'), m = Object.entries(G.worth(p)).map(([k, v]) => `${G.MATS[k].name} ${v} 顆`).join('、') + (p.c.length ? '，卡片退回' : ''); if (G.canRefine(p)) a.append(btn('強化', () => { forge = p.id; said = ''; draw(); body.scrollTop = 0; }, 'go')); if (p.n) a.append(btn('插卡', () => { sock = p.id; draw(); body.scrollTop = 0; }, G.canSlot(S.g, p) ? 'go' : '')); a.append(btn(p.lock ? '解鎖' : '上鎖', () => { onLock(p); draw(); })); if (!on && !p.lock) a.append(btn(sure === p.id ? `再按一次，變成 ${m}` : `分解成 ${m}`, () => { if (sure !== p.id) { sure = p.id; return draw(); } sure = false; picked = null; onSalvage([p]); draw(); }, sure === p.id ? 'warn' : '')); else a.append(el('small', '', on ? '穿著的不能分解' : '上鎖的不能分解')); r.append(a);
@@ -56,9 +56,9 @@ export function initGear({ state, portrait, onWear, onBest, onSalvage, onLock, o
   }
   function drawDex(S) { // 每種怪打了幾隻、有沒有卡、副本要打哪種
     const g = S.g, top = body.scrollTop, inBag = k => g.bag.reduce((n, p) => n + p.c.filter(c => c === k).length, 0), own = k => (g.cards[k] || 0) + inBag(k), all = Object.keys(C.CARDS), hd = el('div', 'jobhd'); hd.append(el('b', '', '收集'), el('span', '', `${all.filter(k => C.seen(g, k).n || own(k)).length} / ${all.length} 種`));
-    body.replaceChildren(tabs(), hd, el('p', 'tipbox', `每打倒一隻都有機會拿到牠的卡，打滿次數一定拿到。副本的怪一隻抵 ${C.CARD_DROP.spot} 隻。可以選一種等級不比你高的怪，讓副本只出那一種。`), ...KINDS.map(K => {
-      const k = K.img, d = C.seen(g, k), n = own(k), used = inBag(k), on = g.hunt === k, b = C.canHunt(k, S.lv) ? btn(on ? '已選' : '副本選牠', () => { onHunt(k); draw(); }, on ? 'go' : '') : null; b?.setAttribute('aria-pressed', on);
-      const r = cardRow(k, [`${K.boss ? '王' : K.lv + ' 級'}，插在${G.SLOTS[C.CARDS[k].slot].name}。打倒 ${d.k} 隻`, n ? `有 ${n} 張${used ? `，插著 ${used} 張` : ''}` : `最多再 ${C.leftOf(g, k)} 隻一定拿到`], b); if (!n) r.classList.add('none'); return r;
+    body.replaceChildren(tabs(), hd, el('p', 'tipbox', `每打倒一隻都有機會拿到牠的卡，打滿次數一定拿到。副本的怪一隻抵 ${C.CARD_DROP.spot} 隻。可以選一種等級不比你高的怪，讓副本只出那一種。${C.KINGS[1].lv} 級後，「王出現」定點會來${C.KINGS[1].name}，也可以在這裡換回${C.KINGS[0].name}。`), ...KINDS.map(K => {
+      const k = K.img, d = C.seen(g, k), n = own(k), used = inBag(k), on = K.boss ? C.kingOf(g, S.lv) === K : g.hunt === k, b = (K.boss ? C.canKing(k, S.lv) && C.canKing(C.KINGS[1].img, S.lv) : C.canHunt(k, S.lv)) ? btn(on ? '已選' : K.boss ? '定點選牠' : '副本選牠', () => { onHunt(k); draw(); }, on ? 'go' : '') : null; b?.setAttribute('aria-pressed', on);
+      const r = cardRow(k, [`${K.boss ? K.lv > S.lv ? `王，${K.lv} 級後會來` : '王' : K.lv + ' 級'}，插在${G.SLOTS[C.CARDS[k].slot].name}。打倒 ${d.k} 隻`, n ? `有 ${n} 張${used ? `，插著 ${used} 張` : ''}` : `最多再 ${C.leftOf(g, k)} 隻一定拿到`], b); if (!n) r.classList.add('none'); return r;
     })); body.scrollTop = top;
   }
   function draw() {
