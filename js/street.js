@@ -96,8 +96,9 @@ export async function buildStreet(scene, map, town, renderer, calm) {
   g.lineCap = 'round'; for (const [col, add] of [['#8d8468', 2], ['#fff6dc', 0]]) for (const e of edges) { g.strokeStyle = col; g.lineWidth = e.hw * 2 * mp + add; g.beginPath(); g.moveTo(X(e.a.x), X(e.a.z)); g.lineTo(X(e.b.x), X(e.b.z)); g.stroke(); }
 
   /* ---------- 你在地圖上的位置：沒有 GPS 時沿著路前進，有 GPS 時跟著真實位置 ---------- */
-  const first = nodes[map.start], nav = { pos: { x: first.x, z: first.z }, yaw: 0, road: '', target: null, a: first, b: null, e: null, s: 0, route: [], goal: null };
-  const sync = () => { nav.target = null; const { a, b, e, s } = nav, t = s / e.len; nav.pos.x = a.x + (b.x - a.x) * t; nav.pos.z = a.z + (b.z - a.z) * t; nav.yaw = Math.atan2(b.x - a.x, b.z - a.z); nav.road = e.name; };
+  const first = nodes[map.start], nav = { pos: { x: first.x, z: first.z }, yaw: 0, road: '', v: 0 /* 最近的移動速度 */, target: null, a: first, b: null, e: null, s: 0, route: [], goal: null };
+  let fixT = 0, ox = 0, oz = 0, est = null; // est：過濾掉定位飄移後，估計的位置和速度
+  const sync = () => { nav.target = est = null; const { a, b, e, s } = nav, t = s / e.len; nav.pos.x = a.x + (b.x - a.x) * t; nav.pos.z = a.z + (b.z - a.z) * t; nav.yaw = Math.atan2(b.x - a.x, b.z - a.z); nav.road = e.name; };
   const enter = (a, l) => { nav.a = a; nav.b = l.n; nav.e = l.e; nav.s = 0; };
   const roam = (at, from) => { let l = at.to.filter(q => q.n !== from && q.n.to.length > 1); if (!l.length) l = at.to; return l[Math.random() * l.length | 0]; };
   const path = (from, to) => { const D = new Map([[from, 0]]), P = new Map(), Q = new Set([from]); while (Q.size) { let u = null; for (const q of Q) if (!u || D.get(q) < D.get(u)) u = q; Q.delete(u); if (u === to) break; for (const l of u.to) { const v = D.get(u) + l.e.len; if (v < (D.get(l.n) ?? 1e9)) { D.set(l.n, v); P.set(l.n, u); Q.add(l.n); } } } const r = []; for (let n = to; n !== from; n = P.get(n)) r.unshift(n); return { len: D.get(to), r }; };
@@ -106,7 +107,8 @@ export async function buildStreet(scene, map, town, renderer, calm) {
   const onRoad = (x, z, max = 1e9) => { let best = null, bd = max; for (const e of edges) { if (!e.walk) continue; const t = clamp01(((x - e.a.x) * (e.b.x - e.a.x) + (z - e.a.z) * (e.b.z - e.a.z)) / (e.len * e.len)), X = e.a.x + (e.b.x - e.a.x) * t, Z = e.a.z + (e.b.z - e.a.z) * t, d = Math.hypot(x - X, z - Z) - e.hw; if (d < bd) { bd = d; best = { e, t, x: X, z: Z, d }; } } return best; };
   Object.assign(nav, {
     snap(x, z) { const q = onRoad(x, z); nav.a = q.e.a; nav.b = q.e.b; nav.e = q.e; nav.s = q.t * q.e.len; sync(); }, // 從 GPS 位置改成沿路模擬時用
-    follow(x, z) { const q = onRoad(x, z, 9); if (q && q.d > -.4) { const l = Math.hypot(x - q.x, z - q.z) || 1, k = Math.max(0, q.e.hw - .4) / l; x = q.x + (x - q.x) * k; z = q.z + (z - q.z) * k; } nav.target = { x, z }; if (q) nav.road = q.e.name; if (Math.hypot(x - nav.pos.x, z - nav.pos.z) > 25) { nav.pos.x = x; nav.pos.z = z; } },
+    follow(x, z, kmh = 5, acc = 6) { const q = onRoad(x, z, 9); if (q && q.d > -.4) { const l = Math.hypot(x - q.x, z - q.z) || 1, k = Math.max(0, q.e.hw - .4) / l; x = q.x + (x - q.x) * k; z = q.z + (z - q.z) * k; } const now = uTime.value, gap = Math.min(5, Math.max(.2, now - fixT)); fixT = now; if (est) { est.x += est.vx * gap; est.z += est.vz * gap; } const rx = est ? x - est.x : 0, rz = est ? z - est.z : 0; if (!est || Math.hypot(rx, rz) > 25) est = { x, z, vx: 0, vz: 0 }; else { const big = Math.hypot(rx, rz) > Math.min(7, Math.max(3, acc * K)), A = big ? .6 : kmh < 1 ? .1 : .25, V = (big ? .3 : .03) / gap; /* 差很多就快點追上（跑步、坐車），差一點就當成飄移 */ est.x += rx * A; est.z += rz * A; est.vx += rx * V; est.vz += rz * V; if (kmh < 1) { est.vx *= .4; est.vz *= .4; } } nav.target = { x, z }; if (q) nav.road = q.e.name; if (Math.hypot(x - nav.pos.x, z - nav.pos.z) > 25) { nav.pos.x = x; nav.pos.z = z; } },
+    shift(o, dx, dz) { const e = o.est(); if (e) { est = { ...e, x: e.x + dx, z: e.z + dz }; fixT = uTime.value = o.now(); } }, est: () => est, now: () => uTime.value, // 換地圖時接著上一張的估計
     settle() { if (nav.target) { nav.pos.x = nav.target.x; nav.pos.z = nav.target.z; } },
     dist: id => Math.hypot(nodes[id].x - nav.pos.x, nodes[id].z - nav.pos.z) / K, // 直線公尺
     setGoal(id) { if (nav.target) nav.snap(nav.pos.x, nav.pos.z); const G = nodes[id], f = path(nav.b, G), k = path(nav.a, G); if (nav.s + k.len < nav.e.len - nav.s + f.len) { [nav.a, nav.b] = [nav.b, nav.a]; nav.s = nav.e.len - nav.s; nav.route = k.r; } else nav.route = f.r; nav.goal = G; goalRing.visible = true; goalRing.position.set(G.x, .05, G.z); sync(); },
@@ -118,13 +120,13 @@ export async function buildStreet(scene, map, town, renderer, calm) {
     },
   });
 
-  let lx = 1e9, lz = 1e9; root.visible = true;
+  let lx = 1e9, lz = 1e9; ox = nav.pos.x; oz = nav.pos.z; root.visible = true;
   return {
     root, nav, spots, collide, free, mini, tris, bake, zoom: 1.3, places: map.places, proj: map.proj, raw: map.nodes, half: map.size / 2, org: map.org,
     toLocal(lat, lon) { const [x, z] = map.proj.to(lat, lon); return [x * K, z * K]; },
     dispose() { scene.remove(root); root.traverse(o => o.geometry?.dispose()); mask.dispose(); gm.dispose(); bake.dispose(); outer.material.dispose(); og.dispose(); }, U: town.U, miniOf: (x, z) => [X(x), X(z)], nodes, leash: 9,
     canSpawn: (x, z, r, off) => (near(x, z).d > .3 || (off && !wet(x, z))) && Math.abs(x) < H && Math.abs(z) < H && free(x, z, r), // 路面可以出怪，橋上也算；off：附近沒有路時（公園、校園），草地也可以，水裡不行
-    update(t, dt, p) { town.water.offset.set(t * .06, t * .035); uTime.value = t; if (nav.target) { const k = 1 - Math.exp(-1.6 * dt); nav.pos.x += (nav.target.x - nav.pos.x) * k; nav.pos.z += (nav.target.z - nav.pos.z) * k; } you.position.set(nav.pos.x, .05, nav.pos.z); const k = 1 + Math.sin(t * 4) * .08; goalRing.scale.set(k, 1, k); if (Math.hypot(p.x - lx, p.z - lz) > 6) { lx = p.x; lz = p.z; sun.position.set(lx - 20, 34, lz + 18); sun.target.position.set(lx, 0, lz); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; bake.move(lx, lz); } },
+    update(t, dt, p) { town.water.offset.set(t * .06, t * .035); uTime.value = t; if (nav.target && est) { const a = Math.min(2, t - fixT), k = 1 - Math.exp(-1.2 * dt), v = t - fixT < 2 ? dt : 0; nav.pos.x += est.vx * v + (est.x + est.vx * a - nav.pos.x) * k; nav.pos.z += est.vz * v + (est.z + est.vz * a - nav.pos.z) * k; } /* 兩次定位之間照估計的速度繼續走，才不會一頓一頓 */ if (dt > 0) { const v = Math.hypot(nav.pos.x - ox, nav.pos.z - oz) / dt; if (v < 40) nav.v += (v - nav.v) * Math.min(1, dt / .8); ox = nav.pos.x; oz = nav.pos.z; } you.position.set(nav.pos.x, .05, nav.pos.z); const k = 1 + Math.sin(t * 4) * .08; goalRing.scale.set(k, 1, k); if (Math.hypot(p.x - lx, p.z - lz) > 6) { lx = p.x; lz = p.z; sun.position.set(lx - 20, 34, lz + 18); sun.target.position.set(lx, 0, lz); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; bake.move(lx, lz); } },
     after() { bake.step(); }, // 主畫面畫完後
     enter(keep) { town.U.uCut.value = 3.8; lx = 1e9; if (!keep) nav.settle(); },
   };
