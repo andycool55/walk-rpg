@@ -33,6 +33,7 @@ import { RATE, upgrade } from './upgrade.js';
 import { initGoals, initResult } from './goal-ui.js';
 import { initPower } from './power.js';
 import { initOffline } from './offline.js';
+import { Quality } from './quality.js';
 const { JOBS, SKILLS, JOB_EXP } = J;
 
 const $ = id => document.getElementById(id);
@@ -476,12 +477,11 @@ function step(rdt) {
   updateEnemies(dt); const fk = Math.exp(-14 * rdt); if (P.st !== 'ult') P.flash *= fk; if (hitstop <= 0) for (const e of enemies) e.flash *= fk; for (let i = ghosts.length - 1; i >= 0; i--) if ((ghosts[i].t += fdt) > .26) ghosts.splice(i, 1);
   world.update(time, rdt, P.pos); town.U.uTime.value = time; town.U.uHero.value.set(P.pos.x, P.pos.z); if ((lightT -= rdt) < 0) setLight(); if (!saver?.isDark()) life.update(rdt, world, P.pos, enemies, light); if (saver?.isDark()) { for (const k in fx) fx[k].update?.(fdt); /* 特效也要結束，不然會越積越多 */ nums.list.length = 0; return; } /* 省電畫面：只算不畫 */ updateCamera(rdt); drawSprites(); fx.p.update(fdt); fx.pl.update(fdt); fx.sp.update(fdt); fx.s.update(fdt); renderer.render(scene, camera); world.after?.(); nums.draw(rdt * (hitstop > 0 ? .5 : 1), camera, W, H, ndpr);
 }
-let lastT = 0, slowN = 0, fps = 60, adapt = true, tried = 0, saver = null, due = 0, was = true;
+const Q = new Quality(); let lastT = 0, fps = 60, saver = null, due = 0, was = true;
 function frame(t) {
   if (saver.isDark()) return; requestAnimationFrame(frame); const full = !running || saver.rate(world !== street || !input.auto) > 30, gap = 1000 / (running && full ? 60 : 30); // 自動走路時每秒 30 格，碰畫面或在據點時 60 格（js/power.js）
-  if (t < due - 4) return; due = Math.max(due + gap, t + gap * .5); const raw = (t - lastT) / 1000; lastT = t; if (raw <= 0) return; if (full !== was) { was = full; fps = full ? 60 : 30; slowN = tried = 0; } if (raw < .25) fps += (1 / raw - fps) * .05;
-  // 手機跑不動時自動降低解析度；降了也沒變快（例如低耗電模式鎖 30 幀）就恢復
-  if (running && raw < .25 && adapt) { slowN = clamp(slowN + (raw > gap * .00135 ? 1 : -1.2), 0, 100); if (slowN >= 90) { slowN = 0; if (tried && 1 / fps > tried * .93) { adapt = false; quality = 1; resize(); } else { tried = 1 / fps; if (quality > .6) { quality -= .15; resize(); } else adapt = false; } } }
+  if (t < due - 4) return; due = Math.max(due + gap, t + gap * .5); const raw = (t - lastT) / 1000; lastT = t; if (raw <= 0) return; if (full !== was) { was = full; fps = full ? 60 : 30; Q.again(); } if (raw < .25) fps += (1 / raw - fps) * .05;
+  if (running && Q.step(raw, gap, fps)) { quality = Q.q; resize(); } // 手機跑不動時自動降低解析度（js/quality.js）
   if (!self.game.hold) step(Math.min(raw, .05));
 }
 
