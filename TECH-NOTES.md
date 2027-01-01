@@ -1,4 +1,4 @@
-# 技術說明（對應版本 2027-01-01 o）
+# 技術說明（對應版本 2027-01-01 p）
 
 純網頁遊戲：Three.js 0.188.0＋ES modules，沒有打包步驟，不需要 `npm install`（Three.js 已放在 `vendor/`）。遊戲讀的 `vendor/three.min.js` 是原始檔壓縮成一個檔，內容全部保留；換 Three.js 版本時重做：`npx esbuild vendor/three.module.js --bundle --minify --format=esm --legal-comments=inline --target=safari15 --outfile=vendor/three.min.js`。新增 `js/` 檔案時，`index.html` 的 `modulepreload` 要補一行（`tools/preload.test.mjs` 會檢查）。
 下面的路徑以儲存庫最上層為準。開發電腦上，這些檔案放在 `public/` 底下，工具兩種排法都認得。
@@ -159,6 +159,7 @@
 
 - 重畫：`python3 tools/bake-fx.py 預覽.png`，兩秒完成，需要 numpy 和 Pillow。亂數種子固定，重跑結果相同。
 - 加一種圖：寫一個回傳畫格的函式，放進 `SETS`。
+- 二轉技能的演出也在 `js/skill-fx.js`（「二轉」那一段：`gale`、`bulwark`、`toxic`、`mire`、`blizzard`、`seal`、`domain` 等），`js/skills2.js` 只管傷害和時間，畫面一律呼叫 `E.名稱()`。大範圍的旋風底色要用暗一點的顏色，`alpha` 不超過 .5，不然角色和怪物會被蓋成一片白。
 - 使用：在 `js/skill-fx.js` 用 `S.add({ id: '名稱', ... })`，參數說明在 `js/fx-sprites.js`。貼地的用 `FLAT`，站在地上的用 `STAND`，拉長的用 `LINE`。
 
 ### 穿在身上的裝備

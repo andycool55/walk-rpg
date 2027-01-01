@@ -241,10 +241,36 @@ def spar():  # 地上的麻雀，4 格：站、啄、翅膀上、翅膀下
 def cloud():  # 飄過地面的雲影（黑，很淡）
     n = Noise(77); x, y = grid(160, 112); q = n(x * 2.2 + 9, y * 1.6 + 9) * .6 + n(x * 5 + 3, y * 4 + 3) * .4; c = np.zeros((112, 160, 4)); c[..., :3] = (.05, .07, .16); c[..., 3] = ss(.1, .75, 1.05 - np.hypot(x, y) + (q - .5) * 1.1) * ss(1, .8, np.maximum(abs(x), abs(y))); return c
 
+def tornado():  # 龍捲風（白，上色用），4 格
+    F = []
+    for i in range(4):
+        x, y = grid(112, 144); up = (1 - y) / 2; n = Noise(41); half = .2 + .62 * up ** .8; cx = .13 * np.sin(up * 5 + i * 1.57) * (1 - up * .4); u = (x - cx) / half; ins = np.abs(u) < 1; ph = up * 7.5 - np.sqrt(np.clip(1 - u * u, 0, 1)) * .55 + u * .32 + i * .25; band = ph % 1; wob = n(u * 2 + i * 3 + 9, up * 9 + 9) - .5
+        a = ss(.62, .2, np.abs(band - .45) + wob * .3) * ins * ss(1, .72, np.abs(u)) * ss(0, .05, up) * ss(1, .82, up); v = np.where(u < 0, 1, .78) * (.72 + .34 * ss(.5, .3, band)); base = .2 * ins * ss(1, .5, np.abs(u)) * ss(1, .8, up); c = np.ones((144, 112, 4)); c[..., :3] = np.clip(v, 0, 1)[..., None]; c[..., 3] = np.clip(np.maximum(np.floor(a * 4 + .5) / 4 * .92, base), 0, 1); F.append(c)
+    return F
+def emblem():  # 金色盾牌
+    K, G, D, B, b, W = [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (255,) for h in ('3a2410', 'ffd868', 'c98a22', '5f86dc', '35509c', 'fff6d0')]
+    def fn(d, k):
+        P = lambda m: [(a * k, c * k) for a, c in [(40, 3 + m), (76 - m, 13 + m), (75 - m, 44), (65 - m * .8, 68 - m * .5), (40, 91 - m * 1.2), (15 + m * .8, 68 - m * .5), (5 + m, 44), (4 + m, 13 + m)]]
+        d.polygon(P(0), fill=K); d.polygon(P(2), fill=G); d.polygon(P(7), fill=D); d.polygon(P(9), fill=B); q = [(a, c) for a, c in P(9) if a >= 40 * k]; d.polygon([(40 * k, 12 * k)] + q[1:-3] + [q[3], (40 * k, 80 * k)] if len(q) > 4 else q, fill=b)
+        d.polygon([(40 * k, 22 * k), (46 * k, 40 * k), (62 * k, 44 * k), (46 * k, 49 * k), (40 * k, 72 * k), (34 * k, 49 * k), (18 * k, 44 * k), (34 * k, 40 * k)], fill=G); d.ellipse([33 * k, 37 * k, 47 * k, 51 * k], fill=W); d.line([(12 * k, 18 * k), (11 * k, 40 * k)], fill=W, width=int(2.4 * k))
+    return pil(80, 94, fn)
+def seal():  # 破魔印：紫色的六角封印（上色用的亮紫）
+    V, L, W = (150, 92, 235, 255), (206, 166, 255, 255), (255, 244, 255, 255)
+    def fn(d, k):
+        R = lambda r, o=0: [((48 + math.cos(i * math.pi / 3 + o) * r) * k, (48 + math.sin(i * math.pi / 3 + o) * r) * k) for i in range(6)]; L2 = lambda p, w, c: d.line(p + [p[0], p[1]], fill=c, width=int(w * k), joint='curve')
+        d.polygon(R(46, .52), fill=(70, 30, 130, 110)); L2(R(44, .52), 4, V); L2(R(44, .52), 1.6, W); L2(R(36, .52), 1.5, L)
+        for o in (0, 1): p = [R(35, .52)[(i * 2 + o) % 6] for i in range(3)]; L2(p, 3, V); L2(p, 1.2, W)
+        d.ellipse([34 * k, 34 * k, 62 * k, 62 * k], fill=(70, 30, 130, 200), outline=W, width=int(1.6 * k)); d.line([(41 * k, 41 * k), (55 * k, 55 * k)], fill=W, width=int(3.4 * k)); d.line([(55 * k, 41 * k), (41 * k, 55 * k)], fill=W, width=int(3.4 * k))
+    return pil(96, 96, fn)
+def mud():  # 泥沼
+    n = Noise(91); x, y = grid(192, 192); q = n(x * 3 + 9, y * 3 + 9) * .6 + n(x * 8 + 3, y * 8 + 3) * .4; r = np.hypot(x, y) + (q - .5) * .34; c = np.zeros((192, 192, 4)); v = n(x * 5 + 20, y * 9 + 20) * .55 + n(x * 14, y * 20 + 9) * .45
+    for i, (d, l) in enumerate(((.27, .55), (.19, .42), (.10, .27))): c[..., i] = d + (l - d) * np.floor(np.clip(v * 1.25 - .1, 0, 1) * 5) / 5
+    rim = ss(.72, .8, r) * ss(.92, .86, r); c[..., :3] *= (1 - .5 * rim)[..., None]; sh = (v > .68) & (r < .74); c[sh, :3] = (.78, .68, .48); c[..., 3] = ss(.94, .86, r) * .93; return c
+
 SETS = {'boom': boom(), 'flame': flame(), 'meteor': meteor(), 'ice': ice(), 'rock': ice(EARTH), 'shard': shards(), 'bolt': bolt(), 'zap': zap(),
         'hit': hit(['c25a14', 'ffb52e', 'fff0a0'], 5), 'hitcold': hit(['2450b0', '6fb6ff', 'd6f3ff'], 8), 'hitdark': hit(['5a2490', 'b77bff', 'ecd8ff'], 12, 8), 'cut': cut(), 'claw': claw(), 'puff': puff(),
         'cstar': [circle('star')], 'cfire': [circle('fire')], 'cice': [circle('ice')], 'choly': [circle('holy')], 'crack': [decal('crack')], 'scorch': [decal('scorch')], 'frost': [decal('frost')], 'venom': [decal('venom')], 'shock': [shock()], 'pillar': [pillar()],
-        'glint': glint(), 'orb': orb(), 'wisp': wisp(), 'bubble': bubble(), 'bug': [px(s, 24, 24, 2) for s in BUG], 'leaf': [px(s, 20, 20, 2) for s in LEAF], 'petal': [px(s, 16, 16, 2) for s in PETAL], 'knife': [px(KNIFE, 56, 16, 2)], 'drop': [px(DROP[k], 28, 28, 2) for k in ('bag', 'card', 'blade', 'plate', 'coin')], 'bird': bird(), 'spar': spar(), 'cloud': [cloud()]}
+        'glint': glint(), 'orb': orb(), 'wisp': wisp(), 'bubble': bubble(), 'bug': [px(s, 24, 24, 2) for s in BUG], 'leaf': [px(s, 20, 20, 2) for s in LEAF], 'petal': [px(s, 16, 16, 2) for s in PETAL], 'knife': [px(KNIFE, 56, 16, 2)], 'drop': [px(DROP[k], 28, 28, 2) for k in ('bag', 'card', 'blade', 'plate', 'coin')], 'bird': bird(), 'spar': spar(), 'cloud': [cloud()], 'tornado': tornado(), 'emblem': [emblem()], 'seal': [seal()], 'mud': [mud()]}
 
 # ---------- 排進一張圖 ----------
 def main():
