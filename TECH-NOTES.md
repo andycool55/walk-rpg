@@ -89,6 +89,7 @@
 - 強度：路上看 `TUNE.foe.road` 表，照怪物自己的等級；副本用 `spot`、王用 `bossUp`，照角色等級。最後都再乘 `harder`（有裝備以後調強的倍數）。副本和王的怪被地形擋住 8 秒會移到主角旁邊。
 - 金帽菇角色 3 級起、小骷髏 7 級起才在路上出現；副本不限。
 - 遇到哪種怪：`main.js` 的 `odds()`，以角色等級為中心的常態分布，寬度看 `TUNE.foe.spread`；怪物等級在 `KINDS` 的 `lv`。`game.odds(25)` 可以看 25 級的機率。王只在定點出現，打哪一隻由 `cards.js` 的 `kingOf()` 決定（存檔欄位 `king`，沒選就是能打的裡面最後一隻）。有寫 `moves` 的王會用 `js/boss.js` 的招式：`start()` 放紅圈（`e.zones`），`step()` 每格檢查時間到了沒，被打斷時 `endWarn()` 會一起清掉。加新王：`KINDS` 加一行 `boss: true` 和 `lv`，卡片也要加。
+- 路上的驚喜：`road.js` 只有規則，進度存在存檔的 `road`（`elite` 再打幾隻、`chest` 再走幾步、`call` 召喚存了幾步）。畫面和時機在 `main.js` 的 `makeElite`、`dropChest`、`updateChest`、`callSpot`。寶箱的圖也是用 `tools/monsters.js` 產生的（`idle` 關著、`dead` 打開），不在 `KINDS` 裡。試的時候用 `game.road.elite = 0` 或 `game.road.chest = 0`，再走幾步就會出現。
 - 怪物圖只載入目前和下一級遇得到的（機率 0.2% 以上），升級時補載；還沒載好的怪不會出現。
 - 加新怪：在 `tools/monsters.js` 加造型 → 用 `bake2.html?only=名字` 產圖 → `python3 tools/pack-webp.py 名字` → 在 `KINDS` 和 `cards.js` 的 `CARDS` 各加一行 → `node tools/pack-sprites.mjs` → `python3 tools/make-dex.py`。改造型時用 `bake2.html?see=名字,名字` 先看幾格，不會存檔。
 - 計步要連續 4 步才開始算（會補算），避免拿起手機也被算。
@@ -162,6 +163,8 @@
 - 重畫：`python3 tools/bake-fx.py 預覽.png`，兩秒完成，需要 numpy 和 Pillow。亂數種子固定，重跑結果相同。
 - 加一種圖：寫一個回傳畫格的函式，放進 `SETS`。
 - 二轉技能的演出也在 `js/skill-fx.js`（「二轉」那一段：`gale`、`bulwark`、`toxic`、`mire`、`blizzard`、`seal`、`domain` 等），`js/skills2.js` 只管傷害和時間，畫面一律呼叫 `E.名稱()`。大範圍的旋風底色要用暗一點的顏色，`alpha` 不超過 .5，不然角色和怪物會被蓋成一片白。
+- 頭上的表情泡泡：`E.emote(名稱, 位置, 頭頂高度)`，名稱有 `bang`（發現你）、`ask`（跟丟了）、`angry`、`sweat`（累了）、`dots`、`sleep`（發呆）、`note`（打贏你）、`heart`（撿到好東西）。圖是自己畫的，不要換成 RO 原本的表情。怪物的表情由 `main.js` 的 `feel()` 控制，一次只冒一個。
+- 王的血條在 `js/hud.js` 的 `boss()`：王在角色前面時放腳下，在角色後面時放頭上，才不會蓋住角色。王剩一半體力時會「生氣」，只是樣子，不會變強。
 - 使用：在 `js/skill-fx.js` 用 `S.add({ id: '名稱', ... })`，參數說明在 `js/fx-sprites.js`。貼地的用 `FLAT`，站在地上的用 `STAND`，拉長的用 `LINE`。
 
 ### 穿在身上的裝備
