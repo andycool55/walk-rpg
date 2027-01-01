@@ -30,7 +30,7 @@ test('帶的技能：轉職後帶著一轉的，學新的會補空格，可以�
   const h = first('sword', 40, { sk: { s_heavy: 5, s_spin: 5, s_ult: 1 } }); h.trial = { to: 'blade' }; h.pass = true; J.change(h, 'blade'); assert.deepEqual([h.load, h.ult], [['s_heavy', 's_spin', null], 's_ult']); h.prog.blade.lv = 40; h.sk.s_master = 1;
   J.learn(h, 'b_quick'); assert.deepEqual(h.load, ['s_heavy', 's_spin', 'b_quick']); J.learn(h, 'b_pierce'); assert.ok(!h.load.includes('b_pierce')); assert.ok(J.carry(h, 'b_pierce', 0)); assert.deepEqual(h.load, ['b_pierce', 's_spin', 'b_quick']); assert.ok(J.carry(h, 'b_quick', 0)); assert.deepEqual(h.load, ['b_quick', 's_spin', 'b_pierce']); assert.equal(J.carry(h, 'b_wave', 0), false); assert.equal(J.carry(h, 'b_crit', 0), false);
   h.sk.b_quick = 3; while (J.learn(h, 'b_wave')); assert.ok(J.learn(h, 'b_ult')); assert.equal(h.ult, 'b_ult'); assert.ok(J.carry(h, 's_ult')); assert.equal(h.ult, 's_ult'); assert.deepEqual(again(h), h);
-  J.reset(h, 'sword'); assert.equal(Object.keys(h.sk).length, 0); assert.deepEqual([h.load, h.ult], [[null, null, null], null]);
+  J.reset(h, 'sword'); assert.equal(Object.keys(h.sk).length, 0); assert.deepEqual([h.load, h.ult], [[null, null, null], null]); assert.equal(J.value(h, h.load[0]), 0); // 空著的格子也要算得出來，不然自動打怪會停住
 });
 test('先決技能寫出是哪個職業的；每個技能都點得到', () => {
   const h = first(); h.job = 'blade'; h.prog.blade = { lv: 40, exp: 0 }; assert.equal(J.lack(h, 'b_pierce'), '要先學 重斬 5 級（劍行者）');
