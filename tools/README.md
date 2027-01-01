@@ -30,6 +30,7 @@
 - `node power.cjs`：省電功能，走路時的格數、省電畫面有沒有照樣計步和打怪
 - `node ground.cjs [截圖資料夾]`：街道地面存起來重複用的版本，跟每格重畫的比對是不是一樣
 - `node offline.cjs`：斷線、訊號差、換版、存檔壞掉時能不能開（自己開小伺服器，不用先 npm start）
+- `node gearpage.cjs`：背包快滿時，打開裝備頁會卡多久
 - `node gps.cjs`：用有誤差的假定位走路，看角色會不會走走停停、站著亂走
 - `node touch.cjs`：手指操作：自動時推搖桿接手、轉鏡頭、兩指縮放、擋掉瀏覽器手勢
 - `node remap.cjs [截圖資料夾]`：走路途中換地圖有沒有閃、怪有沒有留著（要能連到 OpenFreeMap）

@@ -168,11 +168,15 @@ async function wear(j, effect) { // 先把圖載好再換，避免閃爍
 const changeJob = async j => { const back = J.known(hero, j); if (quest) return toast('先打完現在這一場'); if (await wear(j, () => J.change(hero, j))) { page.open(false); levelFx(); toast(back ? `換成${job().name}了` : `轉職成功！你是${job().name}了`, back ? '等級和技能都還在' : J.isSecond(j) ? '一轉的技能都還在。學新技能，再到「技能」選要帶哪三招' : `開始掉${G.setFor(j, P.lv).name}裝備。職業升級拿技能點，學主動技能和大招`); } };
 const testJob = j => wear(j, () => { hero.trial = null; hero.pass = false; hero.job = j; for (const k of J.active(hero)) if (k !== j) hero.prog[k] = { lv: JOBS[k].max, exp: 0 }; hero.prog[j] ??= { lv: 1, exp: 0 }; J.pack(hero); return true; }).then(ok => ok && toast('換成' + job().name));
 function testLevel(n) { const p = hero.prog[hero.job]; if (p.lv >= job().max) return toast('職業等級已滿'); p.lv = Math.min(job().max, p.lv + n); p.exp = 0; saveHero(); page.mark(); buttons(); toast(`${job().name} 職業 ${p.lv} 級，剩 ${J.points(hero)} 點`); }
-let looks = null; const LOOKS = Object.keys(JOBS).filter(J.isSecond);
+const faces = new Map(); let looks = null; const LOOKS = Object.keys(JOBS).filter(J.isSecond);
 async function portrait(j, cv, big = 1) { // 技能頁的職業預覽
   const g = cv.getContext('2d'); if (J.isSecond(j) && j !== hero.job) { const im = looks ??= new Image(); if (!im.src) im.src = './sprites/gear/looks2.webp'; try { await im.decode(); } catch { looks = null; return; } const w = im.width / LOOKS.length; g.clearRect(0, 0, cv.width, cv.height); g.drawImage(im, LOOKS.indexOf(j) * w, 0, w, im.height, 0, 0, cv.width, cv.height); return; } // 還沒轉的二轉職業：畫穿著曙光套裝的樣子（tools/playtest/looks.cjs 產生）
   let l = JOBS[j].layers; try { await loadSprites(Object.values(l)); } catch { return; } if (J.root(j) === base() && doll?.base === l) l = doll.layers; // 目前的職業畫出身上穿的
-  const z = cv.width / 76 * big, s = z * 38 / atlas[l.body].ppu; g.clearRect(0, 0, cv.width, cv.height); g.save(); g.translate(cv.width / 2, cv.height - 7 * z); g.scale(s, s); for (const [, a, id, dx, dy] of stack(l, 'idle', 7, 0)) { const f = a.frames[id]; if (f?.[2]) g.drawImage(a.im, f[0], f[1], f[2], f[3], f[4] + dx, f[5] + dy, f[2], f[3]); } g.restore();
+  const z = cv.width / 76 * big, s = z * 38 / atlas[l.body].ppu, W = cv.width, H = cv.height, list = stack(l, 'idle', 7, 0).filter(([, a, id]) => a.frames[id]?.[2]), key = [W, H, big, ...list.map(([, a, id, dx, dy]) => [a.im.src, id, dx, dy])].join(); let c = faces.get(key);
+  if (!c) { // 整張大圖在這裡解開會卡半秒，所以在背景只剪出要的那一格。畫好的留一份，下次直接用
+    const cut = await Promise.all(list.map(async ([, a, id]) => { const f = a.frames[id]; try { return [await createImageBitmap(await (await fetch(a.im.src, { cache: 'force-cache' })).blob(), f[0], f[1], f[2], f[3]), 0, 0]; } catch { return [a.im, f[0], f[1]]; } })); c = document.createElement('canvas'); c.width = W; c.height = H; const q = c.getContext('2d'); q.translate(W / 2, H - 7 * z); q.scale(s, s); list.forEach(([, a, id, dx, dy], i) => { const f = a.frames[id], [im, x, y] = cut[i]; q.drawImage(im, x, y, f[2], f[3], f[4] + dx, f[5] + dy, f[2], f[3]); im.close?.(); });
+    if (faces.size > 7) faces.delete(faces.keys().next().value); faces.set(key, c); }
+  g.clearRect(0, 0, W, H); g.drawImage(c, 0, 0);
 }
 let skillIds = [], ultId = null;
 function buttons() { // 按鈕跟著職業換圖示；還沒學的不顯示
