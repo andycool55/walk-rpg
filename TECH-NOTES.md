@@ -1,4 +1,4 @@
-# 技術說明（對應版本 2027-01-01 x）
+# 技術說明（對應版本 2027-01-01 y）
 
 純網頁遊戲：Three.js 0.188.0＋ES modules，沒有打包步驟，不需要 `npm install`（Three.js 已放在 `vendor/`）。遊戲讀的 `vendor/three.min.js` 是原始檔壓縮成一個檔，內容全部保留；換 Three.js 版本時重做：`npx esbuild vendor/three.module.js --bundle --minify --format=esm --legal-comments=inline --target=safari15 --outfile=vendor/three.min.js`。新增 `js/` 檔案時，`index.html` 的 `modulepreload` 要補一行（`tools/preload.test.mjs` 會檢查）。
 下面的路徑以儲存庫最上層為準。開發電腦上，這些檔案放在 `public/` 底下，工具兩種排法都認得。
@@ -137,6 +137,7 @@
 
 ### 據點的場地
 
+- 每隻王的場地寫在 `js/arena.js` 的 `VENUE`（哪隻王去哪）和 `THEME`（石柱、火盆、光點、霧、小地圖的顏色）。新的王沒寫就用古代祭壇；要做新的場地，加一組 `THEME`、`LIGHT` 和地面的著色器片段。
 - 打霜翼龍王時用「冰霜祭壇」（`buildArena('frost')`）：和古代祭壇同一個形狀，換成雪、冰柱、古龍的肋骨，`life.js` 會飄雪（`world.frost`）。
 - `js/arena.js` 的 `buildArena('boss' 或 'dungeon')` 第一次進據點時才蓋（很快），之後重複用。材質和零件用 `town.js` 的 `kit`，地面貼圖用 `street.js` 的 `getTiles()`，只多一張地牢石板。
 - 場地有自己的光線 `world.light`，不看現在幾點。火把、法陣、霧氣由 `js/life.js` 的 `arena()` 畫；火把照亮地面用 `js/lamps.js`。
