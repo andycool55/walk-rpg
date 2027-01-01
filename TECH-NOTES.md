@@ -1,4 +1,4 @@
-# 技術說明（對應版本 2027-01-01 p）
+# 技術說明（對應版本 2027-01-01 s）
 
 純網頁遊戲：Three.js 0.188.0＋ES modules，沒有打包步驟，不需要 `npm install`（Three.js 已放在 `vendor/`）。遊戲讀的 `vendor/three.min.js` 是原始檔壓縮成一個檔，內容全部保留；換 Three.js 版本時重做：`npx esbuild vendor/three.module.js --bundle --minify --format=esm --legal-comments=inline --target=safari15 --outfile=vendor/three.min.js`。新增 `js/` 檔案時，`index.html` 的 `modulepreload` 要補一行（`tools/preload.test.mjs` 會檢查）。
 下面的路徑以儲存庫最上層為準。開發電腦上，這些檔案放在 `public/` 底下，工具兩種排法都認得。
@@ -137,7 +137,7 @@
 - `js/arena.js` 的 `buildArena('boss' 或 'dungeon')` 第一次進據點時才蓋（很快），之後重複用。材質和零件用 `town.js` 的 `kit`，地面貼圖用 `street.js` 的 `getTiles()`，只多一張地牢石板。
 - 場地有自己的光線 `world.light`，不看現在幾點。火把、法陣、霧氣由 `js/life.js` 的 `arena()` 畫；火把照亮地面用 `js/lamps.js`。
 - 王固定在祭壇中央（`world.throne`）登場，演出在 `skill-fx.js` 的 `entrance()`，約 0.75 秒後現身，這段時間打不到也不會出手。
-- 原本的南門小鎮（`town.js` 的廣場和草原）現在玩家看不到了，只用它的材質、零件和太陽；大地面 `layGround()` 也不再呼叫，省下一張大貼圖。
+- 原本的南門小鎮（廣場、大教堂、草原）玩家已經看不到，2027-01-01 拿掉了，開遊戲時不用再蓋。`town.js` 只剩零件、材質和太陽。要找回小鎮：看 2027-01-01 o 版的 `js/town.js`。
 
 ### 介面外觀
 
