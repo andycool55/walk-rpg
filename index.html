@@ -111,6 +111,8 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 @media (max-height:640px) and (orientation:portrait){#combo{top:calc(262px + env(safe-area-inset-top))}#loot{top:calc(296px + env(safe-area-inset-top))}}
 @media (max-height:640px){#quest .meter,#quest small:last-child{display:none}}
 @media (max-height:640px) and (orientation:portrait){#cta{left:calc(10px + env(safe-area-inset-left));transform:none;min-width:0;width:calc(100% - 155px);padding:10px 6px}#cta b{font-size:18px;overflow:hidden;text-overflow:ellipsis}#cta small{white-space:normal}body.fight :is(#walk,#testb,#darkb,#skillb,#gearb){display:none}#btns button{height:41px}}
+/* 據點裡：大字放低一點，不要蓋住說明；小手機的訊息可以用整個寬度 */
+@media (orientation:portrait){body.fight #banner{top:max(60%,404px)}}@media (max-height:640px) and (orientation:portrait){body.fight #toast{left:50%;max-width:calc(100% - 28px)}}
 @media (max-height:480px) and (orientation:landscape){#leave{left:calc(196px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));max-width:108px;padding:0 8px;white-space:normal}}
 @media (max-height:360px) and (orientation:landscape){#mapw{width:84px}#map{width:82px;height:82px}}
 @media (max-width:350px){#steps{max-width:172px}#steps i{display:none}}

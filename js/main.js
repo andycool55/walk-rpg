@@ -261,7 +261,7 @@ function banner(s, sub = '', cls = '') { // 畫面中間的大字：進場、王
 }
 function arrive(p) {
   if (p.event === 'treasure') { P.hp = P.maxHp; P.sp = 100; E.level(P.pos); sfx.level(); toast(`體力全滿，經驗 +${p.exp}`); gear.pull = Date.now() + C.PULL * 1000; if (gear.bag.some(q => q.c.length)) toast('10 分鐘內可以到「裝備」拆卡片'); bagPage.draw(); gainExp(p.exp); gainJob(JOB_EXP.treasure); return; }
-  const held = toastQ.splice(0); /* 還沒播的訊息等打完再播，不要擋住手動戰鬥 */ const A = arenaOf(p.event === 'boss' ? 'boss' : 'dungeon'); enterWorld(A, ...A.start); banner(A.name, p.event === 'boss' ? '王就在這裡' : `打倒 ${p.count} 隻怪物`); if (C.bossKills(gear) + feat.n.dungeon < 3) toast('這裡要自己打！', `左邊拖曳移動，右邊按鈕攻擊。看到紅圈就走開，倒下 ${TUNE.foe.lives} 次就失敗`); else toast('據點只能手動打', `倒下 ${TUNE.foe.lives} 次就失敗`);
+  const held = toastQ.splice(0); /* 還沒播的訊息等打完再播，不要擋住手動戰鬥 */ const A = arenaOf(p.event === 'boss' ? 'boss' : 'dungeon'); enterWorld(A, ...A.start); banner(A.name, p.event === 'boss' ? '王就在這裡' : `打倒 ${p.count} 隻怪物`); if (C.bossKills(gear) + feat.n.dungeon < 3) toast('這裡要自己打！', `左邊移動，右邊攻擊。看到紅圈就走開，倒下 ${TUNE.foe.lives} 次就失敗`); else toast('據點只能手動打', `倒下 ${TUNE.foe.lives} 次就失敗`);
   const hunt = p.event === 'dungeon' ? C.huntOf(gear, P.lv) : null, king = p.event === 'boss' ? C.kingOf(gear, P.lv) : null;
   quest = { p, hunt, king, left: p.event === 'boss' ? 1 : p.count, kills: 0, total: p.event === 'boss' ? 1 : p.count, t: 1.2, held, lives: TUNE.foe.lives };
   if (king) loadBoss(king); if (hunt && !batches[hunt.img]) { const q = quest; loadSprites([hunt.img]).then(() => addBatch(hunt.img)).catch(() => { q.hunt = null; }); } // 選的怪太低等時圖還沒載入，載不到就打平常的怪
@@ -361,7 +361,7 @@ function updatePlayer(dt) {
       P.done = true; P.y = 0; P.flash = 0; zoomT = 1; blast(P.pos.x, P.pos.z, sk('s_ult'));
     } else if (P.t > P.hitAt + .42) setSt('move');
   } else if (st === 'hurt') { mx = P.vel.x; mz = P.vel.z; P.vel.multiplyScalar(Math.exp(-9 * dt)); if (P.t > .28 && !act(true) && P.t > .34) setSt('move'); }
-  else if (st === 'dead' && P.t > 2.6 && quest?.lives <= 0) quitQuest('挑戰失敗', `倒下 ${TUNE.foe.lives} 次了。變強一點，隨時可以再挑戰`);
+  else if (st === 'dead' && P.t > 2.6 && quest?.lives <= 0) quitQuest('挑戰失敗', quest.king && quest.king !== C.KINGS[0] ? `也可以先打${C.KINGS[0].name}：到「裝備」的卡片圖鑑按「定點選牠」` : `倒下 ${TUNE.foe.lives} 次了。變強一點，隨時可以再挑戰`);
   else if (st === 'dead' && P.t > 2.6) { $('dead').style.display = 'none'; P.inv = 2.5; setSt('move'); if (world === street && !quest) { P.tired = true; P.hp = P.maxHp * TUNE.foe.tired.start; for (const e of enemies) if (e.st !== 'dead') { endWarn(e); e.st = 'dead'; e.t = .8; e.fell = true; } } else P.hp = P.maxHp; area(P.pos.x, P.pos.z, 5.5, { dmg: 1, knock: 14, pop: 5, stop: .08, shake: .5, heavy: true }); E.revive(P.pos.x, P.pos.z); }
   for (const k in press) press[k] -= dt; P.pos.x += mx * dt; P.pos.z += mz * dt; if (world === street) { const A = street.nav.pos, q = Math.hypot(P.pos.x - A.x, P.pos.z - A.z); if (q > street.leash) { P.pos.x = A.x + (P.pos.x - A.x) / q * street.leash; P.pos.z = A.z + (P.pos.z - A.z) / q * street.leash; } } world.collide(P.pos, .42); if (P.yawT !== undefined && st !== 'spin') P.yaw += angDiff(P.yawT, P.yaw) * (1 - Math.exp(-(st === 'move' ? 18 : 40) * dt));
 }
